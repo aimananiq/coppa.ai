@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { getActiveMembership, getCurrentUser } from "@/lib/auth/dal";
+import { getActiveMembership, getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit/log";
 import { EXPORT_CONTENT_TYPES, renderExport, toExportDocument } from "@/lib/export/build";
 import { fromZod, jsonError } from "@/lib/http/errors";
 import { createClient } from "@/lib/supabase/server";
 import { enqueueExport } from "@/lib/queue/queues";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/documents/[d
 
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
   const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
 
@@ -87,6 +89,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/documents/[
 
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
   const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
 
@@ -120,7 +123,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/documents/[
       format: parsed.data.format,
     });
   } catch (err) {
-    console.error("[export] enqueue failed:", err instanceof Error ? err.message : err);
+    log.error("export.enqueue_failed", { err });
     return jsonError(503, "queue_unavailable", "Background processing is unavailable. Use direct download instead.");
   }
   return Response.json({ jobId: job.id, status: "queued" }, { status: 202 });

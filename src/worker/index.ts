@@ -10,12 +10,13 @@ import type { Database } from "@/lib/supabase/database.types";
 import { getRedis } from "@/lib/queue/connection";
 import { QUEUE_NAMES, exportJobSchema, exportStoragePath, type ExportJobData, type KnowledgeJobData } from "@/lib/queue/jobs";
 import { processKnowledge } from "./knowledge";
+import { log } from "@/lib/log";
 import { EXPORT_CONTENT_TYPES, renderExport, toExportDocument } from "@/lib/export/build";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const secret = process.env.SUPABASE_SECRET_KEY;
 if (!url || !secret) {
-  console.error("[worker] NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY are required");
+  log.error("worker.config_missing", { required: ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY"] });
   process.exit(1);
 }
 const supabase = createClient<Database>(url, secret, { auth: { persistSession: false } });
@@ -66,19 +67,19 @@ const worker = new Worker<ExportJobData>(QUEUE_NAMES.exports, (job) => processEx
 });
 
 worker.on("failed", async (job, err) => {
-  console.error(`[worker] job ${job?.id} failed:`, err.message);
+  log.error("worker.export_failed", { jobId: job?.id, attempt: job?.attemptsMade, err });
   if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
     await supabase.from("jobs").update({ status: "failed", error: err.message }).eq("id", job.data.jobRowId);
   }
 });
-worker.on("completed", (job) => console.log(`[worker] job ${job.id} completed`));
+worker.on("completed", (job) => log.info("worker.export_completed", { jobId: job.id }));
 
 const knowledgeWorker = new Worker<KnowledgeJobData>(QUEUE_NAMES.knowledge, (job) => processKnowledge(supabase, job.data), {
   connection: getRedis(),
   concurrency: 2,
 });
-knowledgeWorker.on("failed", (job, err) => console.error(`[worker] knowledge ${job?.id} failed:`, err.message));
-knowledgeWorker.on("completed", (job, result) => console.log(`[worker] knowledge ${job.id} ready (${result.chunks} chunks)`));
+knowledgeWorker.on("failed", (job, err) => log.error("worker.knowledge_failed", { jobId: job?.id, err }));
+knowledgeWorker.on("completed", (job, result) => log.info("worker.knowledge_ready", { jobId: job.id, chunks: result.chunks }));
 
 async function shutdown() {
   await Promise.all([worker.close(), knowledgeWorker.close()]);
@@ -86,4 +87,4 @@ async function shutdown() {
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
-console.log(`[worker] listening on queues ${QUEUE_NAMES.exports}, ${QUEUE_NAMES.knowledge}`);
+log.info("worker.started", { queues: [QUEUE_NAMES.exports, QUEUE_NAMES.knowledge] });

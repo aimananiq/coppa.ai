@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { safeRedirectPath } from "@/lib/http/safe-redirect";
 
 const PROTECTED_PREFIXES = ["/workspace"];
+/** Reachable while a two-factor challenge is pending. */
+const MFA_EXEMPT = ["/mfa", "/login", "/auth/", "/api/health"];
 const AUTH_PAGES = ["/login", "/signup"];
 
 /**
@@ -10,8 +12,9 @@ const AUTH_PAGES = ["/login", "/signup"];
  * gates protected routes. Authorisation (membership/role) is enforced again
  * in the data access layer and by RLS — this is only the first line.
  */
-export async function updateSession(request: NextRequest) {
-  let response = NextResponse.next({ request });
+export async function updateSession(request: NextRequest, requestHeaders: Headers = new Headers(request.headers)) {
+  const next = () => NextResponse.next({ request: { headers: requestHeaders } });
+  let response = next();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
@@ -25,7 +28,9 @@ export async function updateSession(request: NextRequest) {
       },
       setAll(cookiesToSet) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
+        // Keep forwarded headers (e.g. CSP nonce) in sync with refreshed cookies.
+        requestHeaders.set("cookie", request.cookies.toString());
+        response = next();
         for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
       },
     },
@@ -43,6 +48,21 @@ export async function updateSession(request: NextRequest) {
     redirectUrl.searchParams.set("next", path);
     return NextResponse.redirect(redirectUrl);
   }
+  // Personal 2FA: a user with a verified factor must complete the challenge (aal2) before using the app.
+  if (user && !MFA_EXEMPT.some((p) => path === p || path.startsWith(p))) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      if (path.startsWith("/api/")) {
+        return NextResponse.json({ error: { code: "mfa_required", message: "Two-factor verification required." } }, { status: 401 });
+      }
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/mfa";
+      redirectUrl.search = "";
+      if (path !== "/") redirectUrl.searchParams.set("next", path);
+      return NextResponse.redirect(redirectUrl);
+    }
+  }
+
   if (user && AUTH_PAGES.includes(path)) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = safeRedirectPath(request.nextUrl.searchParams.get("next"));

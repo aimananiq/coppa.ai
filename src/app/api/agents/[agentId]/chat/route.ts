@@ -8,10 +8,12 @@ import { loadCourseContext } from "@/lib/agents/course-context.server";
 import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { audit } from "@/lib/audit/log";
-import { getActiveMembership, getCurrentUser } from "@/lib/auth/dal";
+import { getActiveMembership, getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
 import { fromZod, jsonError } from "@/lib/http/errors";
+import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -31,9 +33,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
 
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
   const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
   if (!can(membership.role, "agents.use")) return jsonError(403, "forbidden", "Your role cannot use AI agents.");
+  const limited = await rateLimit("chat", user.id);
+  if (!limited.ok) return tooManyRequests(limited);
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fromZod(parsed.error);
@@ -155,7 +160,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
         const notice = "\n\n_[Generation interrupted — please try again.]_";
         full += notice;
         controller.enqueue(encoder.encode(notice));
-        console.error("[chat] provider error:", err instanceof Error ? err.message : err);
+        log.error("chat.provider_error", { err, agent: effectiveAgent });
       } finally {
         if (full.trim()) {
           await supabase.from("messages").insert({

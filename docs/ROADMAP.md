@@ -39,6 +39,12 @@ Original plan:
 - Attainment data import (XLSX), CLO/PLO attainment dashboards, CQI report generation (TUAH).
 - Bahasa Melayu locale, dark-mode toggle, reduced-motion, axe accessibility CI.
 
-## Phase 5 — Production hardening & launch (next)
+## Phase 5 — Production hardening (local) ✅ (2026-12-01)
+Shipped: local tooling, rate limiting, nonce CSP, TOTP 2FA (DB-enforced), structured logs, deep health, load script,
+CI audit. Remaining for launch (needs decisions/approval): hosting + region, SMTP, monitoring/tracing, backups/PITR
+on hosted Supabase, billing, DPA, authenticated load tests, production deploy.
+
+## Phase 6 — Launch (next; requires human decisions)
+Original Phase 5 plan:
 - Rate limiting, CSP, MFA for admins, observability (tracing, error reporting), backups/PITR, load tests,
   billing/plans, DPA & data-residency confirmation, security review sign-off. Production deploy with approval.

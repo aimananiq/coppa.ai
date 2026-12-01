@@ -329,14 +329,14 @@ isOneToOne: false
                   ]
                 },"institutions": {
                   Row: {
-                    "active_ruleset_id": string | null,"created_at": string,"created_by": string,"id": string,"name": string,"slug": string,"updated_at": string
+                    "active_ruleset_id": string | null,"created_at": string,"created_by": string,"id": string,"name": string,"require_mfa_admins": boolean,"slug": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"slug": string,"updated_at"?: string
+                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"require_mfa_admins"?: boolean,"slug": string,"updated_at"?: string
                   }
                   Update: {
-                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"slug"?: string,"updated_at"?: string
+                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"require_mfa_admins"?: boolean,"slug"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -582,6 +582,9 @@ isOneToOne: false
                            },
 "create_institution":
 { Args: { "p_name": string,"p_slug": string }; Returns: string
+                           },
+"current_aal":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "has_role":
 { Args: { "allowed": (Database["public"]['Enums']["app_role"])[],"target_institution": string }; Returns: boolean

@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit/log";
 import { knowledgeJobId } from "@/lib/queue/jobs";
 import { enqueueKnowledge } from "@/lib/queue/queues";
 import { actionContext, dbErrorMessage, forbidden, type ActionResult } from "./context";
+import { log } from "@/lib/log";
 
 export async function deleteKnowledgeSource(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
   try {
@@ -21,7 +22,7 @@ export async function deleteKnowledgeSource(_prev: ActionResult | null, fd: Form
     const { error } = await supabase.from("knowledge_sources").delete().eq("id", source.id);
     if (error) return { ok: false, error: dbErrorMessage(error, "Could not delete the source.") };
     const { error: storageError } = await supabase.storage.from("documents").remove([source.storage_path]);
-    if (storageError) console.error("[knowledge] storage cleanup failed:", storageError.message);
+    if (storageError) log.warn("knowledge.storage_cleanup_failed", { sourceId: source.id });
     await audit({ institutionId: membership.institutionId, actorId: user.id, action: "knowledge.delete", entityType: "knowledge_source", entityId: source.id });
     revalidatePath("/workspace/settings/knowledge");
     return { ok: true, message: "Source deleted." };

@@ -105,3 +105,23 @@ test("background export: queue → worker → storage → signed download", asyn
   expect(file.status()).toBe(200);
   expect((await file.body()).subarray(0, 2).toString()).toBe("PK");
 });
+
+test("API rate limiting: chat requests beyond 20 per minute get 429 with Retry-After", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/workspace$/);
+  // Limit is 20/min per user; an earlier test in this file may already have used one request.
+  const statuses: number[] = [];
+  for (let i = 0; i < 25 && !statuses.includes(429); i += 1) {
+    // Invalid body: passes auth + rate limit, then fails validation (400) without calling any AI provider.
+    const res = await page.request.post("/api/agents/jarvis/chat", { data: { message: "" } });
+    statuses.push(res.status());
+    if (res.status() === 429) expect(Number(res.headers()["retry-after"])).toBeGreaterThan(0);
+  }
+  const firstBlocked = statuses.indexOf(429);
+  expect(firstBlocked).toBeGreaterThanOrEqual(19);
+  expect(firstBlocked).toBeLessThanOrEqual(20);
+  expect(statuses.slice(0, firstBlocked).every((s) => s === 400)).toBe(true);
+});

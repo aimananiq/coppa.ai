@@ -3,17 +3,32 @@
 > **Production deployment requires explicit human approval** (permanent rule #14). Nothing in this repo deploys
 > automatically.
 
-## Local development
+## Local development (localhost)
 ```bash
 pnpm install
-pnpm db:start                         # Supabase on ports 553xx (needs Docker/colima running)
-supabase status -o env                # copy API_URL / PUBLISHABLE_KEY / SECRET_KEY into .env.local
-cp .env.example .env.local            # then fill values (ANTHROPIC_API_KEY to enable agents)
-docker-compose up -d redis            # Redis for background jobs
-pnpm dev                              # http://localhost:3000
-pnpm worker                           # in another terminal (background exports)
+pnpm setup:local    # checks Docker, starts Supabase + Redis, writes/updates .env.local (keeps your own keys)
+pnpm db:seed        # optional demo institution/users/data; refuses to run against non-local Supabase
+pnpm dev:all        # Next.js dev server (http://localhost:3000) + worker, prefixed output, Ctrl+C stops both
 ```
-Local auth has email confirmation disabled (`supabase/config.toml`), so sign-up logs you in directly.
+| Thing | Where |
+|---|---|
+| App | http://localhost:3000 |
+| Supabase Studio | http://127.0.0.1:55323 |
+| Mailpit (auth emails) | http://127.0.0.1:55324 |
+| Demo logins (after seed) | owner@ / qa@ / leader@ / lecturer@demo.local · password `coppa-demo-2026` |
+| Deep health | `curl 'http://localhost:3000/api/health?deep=1'` (open in dev; needs `HEALTH_CHECK_TOKEN` in production) |
+| Backups | `pnpm db:backup` → `./backups/schema-*.sql`, `data-*.sql` (git-ignored; may contain personal data) |
+| Reset demo | `pnpm db:seed --reset` · full local reset: `pnpm db:reset` (destroys local data) |
+
+Local auth has email confirmation disabled (`supabase/config.toml`), so sign-up logs you in directly. TOTP 2FA is
+enabled locally. Add `ANTHROPIC_API_KEY` to `.env.local` for live agents.
+
+### Troubleshooting
+- *Docker is not running* → start Docker Desktop or `colima start`.
+- *Port 54322/55322 in use* → another Supabase project is running; this repo uses 553xx (ADR-011).
+- *Agents say "not configured"* → add `ANTHROPIC_API_KEY` and restart `pnpm dev:all`.
+- *Uploads stay "queued"* → the worker is not running (`pnpm dev:all` starts it) or Redis is down (`pnpm setup:local`).
+- *"Too many attempts"* → rate limits (SECURITY.md); counters expire, or flush `rl:*` keys in local Redis.
 
 ## Environments
 | Env | Web | Worker | DB | Notes |
@@ -34,6 +49,13 @@ docker build --target worker -t coppa-worker .
 docker-compose --profile app up -d     # local full stack (web + worker + redis), reads .env.local
 ```
 `NEXT_PUBLIC_*` values are inlined at build time; server secrets are runtime env only.
+
+## Production configuration notes (Phase 5)
+- Put the app behind a proxy that sets `X-Forwarded-For` (rate limiting keys on client address).
+- Set `HEALTH_CHECK_TOKEN`; probe `GET /api/health?deep=1` with `Authorization: Bearer <token>` for readiness.
+- `NEXT_PUBLIC_APP_URL` must be https in production (CSP then adds `upgrade-insecure-requests`).
+- Enable TOTP MFA in the hosted Supabase project; owners can require 2FA for owners/admins per institution.
+- Logs are one-line JSON (`src/lib/log.ts`); ship stdout/stderr of web and worker to your log platform.
 
 ## Production runbook (draft)
 1. Create Supabase project in the approved region; enable email confirmations; configure SMTP; set Site URL

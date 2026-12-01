@@ -1,5 +1,32 @@
 # Progress — COPPA.ai
 
+## Phase 5 — Localhost readiness & hardening · ✅ Complete for local use (2026-12-01, branch `phase-5`)
+
+### Delivered
+- Localhost: `pnpm setup:local` (Docker check, Supabase, Redis, `.env.local` with 0600), `pnpm db:seed [--reset]`
+  (demo institution, 4 role logins, curriculum, attainment, document; refuses non-local URLs), `pnpm dev:all`
+  (web + worker), `pnpm db:backup`, deep health check, `pnpm load:test`, troubleshooting guide (DEPLOYMENT.md).
+- Hardening: rate limiting (ADR-014), nonce-based CSP with zero violations across key pages (ADR-015), TOTP 2FA with
+  institution policy and **database enforcement of personal 2FA** (ADR-016), structured JSON logs, CI dependency audit.
+- Security review: 1 high, 2 medium, 5 low — fixed (two production follow-ups recorded: H-10, H-11).
+- Bugs found by tests while building: invite→accept blank page (redirect loop in server-action render), 2FA bypass
+  via server-action redirect render, Tiptap runtime styles vs CSP after client navigation, flaky timing tests.
+
+### Verification evidence (final run)
+| Check | Result |
+|---|---|
+| Lint / types | 0 errors, 0 warnings |
+| Unit | **135/135** |
+| Database (pgTAP) | **144/144** (8 files) |
+| E2E (`E2E_WORKER=1`, `HEALTH_CHECK_TOKEN` set, desktop + mobile) | **36/36**, two consecutive runs |
+| E2E against `pnpm dev:all` (public, CSP, 2FA) | passed |
+| Load (local prod build, 20 concurrent, 15 s) | 1,323 req/s, p95 ≤ 25 ms, 0 errors (`/`, `/login`, `/api/health`) |
+| `pnpm audit --prod` | no known vulnerabilities |
+
+### Not verified / gaps
+- Authenticated-page load testing; production-like infrastructure; live AI (no API key).
+- 2FA recovery (no recovery codes) and security emails (no SMTP) — H-10.
+
 ## Phase 4 — CQI analytics, Bahasa Melayu, theming & accessibility · ✅ Complete (2026-12-01, branch `phase-4`)
 
 ### Delivered

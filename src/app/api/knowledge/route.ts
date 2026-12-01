@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { audit } from "@/lib/audit/log";
-import { getActiveMembership, getCurrentUser } from "@/lib/auth/dal";
+import { getActiveMembership, getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { jsonError } from "@/lib/http/errors";
+import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { detectKnowledgeType, knowledgeStoragePath, KNOWLEDGE_MAX_BYTES } from "@/lib/knowledge/files";
 import { knowledgeJobId } from "@/lib/queue/jobs";
 import { enqueueKnowledge } from "@/lib/queue/queues";
 import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +19,12 @@ const titleSchema = z.string().trim().min(1).max(300);
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
   const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
   if (!can(membership.role, "knowledge.manage")) return jsonError(403, "forbidden", "Your role cannot manage the knowledge base.");
+  const limited = await rateLimit("knowledgeUpload", user.id);
+  if (!limited.ok) return tooManyRequests(limited);
 
   const length = Number(request.headers.get("content-length") ?? 0);
   if (length > KNOWLEDGE_MAX_BYTES + 64 * 1024) return jsonError(413, "too_large", "Files must be 10 MB or smaller.");
@@ -70,7 +75,7 @@ export async function POST(request: Request) {
   try {
     await enqueueKnowledge({ sourceId: id, institutionId: membership.institutionId }, knowledgeJobId(id, created.updated_at));
   } catch (err) {
-    console.error("[knowledge] enqueue failed:", err instanceof Error ? err.message : err);
+    log.error("knowledge.enqueue_failed", { err, sourceId: id });
     return Response.json(
       { id, status: "queued", warning: "The file is saved, but processing could not be started. Use “Retry processing” on the Knowledge page." },
       { status: 202 },

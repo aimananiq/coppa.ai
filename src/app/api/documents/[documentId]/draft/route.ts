@@ -6,12 +6,13 @@ import { loadCourseContext } from "@/lib/agents/course-context.server";
 import { buildSystemPrompt, getAgent } from "@/lib/agents/registry";
 import { getLlmProvider, ProviderUnavailableError } from "@/lib/ai";
 import { audit } from "@/lib/audit/log";
-import { getActiveMembership, getCurrentUser } from "@/lib/auth/dal";
+import { getActiveMembership, getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { DOCUMENT_TYPES, documentTypeLabel } from "@/lib/documents/types";
 import { draftSchema, draftToTiptap } from "@/lib/drafting/schema";
 import { buildDraftPrompt } from "@/lib/drafting/prompt";
 import { tiptapToBlocks, type PmNode } from "@/lib/export/model";
 import { fromZod, jsonError } from "@/lib/http/errors";
+import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
 import { templateDefinitionSchema } from "@/lib/templates/schema";
@@ -47,9 +48,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/documents/[
 
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
   const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
   if (!can(membership.role, "agents.use")) return jsonError(403, "forbidden", "Your role cannot use AI agents.");
+  const limited = await rateLimit("draft", user.id);
+  if (!limited.ok) return tooManyRequests(limited);
 
   const supabase = await createClient();
   const { data: doc } = await supabase

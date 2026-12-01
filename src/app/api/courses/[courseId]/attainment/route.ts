@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { getActiveMembership, getCurrentUser } from "@/lib/auth/dal";
+import { getActiveMembership, getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { parseAttainmentRows } from "@/lib/attainment/sheet";
 import { readFirstSheetBounded, XlsxReadError } from "@/lib/attainment/xlsx-reader";
 import { jsonError } from "@/lib/http/errors";
+import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,9 +21,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/courses/[co
   if (!z.uuid().safeParse(courseId).success) return jsonError(404, "not_found", "Course not found.");
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
   const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
   if (!can(membership.role, "documents.create")) return jsonError(403, "forbidden", "Your role cannot import results.");
+  const limited = await rateLimit("attainmentImport", user.id);
+  if (!limited.ok) return tooManyRequests(limited);
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");

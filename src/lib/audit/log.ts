@@ -1,6 +1,7 @@
 import "server-only";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { log } from "@/lib/log";
 
 export interface AuditEntry {
   institutionId: string;
@@ -23,8 +24,8 @@ export async function audit(entry: AuditEntry): Promise<void> {
       entity_id: entry.entityId ?? null,
       details: entry.details ?? {},
     });
-    if (error) console.error("[audit] insert failed:", error.message);
+    if (error) log.error("audit.insert_failed", { code: error.code, action: entry.action });
   } catch (err) {
-    console.error("[audit] unexpected failure:", err);
+    log.error("audit.unexpected_failure", { err });
   }
 }

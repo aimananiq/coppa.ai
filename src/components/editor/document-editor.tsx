@@ -71,6 +71,8 @@ export function DocumentEditor({
     content: (initialContent as object | null) ?? "",
     editable,
     immediatelyRender: false,
+    // Base styles live in globals.css: injected <style> tags break the nonce CSP after client navigation.
+    injectCSS: false,
     editorProps: {
       attributes: {
         class: "prose-coppa min-h-[50vh] px-5 py-4 focus:outline-none",

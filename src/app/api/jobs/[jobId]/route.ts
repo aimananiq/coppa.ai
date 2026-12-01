@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth/dal";
+import { getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { jsonError } from "@/lib/http/errors";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,6 +11,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/jobs/[jobId
   if (!z.uuid().safeParse(jobId).success) return jsonError(404, "not_found", "Job not found.");
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
 
   const supabase = await createClient();
   const { data: job } = await supabase.from("jobs").select("id, type, status, result, error, updated_at").eq("id", jobId).single();

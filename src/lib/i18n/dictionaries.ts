@@ -21,6 +21,7 @@ export const en = {
   "settings.templates": "Templates",
   "settings.knowledge": "Knowledge",
   "settings.audit": "Audit log",
+  "settings.security": "Security",
   "landing.eyebrow": "AI Academic Compliance System",
   "landing.title": "Curriculum documents, drafted with rigour.",
   "landing.lead":
@@ -96,6 +97,7 @@ export const ms = {
   "settings.templates": "Templat",
   "settings.knowledge": "Pangkalan pengetahuan",
   "settings.audit": "Log audit",
+  "settings.security": "Keselamatan",
   "landing.eyebrow": "Sistem Pematuhan Akademik AI",
   "landing.title": "Dokumen kurikulum, digubal dengan teliti.",
   "landing.lead":

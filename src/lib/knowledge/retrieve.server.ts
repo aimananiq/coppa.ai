@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { buildSearchQuery } from "./query";
 import { formatSources, type SourceRef } from "./sources-prompt";
+import { log } from "@/lib/log";
 
 /** Retrieve institution passages for a request (RLS-scoped). Never throws: retrieval is best-effort. */
 export async function retrieveSources(
@@ -15,7 +16,7 @@ export async function retrieveSources(
   if (!query) return { block: null, refs: [] };
   const { data, error } = await supabase.rpc("search_knowledge", { p_institution: institutionId, p_query: query, p_limit: limit });
   if (error) {
-    console.error("[knowledge] search failed:", error.message);
+    log.warn("knowledge.search_failed", { code: error.code });
     return { block: null, refs: [] };
   }
   return formatSources(data ?? []);

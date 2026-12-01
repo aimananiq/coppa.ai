@@ -1,0 +1,23 @@
+import Link from "next/link";
+import { connection } from "next/server";
+import { ArrowLeft } from "lucide-react";
+import { Logo } from "@/components/app/logo";
+import { requireUser } from "@/lib/auth/dal";
+
+/** Account pages live outside the workspace gate so they stay reachable when policy requires setup. */
+export default async function AccountLayout({ children }: LayoutProps<"/account">) {
+  await connection();
+  await requireUser(); // includes the aal2 check for enrolled users
+  return (
+    <main className="mx-auto grid w-full max-w-3xl gap-6 p-4 sm:p-8">
+      <div className="flex items-center justify-between gap-4">
+        <Logo href="/workspace" />
+        <Link href="/workspace" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" aria-hidden /> Back to workspace
+        </Link>
+      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">Account security</h1>
+      {children}
+    </main>
+  );
+}

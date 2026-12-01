@@ -72,3 +72,22 @@ with a labelled retrieval set before and after adding embeddings.
 the submitter cannot approve. Documents under review are locked; editing an approved document returns it to
 draft while keeping `approved_version` and the review history. **Consequences:** Any new status transition must
 be added as a workflow function with pgTAP tests.
+
+## ADR-014 Rate limiting: Redis fixed window with in-memory fallback (2026-12-01) — Accepted
+**Decision:** `src/lib/rate-limit.ts` — atomic INCR+EXPIRE Lua script on a dedicated fail-fast Redis client; if Redis
+is unreachable, a per-process memory window applies (protection degrades, requests never hang). Buckets: chat,
+draft, uploads, imports, invitations (per user); sign-in (per address+email); sign-up (per address).
+**Consequences:** Behind a proxy, `X-Forwarded-For` must be trustworthy. E2E global setup clears `rl:*` keys.
+
+## ADR-015 Nonce-based CSP via proxy; no runtime-injected styles (2026-12-01) — Accepted
+**Decision:** Per-request nonce + `strict-dynamic` for scripts; nonced `<style>` in production; `style-src-attr
+'unsafe-inline'` for React/editor style attributes. Libraries must not inject `<style>` at runtime (nonces change on
+client navigation) — Tiptap's base CSS is shipped in `globals.css` with `injectCSS: false`.
+**Consequences:** All pages render dynamically (already the case). New UI libraries must be checked by `csp.spec.ts`.
+
+## ADR-016 Two-factor authentication with database enforcement (2026-12-01) — Accepted
+**Decision:** Supabase TOTP. Any enrolled user must reach aal2 (proxy + sign-in action + DAL). Institutions may
+require 2FA for owners/admins; `has_role()` withholds owner/admin rights from aal1 sessions under that policy, and
+only an aal2 owner can change it. The setup page lives at `/account/security`, outside the workspace gate.
+**Consequences:** Server-action redirects render inside the POST (no proxy pass), so checks must live in the DAL —
+found by e2e. Recovery codes are not implemented (Supabase TOTP has none); owners should enrol two authenticators.

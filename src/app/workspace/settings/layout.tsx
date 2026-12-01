@@ -13,6 +13,7 @@ export default async function SettingsLayout({ children }: LayoutProps<"/workspa
           <NavLink href="/workspace/settings/templates">{t("settings.templates")}</NavLink>
           <NavLink href="/workspace/settings/knowledge">{t("settings.knowledge")}</NavLink>
           <NavLink href="/workspace/settings/audit">{t("settings.audit")}</NavLink>
+          <NavLink href="/account/security">{t("settings.security")}</NavLink>
         </nav>
       </header>
       {children}

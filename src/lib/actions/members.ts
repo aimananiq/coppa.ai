@@ -9,6 +9,7 @@ import { publicEnv } from "@/lib/env";
 import { canAssignRole, ROLES } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
 import { generateInviteToken, hashInviteToken } from "@/lib/invitations/token";
+import { rateLimit } from "@/lib/rate-limit";
 import { actionContext, dbErrorMessage, forbidden, type ActionResult } from "./context";
 
 export type InviteResult = ActionResult & { link?: string };
@@ -24,6 +25,8 @@ export async function createInvitation(_prev: InviteResult | null, fd: FormData)
     const parsed = inviteSchema.safeParse(Object.fromEntries(fd));
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
     if (!canAssignRole(membership.role, parsed.data.role)) return { ok: false, error: "You cannot invite someone with that role." };
+    const limited = await rateLimit("invitation", user.id);
+    if (!limited.ok) return { ok: false, error: "Too many invitations created recently. Try again later." };
 
     const token = generateInviteToken();
     const { data, error } = await supabase

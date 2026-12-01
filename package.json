@@ -18,7 +18,12 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
-    "eval:routing": "tsx --tsconfig tsconfig.json evals/run-routing.ts"
+    "eval:routing": "tsx --tsconfig tsconfig.json evals/run-routing.ts",
+    "setup:local": "node scripts/setup-local.mjs",
+    "dev:all": "node scripts/dev-all.mjs",
+    "db:seed": "tsx --env-file-if-exists=.env.local --tsconfig tsconfig.json scripts/seed-demo.ts",
+    "db:backup": "mkdir -p backups && supabase db dump --local -f backups/schema-$(date +%Y%m%d-%H%M%S).sql && supabase db dump --local --data-only -f backups/data-$(date +%Y%m%d-%H%M%S).sql",
+    "load:test": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

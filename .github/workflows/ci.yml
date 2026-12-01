@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (production deps)
+        run: pnpm audit --prod --audit-level moderate
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -47,7 +49,7 @@ jobs:
       - name: Start worker
         run: pnpm worker > worker.log 2>&1 &
       - run: pnpm test:e2e
-        env: { CI: "true", E2E_WORKER: "1" }
+        env: { CI: "true", E2E_WORKER: "1", HEALTH_CHECK_TOKEN: "ci-health-token" }
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: playwright-report, path: "playwright-report\nworker.log" }
