@@ -1,16 +1,18 @@
 import { NavLink } from "@/components/app/nav-link";
+import { getT } from "@/lib/i18n/server";
 
-export default function SettingsLayout({ children }: LayoutProps<"/workspace/settings">) {
+export default async function SettingsLayout({ children }: LayoutProps<"/workspace/settings">) {
+  const t = await getT();
   return (
     <div className="mx-auto grid max-w-6xl gap-6 p-4 sm:p-8">
       <header className="grid gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Institution settings</h1>
-        <nav aria-label="Settings" className="flex flex-wrap gap-1">
-          <NavLink href="/workspace/settings" exact>Members</NavLink>
-          <NavLink href="/workspace/settings/rulesets">Rulesets</NavLink>
-          <NavLink href="/workspace/settings/templates">Templates</NavLink>
-          <NavLink href="/workspace/settings/knowledge">Knowledge</NavLink>
-          <NavLink href="/workspace/settings/audit">Audit log</NavLink>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("settings.title")}</h1>
+        <nav aria-label={t("nav.settings")} className="flex flex-wrap gap-1">
+          <NavLink href="/workspace/settings" exact>{t("settings.members")}</NavLink>
+          <NavLink href="/workspace/settings/rulesets">{t("settings.rulesets")}</NavLink>
+          <NavLink href="/workspace/settings/templates">{t("settings.templates")}</NavLink>
+          <NavLink href="/workspace/settings/knowledge">{t("settings.knowledge")}</NavLink>
+          <NavLink href="/workspace/settings/audit">{t("settings.audit")}</NavLink>
         </nav>
       </header>
       {children}

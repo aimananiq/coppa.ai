@@ -59,6 +59,8 @@ export default async function RulesetsPage() {
                   <div><dt className="text-xs text-muted-foreground">Notional hours / credit</dt><dd>{ruleset.rules.notionalHoursPerCredit ?? "[TO VERIFY]"}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Assessment total</dt><dd>{ruleset.rules.assessmentTotalPercent}%</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Full PLO coverage required</dt><dd>{ruleset.rules.requireFullPloCoverage ? "Yes" : "No"}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">CLO attainment threshold</dt><dd>{ruleset.rules.cloAttainmentThresholdPercent !== null ? `${ruleset.rules.cloAttainmentThresholdPercent}%` : "[TO VERIFY]"}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">CLO attainment target</dt><dd>{ruleset.rules.cloTargetPercent !== null ? `${ruleset.rules.cloTargetPercent}% of students` : "[TO VERIFY]"}</dd></div>
                   <div className="sm:col-span-3"><dt className="text-xs text-muted-foreground">Taxonomy levels</dt><dd>{ruleset.rules.taxonomyLevels.join(", ")}</dd></div>
                 </dl>
               ) : (
@@ -137,6 +139,14 @@ export default async function RulesetsPage() {
                 <div className="grid gap-1.5">
                   <Label htmlFor="rs-total">Assessment weights total (%)</Label>
                   <Input id="rs-total" name="assessmentTotalPercent" type="number" min={1} max={100} defaultValue={100} required />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="rs-threshold">CLO attainment threshold (student score %)</Label>
+                  <Input id="rs-threshold" name="cloAttainmentThresholdPercent" type="number" min={0} max={100} step="any" placeholder="Leave empty if not confirmed" />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="rs-target">CLO attainment target (% of students)</Label>
+                  <Input id="rs-target" name="cloTargetPercent" type="number" min={0} max={100} step="any" placeholder="Leave empty if not confirmed" />
                 </div>
                 <label className="flex items-center gap-2 text-sm sm:col-span-2">
                   <input type="checkbox" name="requireFullPloCoverage" defaultChecked /> Every PLO must be covered by at least one CLO

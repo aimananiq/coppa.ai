@@ -32,10 +32,13 @@ Original plan:
 - Review/approval workflow (draft → in_review → approved) with comments.
 - Prompt-injection hardening for retrieved content.
 
-## Phase 4 — CQI analytics & polish (next)
+## Phase 4 — CQI analytics & polish ✅ (2026-12-01)
+Shipped: attainment import/analytics/CQI reports, BM shell, theme toggle, reduced motion, axe gate.
+Deferred: programme-level PLO aggregation (SME method), full BM coverage, institution result layouts.
+Original plan:
 - Attainment data import (XLSX), CLO/PLO attainment dashboards, CQI report generation (TUAH).
 - Bahasa Melayu locale, dark-mode toggle, reduced-motion, axe accessibility CI.
 
-## Phase 5 — Production hardening & launch
+## Phase 5 — Production hardening & launch (next)
 - Rate limiting, CSP, MFA for admins, observability (tracing, error reporting), backups/PITR, load tests,
   billing/plans, DPA & data-residency confirmation, security review sign-off. Production deploy with approval.

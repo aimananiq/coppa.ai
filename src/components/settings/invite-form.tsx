@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createInvitation, type InviteResult } from "@/lib/actions/members";
+import { useHydrated } from "@/lib/use-hydrated";
 import { ROLE_LABELS, type Role } from "@/lib/rbac/roles";
 
 export function InviteForm({ assignableRoles }: { assignableRoles: Role[] }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState<InviteResult | null, FormData>(createInvitation, null);
   const [copied, setCopied] = useState(false);
+  const hydrated = useHydrated();
 
   useEffect(() => {
     if (state?.ok) formRef.current?.reset();
@@ -20,6 +22,7 @@ export function InviteForm({ assignableRoles }: { assignableRoles: Role[] }) {
     <div className="grid gap-3">
       <form
         ref={formRef}
+        method="post"
         aria-label="Invite member"
         className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
         onSubmit={(e) => {
@@ -41,7 +44,7 @@ export function InviteForm({ assignableRoles }: { assignableRoles: Role[] }) {
             ))}
           </select>
         </div>
-        <Button type="submit" disabled={pending}>{pending ? "Creating…" : "Create invitation"}</Button>
+        <Button type="submit" disabled={pending || !hydrated}>{pending ? "Creating…" : "Create invitation"}</Button>
       </form>
       {state && !state.ok && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       {state?.ok && state.link && (

@@ -26,6 +26,8 @@ const createSchema = z.object({
   sourceReference: z.string().trim().min(5, "Cite the authoritative source document (title, version, section)").max(1000),
   notionalHoursPerCredit: optionalNumber,
   assessmentTotalPercent: z.coerce.number().positive().max(100),
+  cloAttainmentThresholdPercent: z.union([z.literal("").transform(() => null), z.coerce.number().min(0).max(100)]),
+  cloTargetPercent: z.union([z.literal("").transform(() => null), z.coerce.number().min(0).max(100)]),
   requireFullPloCoverage: z.union([z.literal("on").transform(() => true), z.undefined().transform(() => false)]),
 });
 
@@ -34,7 +36,12 @@ export async function createRuleset(_prev: ActionResult | null, fd: FormData): P
   return guarded(async () => {
     const { supabase, membership, user } = await actionContext("rulesets.manage");
     const raw = Object.fromEntries(fd);
-    const parsed = createSchema.safeParse({ ...raw, requireFullPloCoverage: raw.requireFullPloCoverage ?? undefined });
+    const parsed = createSchema.safeParse({
+      ...raw,
+      requireFullPloCoverage: raw.requireFullPloCoverage ?? undefined,
+      cloAttainmentThresholdPercent: raw.cloAttainmentThresholdPercent ?? "",
+      cloTargetPercent: raw.cloTargetPercent ?? "",
+    });
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]!.message };
 
     const { data: baseRow } = await supabase.from("academic_rulesets").select("*").eq("id", parsed.data.baseRulesetId).single();
@@ -51,6 +58,8 @@ export async function createRuleset(_prev: ActionResult | null, fd: FormData): P
         notionalHoursPerCredit: parsed.data.notionalHoursPerCredit,
         assessmentTotalPercent: parsed.data.assessmentTotalPercent,
         requireFullPloCoverage: parsed.data.requireFullPloCoverage,
+        cloAttainmentThresholdPercent: parsed.data.cloAttainmentThresholdPercent,
+        cloTargetPercent: parsed.data.cloTargetPercent,
       },
     });
     if (!candidate.success) return { ok: false, error: candidate.error.issues[0]!.message };

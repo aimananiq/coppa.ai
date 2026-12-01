@@ -1,28 +1,36 @@
 import Link from "next/link";
 import { ArrowRight, FileCheck2, ShieldCheck, Workflow } from "lucide-react";
 import { Logo } from "@/components/app/logo";
+import { ThemeToggle } from "@/components/app/theme";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { buttonVariants } from "@/components/ui/button";
 import { listAgents } from "@/lib/agents/registry";
+import { LocaleSwitch } from "@/components/app/locale-switch";
+import { themeLabels } from "@/lib/i18n/theme-labels";
+import { getLocale } from "@/lib/i18n/server";
+import { translator } from "@/lib/i18n/dictionaries";
 
-const PILLARS = [
-  { icon: Workflow, title: "Multi-agent workspace", body: "JARVIS orchestrates six specialists so each document is drafted by the agent that knows it best." },
-  { icon: ShieldCheck, title: "Compliance by design", body: "Versioned rulesets with cited sources. Unverified requirements are flagged — never invented." },
-  { icon: FileCheck2, title: "Submission-ready exports", body: "Edit in a rich editor with full version history, then export to Word or Excel." },
-];
-
-export default function Home() {
+export default async function Home() {
+  const locale = await getLocale();
+  const t = translator(locale);
+  const PILLARS = [
+    { icon: Workflow, title: t("landing.p1.title"), body: t("landing.p1.body") },
+    { icon: ShieldCheck, title: t("landing.p2.title"), body: t("landing.p2.body") },
+    { icon: FileCheck2, title: t("landing.p3.title"), body: t("landing.p3.body") },
+  ];
   const agents = listAgents();
   return (
     <div className="flex flex-1 flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
         <Logo />
         <nav className="flex items-center gap-2">
+          <LocaleSwitch locale={locale} />
+          <ThemeToggle labels={themeLabels(t)} />
           <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
-            Sign in
+            {t("nav.signIn")}
           </Link>
           <Link href="/signup" className={buttonVariants()}>
-            Get started
+            {t("nav.getStarted")}
           </Link>
         </nav>
       </header>
@@ -30,21 +38,20 @@ export default function Home() {
       <main className="flex-1">
         <section className="mx-auto max-w-6xl px-4 pt-16 pb-20 text-center sm:px-6">
           <p className="mx-auto mb-5 w-fit rounded-full border bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
-            AI Academic Compliance System
+            {t("landing.eyebrow")}
           </p>
           <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
-            Curriculum documents, drafted with rigour.
+            {t("landing.title")}
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-muted-foreground">
-            COPPA.ai gives lecturers, programme leaders and QA teams a team of specialist AI agents for Table 4, lesson
-            plans, CLO–PLO analysis, assessment plans, teaching activities and continual quality improvement.
+            {t("landing.lead")}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/signup" className={buttonVariants({ size: "lg" })}>
-              Create your workspace <ArrowRight data-icon="inline-end" aria-hidden />
+              {t("landing.cta")} <ArrowRight data-icon="inline-end" aria-hidden />
             </Link>
             <Link href="/login" className={buttonVariants({ size: "lg", variant: "outline" })}>
-              Sign in
+              {t("nav.signIn")}
             </Link>
           </div>
         </section>
@@ -61,8 +68,8 @@ export default function Home() {
 
         <section className="border-t bg-muted/40">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-            <h2 className="text-2xl font-semibold tracking-tight">Meet your academic agents</h2>
-            <p className="mt-2 text-muted-foreground">Seven agents, one workspace.</p>
+            <h2 className="text-2xl font-semibold tracking-tight">{t("landing.agents.title")}</h2>
+            <p className="mt-2 text-muted-foreground">{t("landing.agents.lead")}</p>
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {agents.map((agent) => (
                 <li key={agent.id} className="flex gap-4 rounded-2xl border bg-card p-5">
@@ -80,7 +87,7 @@ export default function Home() {
       </main>
 
       <footer className="border-t py-8 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} COPPA.ai · AI drafts require review by qualified academic staff.
+        © {new Date().getFullYear()} COPPA.ai · {t("landing.footer")}
       </footer>
     </div>
   );

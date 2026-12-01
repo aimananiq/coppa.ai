@@ -27,6 +27,10 @@ export const rulesetSchema = z.object({
     discouragedVerbs: z.array(z.string()),
     /** Whether each PLO must be covered by at least one CLO in a programme matrix. */
     requireFullPloCoverage: z.boolean(),
+    /** Score (0–100) at or above which a student attains a CLO. Null = not set by the institution. */
+    cloAttainmentThresholdPercent: z.number().min(0).max(100).nullable().default(null),
+    /** Share of students (0–100) that must attain a CLO for it to be met. Null = not set. */
+    cloTargetPercent: z.number().min(0).max(100).nullable().default(null),
   }),
 });
 
@@ -47,6 +51,8 @@ export function summariseRuleset(ruleset: Ruleset): string {
     `Assessment weights must total: ${r.assessmentTotalPercent}%`,
     `Taxonomy levels: ${r.taxonomyLevels.join(", ")}`,
     `Every PLO must be covered by a CLO: ${r.requireFullPloCoverage ? "yes" : "no"}`,
+    `CLO attainment threshold (student score): ${r.cloAttainmentThresholdPercent ?? "[TO VERIFY — not set]"}${r.cloAttainmentThresholdPercent != null ? "%" : ""}`,
+    `CLO attainment target (share of students): ${r.cloTargetPercent ?? "[TO VERIFY — not set]"}${r.cloTargetPercent != null ? "%" : ""}`,
   ];
   if (ruleset.status !== "verified") {
     lines.push("WARNING: this ruleset has NOT been verified by a QA officer. Present its values as provisional.");
@@ -82,5 +88,7 @@ export const BASELINE_RULESET: Ruleset = {
     },
     discouragedVerbs: ["understand", "know", "learn", "appreciate", "be aware of", "be familiar with"],
     requireFullPloCoverage: true,
+    cloAttainmentThresholdPercent: null,
+    cloTargetPercent: null,
   },
 };

@@ -10,14 +10,14 @@ function slugify(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
 }
 
-export function OnboardingForm() {
+export function OnboardingForm({ labels: l }: { labels: { name: string; slug: string; slugHint: string; create: string; creating: string } }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createInstitution, {});
   const [slug, setSlug] = useState("");
   const [touched, setTouched] = useState(false);
   return (
     <form action={action} className="grid gap-4">
       <div className="grid gap-2">
-        <Label htmlFor="name">Institution name</Label>
+        <Label htmlFor="name">{l.name}</Label>
         <Input
           id="name"
           name="name"
@@ -29,7 +29,7 @@ export function OnboardingForm() {
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="slug">Workspace identifier</Label>
+        <Label htmlFor="slug">{l.slug}</Label>
         <Input
           id="slug"
           name="slug"
@@ -41,7 +41,7 @@ export function OnboardingForm() {
             setSlug(e.target.value);
           }}
         />
-        <p className="text-xs text-muted-foreground">Lowercase letters, numbers and hyphens.</p>
+        <p className="text-xs text-muted-foreground">{l.slugHint}</p>
       </div>
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
@@ -49,7 +49,7 @@ export function OnboardingForm() {
         </p>
       )}
       <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Creating…" : "Create institution"}
+        {pending ? l.creating : l.create}
       </Button>
     </form>
   );

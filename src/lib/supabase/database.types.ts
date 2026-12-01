@@ -95,6 +95,38 @@ isOneToOne: false
       referencedColumns: ["id","institution_id"]
     }
                   ]
+                },"clo_results": {
+                  Row: {
+                    "assessed": number,"clo_id": string,"histogram": (number)[],"institution_id": string,"offering_id": string,"score_sum": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assessed": number,"clo_id": string,"histogram": (number)[],"institution_id": string,"offering_id": string,"score_sum": number
+                  }
+                  Update: {
+                    "assessed"?: number,"clo_id"?: string,"histogram"?: (number)[],"institution_id"?: string,"offering_id"?: string,"score_sum"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "clo_results_clo_id_institution_id_fkey"
+      columns: ["clo_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "course_outcomes"
+      referencedColumns: ["id","institution_id"]
+    },{
+      foreignKeyName: "clo_results_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "clo_results_offering_id_institution_id_fkey"
+      columns: ["offering_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "course_offerings"
+      referencedColumns: ["id","institution_id"]
+    }
+                  ]
                 },"conversations": {
                   Row: {
                     "agent_id": string,"course_id": string | null,"created_at": string,"id": string,"institution_id": string,"title": string,"updated_at": string,"user_id": string
@@ -115,6 +147,32 @@ isOneToOne: false
       referencedColumns: ["id","institution_id"]
     },{
       foreignKeyName: "conversations_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"course_offerings": {
+                  Row: {
+                    "course_id": string,"id": string,"imported_at": string,"imported_by": string | null,"institution_id": string,"session_label": string,"source_file": string | null,"students": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id": string,"id"?: string,"imported_at"?: string,"imported_by"?: string | null,"institution_id": string,"session_label": string,"source_file"?: string | null,"students"?: number
+                  }
+                  Update: {
+                    "course_id"?: string,"id"?: string,"imported_at"?: string,"imported_by"?: string | null,"institution_id"?: string,"session_label"?: string,"source_file"?: string | null,"students"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "course_offerings_course_id_institution_id_fkey"
+      columns: ["course_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id","institution_id"]
+    },{
+      foreignKeyName: "course_offerings_institution_id_fkey"
       columns: ["institution_id"]
 isOneToOne: false
       referencedRelation: "institutions"
@@ -527,6 +585,9 @@ isOneToOne: false
                            },
 "has_role":
 { Args: { "allowed": (Database["public"]['Enums']["app_role"])[],"target_institution": string }; Returns: boolean
+                           },
+"import_attainment":
+{ Args: { "p_course": string,"p_results": Json,"p_session": string,"p_source_file": string,"p_students": number }; Returns: string
                            },
 "is_member":
 { Args: { "target_institution": string }; Returns: boolean

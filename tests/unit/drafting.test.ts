@@ -26,6 +26,10 @@ describe("formatCourseContext", () => {
     expect(text).toContain("- CLO1 (C4): Analyse trees → maps to PLO1");
     expect(text).toContain("- CLO2: Design graphs → not mapped");
     expect(text).toContain("- PLO1: Apply computing knowledge");
+    expect(text).toContain("Attainment results: none imported.");
+    expect(formatCourseContext({ code: "X", name: "Y", credits: 3, programme: null, clos: [], plos: [], attainmentSummary: "CLO1 70%" })).toContain(
+      "Latest attainment results:\nCLO1 70%",
+    );
   });
 });
 

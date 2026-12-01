@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { CourseContextData } from "./course-context";
+import { formatAttainment, loadOfferingAttainment } from "@/lib/attainment/load.server";
 
 /** Load a course (scoped to the institution, through RLS) with CLOs, mappings and programme PLOs. */
 export async function loadCourseContext(
@@ -23,7 +24,16 @@ export async function loadCourseContext(
       : Promise.resolve({ data: [] as Array<{ id: string; code: string; statement: string }> }),
   ]);
   const ploCode = new Map((plos ?? []).map((p) => [p.id, p.code]));
+  const { data: latest } = await supabase
+    .from("course_offerings")
+    .select("id")
+    .eq("course_id", course.id)
+    .order("imported_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const attainment = latest ? await loadOfferingAttainment(supabase, institutionId, latest.id) : null;
   return {
+    attainmentSummary: attainment ? formatAttainment(attainment) : null,
     code: course.code,
     name: course.name,
     credits: course.credits,

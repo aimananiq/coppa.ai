@@ -37,6 +37,15 @@ Multipart `file` (PDF, DOCX, TXT, MD; ≤10 MB; type detected from content, not 
 when the file is stored but processing could not be queued (use Retry on the Knowledge page).
 Errors: 401 · 403 · 400 · 413 too_large · 415 unsupported_type · 500 upload_failed / create_failed.
 
+## GET `/api/courses/:courseId/attainment/template`
+Course-specific XLSX template (Scores sheet: `Student (optional label — not stored)`, `CLO1…`; Instructions sheet).
+409 no_clos when the course has no CLOs.
+
+## POST `/api/courses/:courseId/attainment`
+Multipart `file` (.xlsx ≤2 MB, ≤30 MB uncompressed, ≤5000 rows) and `session` (2–40 chars). Requires lecturer+.
+Aggregates in memory → RPC `import_attainment` (replaces the same session). 201 `{ offeringId, students, warnings }`;
+422 `invalid_sheet` with `details[]` (row/column-specific messages); 413/415 for size/type.
+
 ## GET `/api/jobs/:jobId`
 `200 { id, type, status: queued|running|succeeded|failed, error, downloadUrl (signed, 5 min) | null, updatedAt }`.
 
@@ -76,3 +85,6 @@ All Phase 1 actions return `{ ok: true, message? } | { ok: false, error }`, chec
 | `approveDocument` / `requestChanges` | documentId, comment (required for changes) | RPC `review_document`; reviewer roles; not author/submitter |
 | `addReviewComment` | documentId, comment | RPC `comment_document`; any member |
 | `deleteKnowledgeSource` / `retryKnowledgeSource` | id | `knowledge.manage` |
+| `createCqiReport` | offeringId | `documents.create`; QA-review document pre-filled with attainment facts |
+| `deleteOffering` | offeringId | `documents.approve` roles |
+| `setLocale` | locale (`en`/`ms`) | Sets `coppa_locale` cookie |

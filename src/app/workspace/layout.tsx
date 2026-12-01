@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/app/sidebar";
 import { SetupNotice } from "@/components/app/setup-notice";
 import { ACTIVE_INSTITUTION_COOKIE, getCurrentUser, listMemberships } from "@/lib/auth/dal";
 import { isSupabaseConfigured } from "@/lib/env";
+import { getLocale } from "@/lib/i18n/server";
 
 export default async function WorkspaceLayout({ children }: LayoutProps<"/workspace">) {
   // Always render per request: every workspace page is session- and tenant-scoped.
@@ -27,7 +28,7 @@ export default async function WorkspaceLayout({ children }: LayoutProps<"/worksp
   const active = memberships.find((m) => m.institutionId === preferred) ?? memberships[0]!;
   return (
     <div className="flex flex-1 flex-col md:flex-row">
-      <Sidebar user={user} active={active} memberships={memberships} />
+      <Sidebar user={user} active={active} memberships={memberships} locale={await getLocale()} />
       <main className="min-w-0 flex-1">{children}</main>
     </div>
   );

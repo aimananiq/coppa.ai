@@ -1,5 +1,35 @@
 # Progress — COPPA.ai
 
+## Phase 4 — CQI analytics, Bahasa Melayu, theming & accessibility · ✅ Complete (2026-12-01, branch `phase-4`)
+
+### Delivered
+- Attainment: per-course XLSX template; import aggregates in memory (no student data or file names stored);
+  CLO/PLO attainment computed from score histograms with ruleset-configured threshold/target (null → shown as
+  [TO VERIFY], never assumed); meter-list visualisation; CQI report document pre-filled with facts; agents receive
+  the latest attainment summary as course context; delete/replace governed by roles.
+- Bahasa Melayu for the app shell (type-checked dictionary), `<html lang>` follows locale; theme toggle
+  (system/light/dark, no flash); reduced-motion support; sidebar scrolls on short screens (bug found by e2e).
+- axe-core accessibility gate (WCAG 2.x A/AA serious+critical) on 14 pages × 2 themes — fixed avatar contrast and
+  colour-only inline links.
+- Security review: 1 high, 2 medium, 1 low — all fixed with regression tests; progressive-enhancement hardening.
+
+### Verification evidence (final run, two consecutive e2e runs)
+| Check | Result |
+|---|---|
+| Lint / types | 0 errors, 0 warnings |
+| Unit | **125/125** |
+| Database (pgTAP) | **131/131** (7 files) |
+| E2E incl. accessibility (`E2E_WORKER=1`) | **31/31**, twice |
+| Routing eval | 44/46 |
+| `pnpm audit --prod` | no known vulnerabilities |
+
+### Not verified / gaps
+- Malay translations unreviewed by a native speaker; feature pages still English (see UI-UX.md coverage).
+- Accessibility gate excludes moderate/minor issues; no screen-reader manual test yet.
+- Programme-level PLO attainment across multiple courses is not aggregated yet (course-level only) — method needs SME input.
+- Institution-specific results layouts not supported (COPPA.ai template only).
+- Live AI (TUAH drafting CQI analysis) still unverified without an API key.
+
 ## Phase 3 — Review workflow & knowledge base · ✅ Complete (2026-12-01, branch `phase-3`)
 
 ### Delivered

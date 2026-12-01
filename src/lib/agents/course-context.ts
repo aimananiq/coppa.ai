@@ -5,6 +5,8 @@ export interface CourseContextData {
   programme: { code: string; name: string } | null;
   clos: Array<{ code: string; statement: string; level: string | null; plos: string[] }>;
   plos: Array<{ code: string; statement: string }>;
+  /** Latest imported attainment, already formatted (facts only). */
+  attainmentSummary?: string | null;
 }
 
 /** Plain-text course context for agent prompts. Only facts stored in COPPA.ai — nothing inferred. */
@@ -26,5 +28,6 @@ export function formatCourseContext(c: CourseContextData): string {
     lines.push("Programme learning outcomes:");
     for (const plo of c.plos) lines.push(`- ${plo.code}: ${plo.statement}`);
   }
+  lines.push(c.attainmentSummary ? `Latest attainment results:\n${c.attainmentSummary}` : "Attainment results: none imported.");
   return lines.join("\n");
 }

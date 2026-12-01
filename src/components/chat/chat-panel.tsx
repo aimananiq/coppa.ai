@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { getAgent, isAgentId, type AgentId } from "@/lib/agents/registry";
 import { cn } from "@/lib/utils";
 import { Markdown } from "./markdown";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export interface UiSource {
   label: string;
@@ -62,6 +63,7 @@ export function ChatPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const hydrated = useHydrated();
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -183,7 +185,7 @@ export function ChatPanel({
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={send} className="border-t bg-background p-4 sm:px-6">
+      <form method="post" onSubmit={send} className="border-t bg-background p-4 sm:px-6">
         <div className="mx-auto grid max-w-3xl gap-2">
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -209,7 +211,7 @@ export function ChatPanel({
                 <Square aria-hidden />
               </Button>
             ) : (
-              <Button type="submit" size="icon-lg" disabled={!input.trim()} aria-label="Send message">
+              <Button type="submit" size="icon-lg" disabled={!hydrated || !input.trim()} aria-label="Send message">
                 <SendHorizontal aria-hidden />
               </Button>
             )}

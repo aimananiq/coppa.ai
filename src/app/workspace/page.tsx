@@ -7,6 +7,7 @@ import { requireMembership, requireUser } from "@/lib/auth/dal";
 import { documentTypeLabel } from "@/lib/documents/types";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/rbac/roles";
+import { getT } from "@/lib/i18n/server";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -16,6 +17,7 @@ export default async function DashboardPage() {
   const user = await requireUser();
   const membership = await requireMembership();
   const supabase = await createClient();
+  const t = await getT();
   const reviewer = can(membership.role, "documents.approve");
   const [{ data: documents }, { data: conversations }, { data: awaiting }] = await Promise.all([
     supabase
@@ -46,12 +48,12 @@ export default async function DashboardPage() {
     <div className="mx-auto grid max-w-6xl gap-8 p-4 sm:p-8">
       <header>
         <p className="text-sm text-muted-foreground">{membership.institutionName}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome{user.fullName ? `, ${user.fullName}` : ""}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("dash.welcome")}{user.fullName ? `, ${user.fullName}` : ""}</h1>
       </header>
 
       <section aria-labelledby="agents-heading" className="grid gap-4">
         <h2 id="agents-heading" className="font-semibold">
-          Your agents
+          {t("dash.agents")}
         </h2>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {listAgents().map((agent) => (
@@ -75,8 +77,8 @@ export default async function DashboardPage() {
       {reviewer && (
         <Card>
           <CardHeader>
-            <CardTitle>Awaiting your review</CardTitle>
-            <CardDescription>Documents submitted by colleagues</CardDescription>
+            <CardTitle>{t("dash.awaiting")}</CardTitle>
+            <CardDescription>{t("dash.awaitingDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             {toReview.length > 0 ? (
@@ -92,7 +94,7 @@ export default async function DashboardPage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">Nothing to review.</p>
+              <p className="text-sm text-muted-foreground">{t("dash.nothingToReview")}</p>
             )}
           </CardContent>
         </Card>
@@ -101,8 +103,8 @@ export default async function DashboardPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Recent documents</CardTitle>
-            <CardDescription>Latest drafts in this institution</CardDescription>
+            <CardTitle>{t("dash.recentDocs")}</CardTitle>
+            <CardDescription>{t("dash.recentDocsDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             {documents && documents.length > 0 ? (
@@ -120,15 +122,15 @@ export default async function DashboardPage() {
               </ul>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No documents yet. <Link href="/workspace/documents" className="text-primary hover:underline">Create one</Link>.
+                {t("dash.noDocs")} <Link href="/workspace/documents" className="text-primary hover:underline">{t("dash.createOne")}</Link>.
               </p>
             )}
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Recent conversations</CardTitle>
-            <CardDescription>Your private agent sessions</CardDescription>
+            <CardTitle>{t("dash.recentChats")}</CardTitle>
+            <CardDescription>{t("dash.recentChatsDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             {conversations && conversations.length > 0 ? (
@@ -146,7 +148,7 @@ export default async function DashboardPage() {
               </ul>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No conversations yet. Start with <Link href="/workspace/agents/jarvis" className="text-primary hover:underline">JARVIS</Link>.
+                {t("dash.noChats")} <Link href="/workspace/agents/jarvis" className="text-primary hover:underline">JARVIS</Link>.
               </p>
             )}
           </CardContent>

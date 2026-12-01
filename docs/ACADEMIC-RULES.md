@@ -62,6 +62,20 @@ field list is supplied (SME item 2). Tables may declare a purpose that enables d
 
 Also: missing template sections / tables (warning), empty tables (info), document not linked to a course (info).
 
+## Attainment & CQI (Phase 4)
+| Parameter | Default | Meaning | Verified |
+|---|---|---|---|
+| `cloAttainmentThresholdPercent` | **null — [TO VERIFY]** | Score at/above which a student attains a CLO | Set per institution ruleset |
+| `cloTargetPercent` | **null — [TO VERIFY]** | Share of students that must attain a CLO for it to be "met" | Set per institution ruleset |
+
+Method implemented (institutions may define others; shown on every attainment page as [TO VERIFY]):
+CLO rate = students with score ≥ threshold ÷ students assessed; CLO met when rate ≥ target; course-level PLO rate =
+unweighted mean of mapped CLO rates. Results are stored as per-CLO aggregates (count, sum, 0–100 score histogram) so
+thresholds can change without re-import; **student identifiers and individual scores are never stored**.
+Import format is COPPA.ai's own per-course template (one row per student, one column per CLO) — institution-specific
+layouts (open item) can be mapped onto it later. CQI reports are pre-filled with facts only; analysis and actions
+are written by people (optionally drafted by TUAH with the attainment summary as context).
+
 ## Items requiring subject-matter-expert input (blocking Phase 2 templates)
 1. **GSU** — the acronym is used in the product brief but its definition (and whether it is regulator- or
    institution-defined) has not been supplied. LEKIR asks users to confirm the definition rather than assuming.
@@ -69,7 +83,8 @@ Also: missing template sections / tables (warning), empty tables (info), documen
 3. Notional learning hours per credit and any SLT breakdown rules.
 4. Assessment policy constraints (coursework/final ratios, minimums, number of assessments).
 5. Programme-level learning-outcome domains/clusters required by the target qualifications framework.
-6. CQI cycle requirements (attainment thresholds, reporting cadence).
+6. CQI cycle requirements (attainment thresholds and targets — now configurable per ruleset; PLO aggregation method
+   across courses; reporting cadence; institution-specific results spreadsheet layouts).
 
 Each item must be added as a ruleset parameter **with a citation to the authoritative document and version**,
 then verified by a QA officer in-app (Phase 1 workflow).

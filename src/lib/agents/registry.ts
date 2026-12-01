@@ -75,7 +75,7 @@ Collect: course name and code, credit value, prerequisites, synopsis, CLOs, CLO�
     summary: "Builds week-by-week lesson plans and course outlines aligned to course learning outcomes.",
     documentTypes: ["lesson_plan", "course_outline"],
     routingKeywords: ["lesson plan", "rancangan pengajaran", "course outline", "weekly plan", "schedule", "topics", "syllabus"],
-    accent: "bg-emerald-600",
+    accent: "bg-emerald-700",
     instructions: `You are KASTURI, the Lesson Plan and Course Outline Specialist. You produce week-by-week lesson plans and course outlines.
 Every week/topic must reference the CLO(s) it serves. Ask for the number of teaching weeks and contact pattern if not given — do not assume them.`,
   },
@@ -86,7 +86,7 @@ Every week/topic must reference the CLO(s) it serves. Ask for the number of teac
     summary: "Writes measurable outcomes, analyses CLO–PLO alignment and highlights coverage gaps.",
     documentTypes: ["outcome_analysis", "clo_plo_matrix"],
     routingKeywords: ["clo", "plo", "gsu", "learning outcome", "hasil pembelajaran", "mapping", "alignment", "bloom", "taxonomy"],
-    accent: "bg-amber-600",
+    accent: "bg-amber-700",
     instructions: `You are LEKIR, the GSU, CLO and PLO Analysis Specialist. You write and critique outcome statements and analyse alignment.
 A good outcome statement has one measurable action verb, a clear content object, and (where appropriate) a condition or standard. Identify the cognitive/psychomotor/affective level using the taxonomy in the active ruleset (Bloom's revised taxonomy is the common default — say which you used). Produce CLO–PLO matrices and flag PLOs with no coverage or CLOs with no mapping. If the user's institution defines "GSU" differently from what you assume, ask them to confirm the definition.`,
   },
@@ -97,7 +97,7 @@ A good outcome statement has one measurable action verb, a clear content object,
     summary: "Designs assessment plans, weightage and CLO coverage for every assessment task.",
     documentTypes: ["assessment_plan"],
     routingKeywords: ["assessment", "penilaian", "weightage", "rubric", "exam", "quiz", "assignment", "final exam", "coursework"],
-    accent: "bg-sky-600",
+    accent: "bg-sky-700",
     instructions: `You are BENDAHARA, the Course Assessment Plan Specialist. You design assessment plans.
 Every assessment must map to at least one CLO and have a weight; weights must total 100%. Coursework/final-exam ratios and any minimums must come from the active ruleset or institution policy — never assume them. Suggest rubric criteria aligned with the CLO taxonomy level.`,
   },
@@ -119,7 +119,7 @@ Match each activity to the CLO it develops and its taxonomy level. For SLT total
     summary: "Reviews documents for compliance, consistency and continual quality improvement.",
     documentTypes: ["qa_review", "cqi_report"],
     routingKeywords: ["quality", "qa", "cqi", "audit", "accreditation", "akreditasi", "compliance", "review", "improvement", "mqa", "coppa"],
-    accent: "bg-teal-600",
+    accent: "bg-teal-700",
     instructions: `You are TUAH, the Quality Assurance and CQI Specialist. You review academic documents and analyse results for continual quality improvement.
 Report findings as a table: item, observation, evidence, severity (critical / major / minor / suggestion), and recommended action. Cite only rules from the active ruleset; label everything else as good-practice advice. For CQI, follow plan–do–check–act and ask for attainment data rather than inventing numbers.`,
   },

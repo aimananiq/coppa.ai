@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/app/action-form";
+import { AttainmentImport } from "@/components/academic/attainment-import";
 import { FindingsPanel } from "@/components/academic/findings-panel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -41,12 +42,13 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
     .single();
   if (!course) notFound();
 
-  const [{ data: clos }, { data: plos }, active] = await Promise.all([
+  const [{ data: clos }, { data: plos }, active, { data: offerings }] = await Promise.all([
     supabase.from("course_outcomes").select("id, code, statement, taxonomy_level, clo_plo_mappings(plo_id)").eq("course_id", course.id).order("code"),
     course.programme
       ? supabase.from("programme_outcomes").select("id, code, statement").eq("programme_id", course.programme.id).order("code")
       : Promise.resolve({ data: [] as { id: string; code: string; statement: string }[] }),
     loadActiveRuleset(supabase, membership.institutionId),
+    supabase.from("course_offerings").select("id, session_label, students, imported_at").eq("course_id", courseId).order("imported_at", { ascending: false }),
   ]);
   const rules = active.ruleset.rules;
   const ploCode = new Map((plos ?? []).map((p) => [p.id, p.code]));
@@ -202,6 +204,38 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
               </table>
             </div>
           </ActionForm>
+        )}
+      </section>
+
+      <section aria-labelledby="attainment-heading" className="grid gap-3">
+        <h2 id="attainment-heading" className="font-semibold">Attainment</h2>
+        {offerings && offerings.length > 0 ? (
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {offerings.map((o) => (
+              <li key={o.id}>
+                <Link href={`/workspace/courses/${course.id}/attainment/${o.id}`} className="block rounded-xl border bg-card p-3 hover:border-primary/40">
+                  <span className="font-medium">{o.session_label}</span>
+                  <span className="block text-xs text-muted-foreground">{o.students} students</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No results imported yet.</p>
+        )}
+        {can(membership.role, "documents.create") && (clos ?? []).length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Import results</CardTitle>
+              <CardDescription>
+                <a href={`/api/courses/${course.id}/attainment/template`} className="text-primary hover:underline">Download the template</a> for this
+                course, enter each student&apos;s CLO scores (0–100), then import it. Only per-CLO totals are stored — never student names or individual scores.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <AttainmentImport courseId={course.id} />
+            </CardContent>
+          </Card>
         )}
       </section>
 

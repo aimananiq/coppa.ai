@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, startTransition, type ReactNode } fr
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/actions/context";
 import { cn } from "@/lib/utils";
+import { useHydrated } from "@/lib/use-hydrated";
 
 type Action = (prev: ActionResult | null, formData: FormData) => Promise<ActionResult>;
 
@@ -39,6 +40,7 @@ export function ActionForm({
   readOnly?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const hydrated = useHydrated();
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(action, null);
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export function ActionForm({
   return (
     <form
       ref={formRef}
+      method="post"
       aria-label={ariaLabel}
       className={cn("grid gap-2", className)}
       onSubmit={(e) => {
@@ -63,7 +66,7 @@ export function ActionForm({
         </label>
       )}
       <div className={cn("flex flex-wrap items-center gap-2", readOnly && "hidden")}>
-        <Button type="submit" variant={variant} size={size} disabled={pending}>
+        <Button type="submit" variant={variant} size={size} disabled={pending || !hydrated}>
           {pending ? pendingLabel : submitLabel}
         </Button>
         {state && !state.ok && (

@@ -11,8 +11,8 @@
 
 `pnpm verify` = lint + typecheck + unit. Phase completion requires all layers green.
 
-## Current totals (end of Phase 3)
-Unit 108 · pgTAP 113 · E2E 24 · routing eval 46 cases. Every security-review finding has a regression test
+## Current totals (end of Phase 4)
+Unit 125 · pgTAP 131 · E2E 31 (incl. axe accessibility on 14 pages × light/dark) · routing eval 46 cases. Every security-review finding has a regression test
 (security.test.sql, templates.test.sql, phase3.test.sql, markdown.test.ts, knowledge.test.ts).
 
 ## What is covered (Phase 0)

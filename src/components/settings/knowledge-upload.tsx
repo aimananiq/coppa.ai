@@ -5,11 +5,13 @@ import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export function KnowledgeUpload() {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
+  const hydrated = useHydrated();
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -34,7 +36,7 @@ export function KnowledgeUpload() {
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} aria-label="Upload knowledge source" className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+    <form ref={formRef} method="post" encType="multipart/form-data" onSubmit={onSubmit} aria-label="Upload knowledge source" className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <div className="grid gap-1.5">
         <Label htmlFor="kb-file">File (PDF, DOCX, TXT, MD · max 10 MB)</Label>
         <Input id="kb-file" name="file" type="file" required accept=".pdf,.docx,.txt,.md" />
@@ -43,7 +45,7 @@ export function KnowledgeUpload() {
         <Label htmlFor="kb-title">Title (optional)</Label>
         <Input id="kb-title" name="title" maxLength={300} placeholder="Defaults to the file name" />
       </div>
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" disabled={busy || !hydrated}>
         <Upload aria-hidden /> {busy ? "Uploading…" : "Upload"}
       </Button>
       {message && (

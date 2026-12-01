@@ -31,6 +31,8 @@ approved, archived) · `ruleset_status` (draft_unverified, verified, retired) ·
 | jobs | Background job tracking | |
 | document_reviews | Review history: submitted / withdrawn / approved / changes_requested / comment, with version | same-tenant composite FK; **no write policies** (workflow functions only) |
 | knowledge_sources | Uploaded knowledge files (title, mime, size ≤10 MB, storage path, status queued→processing→ready/failed, chunk_count) | storage path must be `<institution>/knowledge/…` (CHECK); `unique (id, institution_id)` |
+| course_offerings | One import per course + session (students count, source file name, importer) | unique (course, session); same-tenant FK |
+| clo_results | Per-CLO aggregates: assessed, score_sum, `histogram int[101]` — **no student data** | PK (offering, clo); same-tenant FKs |
 | invitations | Pending/accepted invites; stores **sha256 of the token only** | lower-case email; one pending invite per (institution, email); 14-day expiry |
 | audit_logs | Append-only audit trail | identity PK |
 
@@ -54,6 +56,7 @@ approved, archived) · `ruleset_status` (draft_unverified, verified, retired) ·
 | `submit_document` / `withdraw_document` / `review_document` / `comment_document` | definer | Review workflow; separation of duties; writes `document_reviews` |
 | `document_version_workflow()` | definer trigger | Locks documents in review; approved → draft on new version |
 | `search_knowledge(inst, query, limit)` | **invoker** | FTS over ready sources of one institution (RLS applies) |
+| `import_attainment(course, session, students, file, results)` | definer | Lecturer+ of the course's institution; validates CLOs & histograms; replaces the session atomically |
 
 ## RLS summary
 | Table | Select | Insert/Update/Delete |
@@ -72,6 +75,7 @@ approved, archived) · `ruleset_status` (draft_unverified, verified, retired) ·
 | jobs | members | insert as self |
 | audit_logs | owner/admin/qa_officer | insert as self (member); no update/delete |
 | document_reviews | members | none (workflow functions only) |
+| course_offerings / clo_results | members | write via `import_attainment` only; delete offering: owner/admin/QA/programme leader |
 | knowledge_sources | members | insert: owner/admin/QA as self, status `queued`; delete: owner/admin/QA; update: worker (service role) only |
 | storage `documents` bucket | members (first path segment) | insert: lecturer+; delete: owner/admin/QA under `<inst>/knowledge/` |
 
