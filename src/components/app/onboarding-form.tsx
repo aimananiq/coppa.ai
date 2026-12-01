@@ -1,0 +1,56 @@
+"use client";
+import { useActionState, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { createInstitution } from "@/lib/actions/institutions";
+import type { FormState } from "@/lib/actions/auth";
+
+function slugify(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+}
+
+export function OnboardingForm() {
+  const [state, action, pending] = useActionState<FormState, FormData>(createInstitution, {});
+  const [slug, setSlug] = useState("");
+  const [touched, setTouched] = useState(false);
+  return (
+    <form action={action} className="grid gap-4">
+      <div className="grid gap-2">
+        <Label htmlFor="name">Institution name</Label>
+        <Input
+          id="name"
+          name="name"
+          required
+          minLength={2}
+          onChange={(e) => {
+            if (!touched) setSlug(slugify(e.target.value));
+          }}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="slug">Workspace identifier</Label>
+        <Input
+          id="slug"
+          name="slug"
+          required
+          value={slug}
+          pattern="[a-z0-9]+(-[a-z0-9]+)*"
+          onChange={(e) => {
+            setTouched(true);
+            setSlug(e.target.value);
+          }}
+        />
+        <p className="text-xs text-muted-foreground">Lowercase letters, numbers and hyphens.</p>
+      </div>
+      {state.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+      <Button type="submit" size="lg" disabled={pending}>
+        {pending ? "Creating…" : "Create institution"}
+      </Button>
+    </form>
+  );
+}

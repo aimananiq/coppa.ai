@@ -1,0 +1,55 @@
+# Academic Rules — COPPA.ai
+
+> Permanent rule #7: **never fabricate academic requirements.** This document is the register of every rule the
+> software enforces, where it comes from, and whether a qualified human has verified it.
+
+## How rules work
+- A **ruleset** (`src/lib/academic/ruleset.ts`, table `academic_rulesets`) has: `key`, semver `version`,
+  `status` (`draft_unverified` → `verified` → `retired`), a mandatory `sourceReference`, and parameters.
+- **Validators** (`src/lib/academic/validators.ts`) are pure functions that read ruleset parameters. They never
+  contain regulator constants.
+- A parameter that has not been verified is `null`; validators then return an `info` finding with
+  `[TO VERIFY]` instead of guessing.
+- Agents receive a ruleset summary in their system prompt and are instructed to label anything outside it as
+  good practice or `[TO VERIFY]`.
+- Once `verified`, a ruleset version is immutable; changes require a new version.
+
+## Shipped ruleset: `baseline-pedagogy@0.1.0` (status: draft_unverified)
+| Parameter | Value | Source | Verified |
+|---|---|---|---|
+| Taxonomy levels | C1–C6 (cognitive) | Anderson & Krathwohl (2001), revised Bloom's taxonomy | ✗ |
+| Measurable verbs per level | Common examples (define…create) | Same; widely published verb lists | ✗ |
+| Discouraged verbs | understand, know, learn, appreciate, be aware of, be familiar with | Common outcome-writing guidance | ✗ |
+| Assessment weights total | 100 % | Arithmetic definition of a weighting | n/a |
+| Every CLO mapped to ≥ 1 PLO | enforced (error) | Constructive alignment good practice | ✗ |
+| Every PLO covered (programme level) | enforced (warning) | Good practice | ✗ |
+| Every CLO assessed | enforced (error) | Constructive alignment good practice | ✗ |
+| Notional hours per credit | **null — [TO VERIFY]** | Regulator/institution specific | ✗ |
+| Coursework / final-exam ratios | **not modelled — [TO VERIFY]** | Regulator/institution specific | ✗ |
+| Psychomotor (P) and affective (A) levels | **not modelled — [TO VERIFY]** | Taxonomy choice varies by institution | ✗ |
+
+## Validators implemented
+| Code | Severity | Check |
+|---|---|---|
+| OUTCOME_UNMEASURABLE_VERB | error | Statement uses a discouraged verb |
+| OUTCOME_NO_MEASURABLE_VERB | warning | No verb from the ruleset found |
+| OUTCOME_LEVEL_MISMATCH | warning | Tagged level ≠ level implied by verb |
+| OUTCOME_UNKNOWN_LEVEL | error | Level not defined by ruleset |
+| MAPPING_UNKNOWN_CLO/PLO | error | Mapping references a non-existent outcome |
+| CLO_UNMAPPED / PLO_UNCOVERED | error / warning | Alignment gaps |
+| ASSESSMENT_TOTAL | error | Weights ≠ ruleset total |
+| ASSESSMENT_NO_CLO / CLO_UNASSESSED | error | Assessment ↔ CLO gaps |
+| SLT_RULE_UNVERIFIED | info | Notional hours constant missing |
+| SLT_TOTAL_MISMATCH | error | SLT ≠ credits × hours-per-credit |
+
+## Items requiring subject-matter-expert input (blocking Phase 2 templates)
+1. **GSU** — the acronym is used in the product brief but its definition (and whether it is regulator- or
+   institution-defined) has not been supplied. LEKIR asks users to confirm the definition rather than assuming.
+2. **Table 4** — authoritative field list and template version for each target regulator/institution.
+3. Notional learning hours per credit and any SLT breakdown rules.
+4. Assessment policy constraints (coursework/final ratios, minimums, number of assessments).
+5. Programme-level learning-outcome domains/clusters required by the target qualifications framework.
+6. CQI cycle requirements (attainment thresholds, reporting cadence).
+
+Each item must be added as a ruleset parameter **with a citation to the authoritative document and version**,
+then verified by a QA officer in-app (Phase 1 workflow).

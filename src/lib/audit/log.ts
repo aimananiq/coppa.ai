@@ -1,0 +1,30 @@
+import "server-only";
+import type { Json } from "@/lib/supabase/database.types";
+import { createClient } from "@/lib/supabase/server";
+
+export interface AuditEntry {
+  institutionId: string;
+  actorId: string;
+  action: string;
+  entityType: string;
+  entityId?: string;
+  details?: Record<string, Json>;
+}
+
+/** Append an audit record as the current user (RLS enforces actor = auth.uid()). Never throws. */
+export async function audit(entry: AuditEntry): Promise<void> {
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase.from("audit_logs").insert({
+      institution_id: entry.institutionId,
+      actor_id: entry.actorId,
+      action: entry.action,
+      entity_type: entry.entityType,
+      entity_id: entry.entityId ?? null,
+      details: entry.details ?? {},
+    });
+    if (error) console.error("[audit] insert failed:", error.message);
+  } catch (err) {
+    console.error("[audit] unexpected failure:", err);
+  }
+}

@@ -1,0 +1,41 @@
+# Local infrastructure + containerised app.
+#   docker compose up -d redis            # just Redis for `pnpm dev` + `pnpm worker`
+#   docker compose --profile app up -d     # full stack (requires .env.local)
+# Supabase itself runs via the Supabase CLI (`pnpm db:start`).
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+
+  web:
+    profiles: [app]
+    build:
+      context: .
+      target: web
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+    env_file: .env.local
+    environment:
+      REDIS_URL: redis://redis:6379
+    ports: ["3000:3000"]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  worker:
+    profiles: [app]
+    build: { context: ., target: worker }
+    env_file: .env.local
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis: { condition: service_healthy }
+
+volumes:
+  redis-data:

@@ -1,0 +1,167 @@
+import { z } from "zod";
+import { buildSystemPrompt, getAgent, isAgentId, type AgentId } from "@/lib/agents/registry";
+import { routeRequest } from "@/lib/agents/router";
+import { BASELINE_RULESET, summariseRuleset } from "@/lib/academic/ruleset";
+import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
+import { audit } from "@/lib/audit/log";
+import { getCurrentUser, listMemberships, ACTIVE_INSTITUTION_COOKIE } from "@/lib/auth/dal";
+import { can } from "@/lib/rbac/roles";
+import { createClient } from "@/lib/supabase/server";
+import { fromZod, jsonError } from "@/lib/http/errors";
+import { cookies } from "next/headers";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+const bodySchema = z.object({
+  conversationId: z.uuid().optional(),
+  message: z.string().trim().min(1).max(8000),
+});
+
+const HISTORY_LIMIT = 30;
+
+export async function POST(request: Request, ctx: RouteContext<"/api/agents/[agentId]/chat">) {
+  const { agentId: rawAgentId } = await ctx.params;
+  if (!isAgentId(rawAgentId)) return jsonError(404, "unknown_agent", "Unknown agent.");
+  const requestedAgent: AgentId = rawAgentId;
+
+  const user = await getCurrentUser();
+  if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  const memberships = await listMemberships();
+  const preferred = (await cookies()).get(ACTIVE_INSTITUTION_COOKIE)?.value;
+  const membership = memberships.find((m) => m.institutionId === preferred) ?? memberships[0];
+  if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
+  if (!can(membership.role, "agents.use")) return jsonError(403, "forbidden", "Your role cannot use AI agents.");
+
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return fromZod(parsed.error);
+  const { message } = parsed.data;
+
+  let provider;
+  try {
+    provider = getLlmProvider();
+  } catch (err) {
+    if (err instanceof ProviderUnavailableError) return jsonError(503, "ai_unavailable", err.message);
+    throw err;
+  }
+
+  const supabase = await createClient();
+
+  // Resolve or create the conversation (RLS restricts to the caller's own conversations).
+  let conversationId = parsed.data.conversationId;
+  if (conversationId) {
+    const { data: conv } = await supabase
+      .from("conversations")
+      .select("id, agent_id, institution_id")
+      .eq("id", conversationId)
+      .single();
+    if (!conv || conv.agent_id !== requestedAgent || conv.institution_id !== membership.institutionId) {
+      return jsonError(404, "conversation_not_found", "Conversation not found.");
+    }
+  } else {
+    const { data: conv, error } = await supabase
+      .from("conversations")
+      .insert({
+        institution_id: membership.institutionId,
+        user_id: user.id,
+        agent_id: requestedAgent,
+        title: message.slice(0, 80),
+      })
+      .select("id")
+      .single();
+    if (error || !conv) return jsonError(500, "conversation_create_failed", "Could not start a conversation.");
+    conversationId = conv.id;
+  }
+
+  const { data: history } = await supabase
+    .from("messages")
+    .select("role, content")
+    .eq("conversation_id", conversationId)
+    .in("role", ["user", "assistant"])
+    .order("created_at", { ascending: false })
+    .limit(HISTORY_LIMIT);
+
+  const turns: ChatTurn[] = (history ?? [])
+    .reverse()
+    .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+  // The API requires the conversation to start with a user turn.
+  while (turns.length > 0 && turns[0]!.role !== "user") turns.shift();
+  turns.push({ role: "user", content: message });
+
+  // JARVIS delegates to a specialist when the request clearly belongs to one.
+  const routing = requestedAgent === "jarvis" ? routeRequest(message) : null;
+  const effectiveAgent: AgentId = routing?.agentId ?? requestedAgent;
+
+  const { error: userMsgError } = await supabase.from("messages").insert({
+    conversation_id: conversationId,
+    institution_id: membership.institutionId,
+    role: "user",
+    content: message,
+  });
+  if (userMsgError) return jsonError(500, "message_save_failed", "Could not save your message.");
+
+  const system = buildSystemPrompt(effectiveAgent, {
+    rulesetSummary: summariseRuleset(BASELINE_RULESET),
+    institutionContext: `Institution: ${membership.institutionName}. User role: ${membership.role}.`,
+    delegatedBy: effectiveAgent !== requestedAgent ? requestedAgent : undefined,
+  });
+
+  const encoder = new TextEncoder();
+  const convId = conversationId;
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let full = "";
+      let meta: Record<string, string | number | null> = {};
+      try {
+        for await (const event of provider.streamChat({ system, messages: turns, signal: request.signal })) {
+          if (event.type === "text") {
+            full += event.text;
+            controller.enqueue(encoder.encode(event.text));
+          } else if (event.type === "refusal") {
+            const notice = "\n\n_The AI declined to complete this request. Please rephrase or contact your administrator._";
+            full += notice;
+            controller.enqueue(encoder.encode(notice));
+          } else {
+            meta = { model: event.model, stopReason: event.stopReason, inputTokens: event.inputTokens, outputTokens: event.outputTokens };
+          }
+        }
+      } catch (err) {
+        const notice = "\n\n_[Generation interrupted — please try again.]_";
+        full += notice;
+        controller.enqueue(encoder.encode(notice));
+        console.error("[chat] provider error:", err instanceof Error ? err.message : err);
+      } finally {
+        if (full.trim()) {
+          await supabase.from("messages").insert({
+            conversation_id: convId,
+            institution_id: membership.institutionId,
+            role: "assistant",
+            agent_id: effectiveAgent,
+            content: full,
+            metadata: { ...meta, routedFrom: routing ? requestedAgent : null, routingReason: routing?.reason ?? null },
+          });
+          await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+        }
+        await audit({
+          institutionId: membership.institutionId,
+          actorId: user.id,
+          action: "agent.chat",
+          entityType: "conversation",
+          entityId: convId,
+          details: { agent: effectiveAgent, requestedAgent, ...meta },
+        });
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Conversation-Id": convId,
+      "X-Agent-Id": effectiveAgent,
+      "X-Agent-Name": getAgent(effectiveAgent).codename,
+    },
+  });
+}

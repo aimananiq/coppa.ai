@@ -1,0 +1,55 @@
+# Progress — COPPA.ai
+
+## Phase 0 — Foundation · ✅ Complete (2026-12-01)
+
+### Delivered (working, tested)
+- Next.js 16.4.6 / React 19.3 / TS strict scaffold with shadcn/ui, Tailwind 4, "Scholar" design tokens.
+- Supabase schema (17 tables, 5 enums, 5 functions), RLS on every table, private Storage bucket, generated types.
+- Auth: sign-up, sign-in, sign-out, email callback; proxy-based session refresh and route gating.
+- Institutions: create (creator = owner), switch active institution.
+- 7 runtime agents, shared integrity charter, JARVIS keyword router with delegation, streaming chat API,
+  persisted private conversations, history UI, stop/abort, clear 503 when AI is not configured.
+- Documents: create, Tiptap editor, immutable versions with optimistic concurrency, version history.
+- Exports: DOCX + XLSX (sync download; async via BullMQ worker → Storage → signed URL).
+- Academic rules engine: cited, versioned rulesets; outcome/mapping/assessment/SLT validators.
+- Audit log for create/save/export/chat. Security headers. Env validation.
+- Governance: CLAUDE.md, 14 docs, 10 development subagents, CI workflow, Dockerfile (web + worker), compose.
+
+### Verification evidence (2026-12-01, local macOS, Node 26.8.1)
+| Check | Command | Result |
+|---|---|---|
+| Lint | `pnpm lint` | 0 errors, 0 warnings |
+| Types | `pnpm typecheck` | 0 errors |
+| Unit | `pnpm test` | 6 files, **48/48 passed** |
+| RLS (pgTAP) | `pnpm test:db` | **16/16 passed** |
+| E2E | `E2E_WORKER=1 pnpm test:e2e` | **12/12 passed** (desktop + mobile) |
+| Prod build | `pnpm build` | success (also without env present) |
+| Dependency audit | `pnpm audit --prod` | no known vulnerabilities (after `uuid` override) |
+| Docker | `docker build --target web/worker` | both build; web container `/api/health` 200, runs as non-root |
+
+Bugs found and fixed by tests during Phase 0: router failed to match numbered codes (`CLO2`); workspace pages
+attempted static prerender when public env was absent at build time; corepack signature failure in the
+Node 22.12 image (moved to Node 24 + pinned pnpm).
+
+### Not verified / known gaps
+- **Live LLM output not exercised** — no `ANTHROPIC_API_KEY` in this environment. Adapter is covered by
+  mocked-SDK unit tests; the chat path is e2e-tested up to the provider boundary (503 path).
+- CI workflow written but **not yet run on GitHub** (no remote configured).
+- Containers not tested against Supabase from inside Docker (host networking); compose `app` profile untested.
+- Role-restricted UI paths (viewer/lecturer in shared institution) are covered at the DB layer only; UI e2e
+  needs the invite flow (Phase 1).
+
+## Blockers & open issues
+| # | Item | Owner | Blocks |
+|---|---|---|---|
+| B-1 | Need `ANTHROPIC_API_KEY` (and spend approval) to validate live agent behaviour & build eval sets | Human | Phase 2 quality work |
+| B-2 | SME definitions: GSU, Table 4 field list, regulator parameters (ACADEMIC-RULES.md § SME items) | Human/SME | Phase 2 templates |
+| B-3 | Embedding provider choice & DPA (ADR-007) | Human | Phase 3 RAG |
+| B-4 | Data residency / hosting region decision (PRD Q4) | Human | Production |
+| B-5 | GitHub remote for CI | Human | CI evidence |
+| I-1 | Storage policy casts first path segment to uuid → error (not clean deny) on malformed paths (SECURITY H-4) | database-engineer | — |
+| I-2 | Chat renders plain text (no Markdown) | frontend-developer | Phase 2 |
+| I-3 | Agents use the shipped baseline ruleset; DB-backed per-institution ruleset selection pending | academic-system-engineer | Phase 1 |
+| I-4 | Supabase CLI 2.122 installed locally; 3.4 available | devops-engineer | — |
+
+## Next: Phase 1 — Academic structure & team (see ROADMAP.md)
