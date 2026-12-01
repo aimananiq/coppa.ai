@@ -60,16 +60,19 @@ export function resetMemoryLimiter() {
 // ---------------------------------------------------------------------------
 let client: Redis | null = null;
 function redis(): Redis {
-  client ??= new Redis(process.env.REDIS_URL ?? "redis://localhost:6379", {
-    lazyConnect: true,
-    enableOfflineQueue: false,
-    maxRetriesPerRequest: 0,
-    connectTimeout: 500,
-    retryStrategy: (times) => Math.min(times * 1000, 10_000),
-  });
-  client.on("error", () => {
-    // Reported through the fallback path; avoid unhandled error noise.
-  });
+  if (!client) {
+    client = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379", {
+      lazyConnect: true,
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 0,
+      connectTimeout: 500,
+      retryStrategy: (times) => Math.min(times * 1000, 10_000),
+    });
+    // Registered once, at creation (registering per call leaked a listener per request).
+    client.on("error", () => {
+      // Reported through the fallback path; avoid unhandled error noise.
+    });
+  }
   return client;
 }
 
@@ -84,7 +87,10 @@ export async function rateLimit(bucket: keyof typeof RATE_LIMITS, identity: stri
   const key = `rl:${bucket}:${identity}`;
   try {
     const r = redis();
-    if (r.status === "wait") await r.connect();
+    // Never issue commands to a client that is not ready (avoids piling listeners/latency during outages);
+    // connect in the background and use the memory window until Redis is available.
+    if (r.status === "wait") r.connect().catch(() => {});
+    if (r.status !== "ready") return memoryHit(key, rule);
     const [count, ttl] = (await r.eval(SCRIPT, 1, key, String(rule.windowSec))) as [number, number];
     const ok = count <= rule.limit;
     return { ok, remaining: Math.max(0, rule.limit - count), retryAfterSec: ok ? 0 : Math.max(1, ttl) };

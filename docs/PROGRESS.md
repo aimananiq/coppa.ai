@@ -16,7 +16,7 @@
 | Check | Result |
 |---|---|
 | Lint / types | 0 errors, 0 warnings |
-| Unit | **135/135** |
+| Unit | **136/136** |
 | Database (pgTAP) | **144/144** (8 files) |
 | E2E (`E2E_WORKER=1`, `HEALTH_CHECK_TOKEN` set, desktop + mobile) | **36/36**, two consecutive runs |
 | E2E against `pnpm dev:all` (public, CSP, 2FA) | passed |

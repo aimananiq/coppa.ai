@@ -59,3 +59,16 @@ describe("checkSignInLimits", () => {
     expect(results.slice(0, RATE_LIMITS.signIn.limit).every(Boolean)).toBe(true);
   });
 });
+
+describe("rate limiter client hygiene", () => {
+  it("does not add an event listener per call (regression: listener leak)", async () => {
+    const { rateLimit } = await import("@/lib/rate-limit");
+    const warnings: string[] = [];
+    const onWarning = (w: Error) => warnings.push(w.name);
+    process.on("warning", onWarning);
+    for (let i = 0; i < 50; i += 1) await rateLimit("chat", `leak-check-${Math.random()}`);
+    await new Promise((r) => setTimeout(r, 10));
+    process.off("warning", onWarning);
+    expect(warnings).not.toContain("MaxListenersExceededWarning");
+  });
+});
