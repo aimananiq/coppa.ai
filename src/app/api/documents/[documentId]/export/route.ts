@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { cookies } from "next/headers";
-import { ACTIVE_INSTITUTION_COOKIE, getCurrentUser, listMemberships } from "@/lib/auth/dal";
+import { getActiveMembership, getCurrentUser } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit/log";
 import { EXPORT_CONTENT_TYPES, renderExport, toExportDocument } from "@/lib/export/build";
 import { fromZod, jsonError } from "@/lib/http/errors";
@@ -24,9 +23,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/documents/[d
 
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
-  const memberships = await listMemberships();
-  const preferred = (await cookies()).get(ACTIVE_INSTITUTION_COOKIE)?.value;
-  const membership = memberships.find((m) => m.institutionId === preferred) ?? memberships[0];
+  const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
 
   const supabase = await createClient();
@@ -84,9 +81,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/documents/[
 
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
-  const memberships = await listMemberships();
-  const preferred = (await cookies()).get(ACTIVE_INSTITUTION_COOKIE)?.value;
-  const membership = memberships.find((m) => m.institutionId === preferred) ?? memberships[0];
+  const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
 
   const supabase = await createClient();

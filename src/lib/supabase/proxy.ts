@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeRedirectPath } from "@/lib/http/safe-redirect";
 
 const PROTECTED_PREFIXES = ["/workspace"];
 const AUTH_PAGES = ["/login", "/signup"];
@@ -44,7 +45,7 @@ export async function updateSession(request: NextRequest) {
   }
   if (user && AUTH_PAGES.includes(path)) {
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/workspace";
+    redirectUrl.pathname = safeRedirectPath(request.nextUrl.searchParams.get("next"));
     redirectUrl.search = "";
     return NextResponse.redirect(redirectUrl);
   }

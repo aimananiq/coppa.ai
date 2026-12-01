@@ -48,11 +48,11 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: stri
       <p className="text-center text-sm text-muted-foreground">
         {mode === "login" ? (
           <>
-            New to COPPA.ai? <Link className="font-medium text-primary underline-offset-4 hover:underline" href="/signup">Create an account</Link>
+            New to COPPA.ai? <Link className="font-medium text-primary underline-offset-4 hover:underline" href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}>Create an account</Link>
           </>
         ) : (
           <>
-            Already have an account? <Link className="font-medium text-primary underline-offset-4 hover:underline" href="/login">Sign in</Link>
+            Already have an account? <Link className="font-medium text-primary underline-offset-4 hover:underline" href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>Sign in</Link>
           </>
         )}
       </p>

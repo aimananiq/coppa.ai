@@ -3,8 +3,8 @@
 ## Threat model (summary)
 | Threat | Mitigation | Evidence |
 |---|---|---|
-| Cross-tenant data access (IDOR) | RLS on every tenant table; queries also filter by active `institution_id`; ids validated as UUIDs | pgTAP: cross-tenant read/insert denied |
-| Privilege escalation via membership | Membership writes limited to owner/admin; admins cannot grant `owner`; institution creation only via definer RPC | pgTAP: self-join denied |
+| Cross-tenant data access (IDOR) | RLS on every tenant table; **composite tenant FKs** (child.institution_id = parent.institution_id); queries also filter by active `institution_id`; ids validated as UUIDs | pgTAP: cross-tenant read/insert denied; F3 regressions |
+| Privilege escalation via membership | Owner rows writable only by owners; admins cannot grant `owner`; membership user/institution immutable; last owner protected; invitations email-bound to a **confirmed** address; institution creation only via definer RPC | pgTAP: self-join denied; F1/F4 regressions |
 | Service-role key misuse | `createServiceClient()` only in worker; worker re-validates payload & tenant | Code review rule (CLAUDE.md) |
 | Session theft / fixation | Supabase httpOnly cookies, refreshed in proxy; `getUser()` verifies JWT server-side | — |
 | Open redirect | `next` params accepted only as same-origin relative paths | `safeNext()` in auth actions, callback |
@@ -29,7 +29,7 @@ See `src/lib/rbac/roles.ts` (application) and DATABASE.md § RLS (database). The
 - H-1 Rate limiting for chat and auth endpoints (Redis token bucket).
 - H-2 Content-Security-Policy with nonces.
 - H-3 Explicit Origin check on state-changing route handlers.
-- H-4 Storage policy: guard non-UUID first path segments (currently a cast error rather than a clean deny).
+- ~~H-4 Storage policy: guard non-UUID first path segments~~ — fixed in Phase 1 (`try_uuid`).
 - H-5 Dependency scanning in CI (`pnpm audit --prod`), Dependabot.
 - H-6 MFA (Supabase TOTP) for owner/admin roles.
 - H-7 Upgrade Supabase CLI (v2.122 installed; v3.4 available).
@@ -37,4 +37,5 @@ See `src/lib/rbac/roles.ts` (application) and DATABASE.md § RLS (database). The
 ## Review log
 | Date | Scope | Findings | Status |
 |---|---|---|---|
-| 2026-12-01 | Phase 0 foundation (self-review) | H-1…H-7 above | Open, scheduled |
+| 2026-12-01 | Phase 0 foundation (self-review) | H-1…H-7 above | H-4 fixed; others open, scheduled |
+| 2026-12-01 | Phase 1 diff (security-engineer subagent, independent read; findings reproduced against local DB) | F1 HIGH admin could demote/remove owners via direct PostgREST update (pre-existing Phase 0 policy gap, made reachable by member management) · F2 MED ruleset verifier/timestamps editable after verification · F3 MED child rows could reference another tenant's parent (existence oracle, cross-tenant cascade) · F4 LOW invite email check skipped NULL/unconfirmed emails · F5 LOW active ruleset retirable via API; unbounded invite expiry | **All fixed** in `20261201040000_security_hardening.sql` (+ `…041000` dropping superseded FKs) with 14 pgTAP regression tests (`security.test.sql`); app-level parent-ownership checks added. Residual: theoretical race when two owners demote each other simultaneously (low). |

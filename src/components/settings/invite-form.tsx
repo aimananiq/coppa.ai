@@ -1,0 +1,67 @@
+"use client";
+import { useActionState, useEffect, useRef, useState, startTransition } from "react";
+import { Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { createInvitation, type InviteResult } from "@/lib/actions/members";
+import { ROLE_LABELS, type Role } from "@/lib/rbac/roles";
+
+export function InviteForm({ assignableRoles }: { assignableRoles: Role[] }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, action, pending] = useActionState<InviteResult | null, FormData>(createInvitation, null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
+
+  return (
+    <div className="grid gap-3">
+      <form
+        ref={formRef}
+        aria-label="Invite member"
+        className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setCopied(false);
+          const data = new FormData(e.currentTarget);
+          startTransition(() => action(data));
+        }}
+      >
+        <div className="grid gap-1.5">
+          <Label htmlFor="invite-email">Email</Label>
+          <Input id="invite-email" name="email" type="email" required />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="invite-role">Role</Label>
+          <select id="invite-role" name="role" defaultValue="lecturer" className="h-8 rounded-lg border bg-background px-2 text-sm">
+            {assignableRoles.map((r) => (
+              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+            ))}
+          </select>
+        </div>
+        <Button type="submit" disabled={pending}>{pending ? "Creating…" : "Create invitation"}</Button>
+      </form>
+      {state && !state.ok && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
+      {state?.ok && state.link && (
+        <div role="status" className="grid gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
+          <p>{state.message} Share this link with them — it is shown only once and expires in 14 days.</p>
+          <div className="flex gap-2">
+            <Input readOnly value={state.link} aria-label="Invitation link" onFocus={(e) => e.currentTarget.select()} />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={async () => {
+                await navigator.clipboard.writeText(state.link!);
+                setCopied(true);
+              }}
+            >
+              <Copy aria-hidden /> {copied ? "Copied" : "Copy"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

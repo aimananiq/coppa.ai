@@ -41,6 +41,16 @@ describe("outcome validation", () => {
     expect(detectVerb("Students will be listening", rules)).toBeNull();
   });
 
+  it("only considers the leading verb, after common lead-ins", () => {
+    expect(detectVerb("Understand linked lists and trees", rules)).toBeNull();
+    expect(detectVerb("Students will be able to design a database", rules)).toEqual({ verb: "design", level: "C6" });
+    expect(detectVerb("Upon completion of this course, students will be able to: evaluate designs", rules)).toEqual({
+      verb: "evaluate",
+      level: "C5",
+    });
+    expect(detectVerb("Explain state machines", rules)?.level).toBe("C2");
+  });
+
   it("accepts a well-formed outcome", () => {
     expect(validateOutcome({ code: "CLO1", statement: "Analyse the complexity of sorting algorithms", taxonomyLevel: "C4" }, rules)).toEqual([]);
   });

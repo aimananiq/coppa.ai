@@ -6,16 +6,15 @@ Each phase ends with: `pnpm verify` + `pnpm test:db` + `pnpm test:e2e` green, do
 Scaffold, governance docs, dev subagents, schema + RLS, auth, institutions, 7 agents with streaming chat and
 JARVIS routing, documents with versions, Tiptap editor, DOCX/XLSX export (sync + queued), worker, CI, Docker.
 
-## Phase 1 — Academic structure & team (next)
-- Programmes, PLOs, courses, CLOs, CLO–PLO mapping CRUD (database-engineer, backend, frontend).
-- Live validation panel using `src/lib/academic/validators.ts` (academic-system-engineer).
-- Member invitations (email) & role management UI; owner transfer (backend, security review).
-- Ruleset/template management with QA verification workflow; DB-backed active ruleset per institution
-  replacing the shipped baseline in agent prompts.
-- Audit log viewer (owner/admin/QA).
-- Exit criteria: pgTAP tests for every new policy; e2e for invite → role-restricted editing.
+## Phase 1 — Academic structure & team ✅ (2026-12-01)
+Curriculum CRUD + CLO–PLO matrix, live validation panels, invitations (link-based) & role management, ruleset
+draft/verify/activate workflow feeding validators and agents, audit log viewer, security hardening (F1–F5).
 
-## Phase 2 — Structured templates & agent drafting
+## Phase 1.5 — Carry-overs (small)
+- Email delivery of invitations (SMTP provider decision), dedicated owner-transfer flow, more role-specific e2e.
+
+## Phase 2 — Structured templates & agent drafting (next)
+- Template management with QA verification (moved from Phase 1; needs SME inputs B-2).
 - Versioned templates for each document type (needs SME inputs listed in ACADEMIC-RULES.md).
 - Agents produce structured drafts via structured outputs/tool use and insert them into documents
   (with diff/accept UI).

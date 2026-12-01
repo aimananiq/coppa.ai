@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "academic_rulesets": {
                   Row: {
-                    "created_at": string,"id": string,"institution_id": string | null,"key": string,"rules": NonNullable<Json>,"source_reference": string,"status": Database["public"]['Enums']["ruleset_status"],"verified_at": string | null,"verified_by": string | null,"version": string
+                    "created_at": string,"created_by": string | null,"id": string,"institution_id": string | null,"key": string,"retired_at": string | null,"rules": NonNullable<Json>,"source_reference": string,"status": Database["public"]['Enums']["ruleset_status"],"verified_at": string | null,"verified_by": string | null,"version": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"institution_id"?: string | null,"key": string,"rules": NonNullable<Json>,"source_reference": string,"status"?: Database["public"]['Enums']["ruleset_status"],"verified_at"?: string | null,"verified_by"?: string | null,"version": string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"institution_id"?: string | null,"key": string,"retired_at"?: string | null,"rules": NonNullable<Json>,"source_reference": string,"status"?: Database["public"]['Enums']["ruleset_status"],"verified_at"?: string | null,"verified_by"?: string | null,"version": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"institution_id"?: string | null,"key"?: string,"rules"?: NonNullable<Json>,"source_reference"?: string,"status"?: Database["public"]['Enums']["ruleset_status"],"verified_at"?: string | null,"verified_by"?: string | null,"version"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"institution_id"?: string | null,"key"?: string,"retired_at"?: string | null,"rules"?: NonNullable<Json>,"source_reference"?: string,"status"?: Database["public"]['Enums']["ruleset_status"],"verified_at"?: string | null,"verified_by"?: string | null,"version"?: string
                   }
                   Relationships: [
                     {
@@ -76,11 +76,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "clo_plo_mappings_clo_id_fkey"
-      columns: ["clo_id"]
+      foreignKeyName: "clo_plo_mappings_clo_same_tenant"
+      columns: ["clo_id","institution_id"]
 isOneToOne: false
       referencedRelation: "course_outcomes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","institution_id"]
     },{
       foreignKeyName: "clo_plo_mappings_institution_id_fkey"
       columns: ["institution_id"]
@@ -88,11 +88,11 @@ isOneToOne: false
       referencedRelation: "institutions"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "clo_plo_mappings_plo_id_fkey"
-      columns: ["plo_id"]
+      foreignKeyName: "clo_plo_mappings_plo_same_tenant"
+      columns: ["plo_id","institution_id"]
 isOneToOne: false
       referencedRelation: "programme_outcomes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","institution_id"]
     }
                   ]
                 },"conversations": {
@@ -128,17 +128,17 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "course_outcomes_course_id_fkey"
-      columns: ["course_id"]
-isOneToOne: false
-      referencedRelation: "courses"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "course_outcomes_institution_id_fkey"
       columns: ["institution_id"]
 isOneToOne: false
       referencedRelation: "institutions"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "course_outcomes_same_tenant"
+      columns: ["course_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id","institution_id"]
     }
                   ]
                 },"courses": {
@@ -160,11 +160,11 @@ isOneToOne: false
       referencedRelation: "institutions"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "courses_programme_id_fkey"
-      columns: ["programme_id"]
+      foreignKeyName: "courses_programme_same_tenant"
+      columns: ["programme_id","institution_id"]
 isOneToOne: false
       referencedRelation: "programmes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","institution_id"]
     }
                   ]
                 },"document_versions": {
@@ -180,12 +180,6 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "document_versions_document_id_fkey"
-      columns: ["document_id"]
-isOneToOne: false
-      referencedRelation: "documents"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "document_versions_institution_id_fkey"
       columns: ["institution_id"]
 isOneToOne: false
@@ -197,6 +191,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "academic_rulesets"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "document_versions_same_tenant"
+      columns: ["document_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id","institution_id"]
     },{
       foreignKeyName: "document_versions_template_id_fkey"
       columns: ["template_id"]
@@ -218,11 +218,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "documents_course_id_fkey"
-      columns: ["course_id"]
+      foreignKeyName: "documents_course_same_tenant"
+      columns: ["course_id","institution_id"]
 isOneToOne: false
       referencedRelation: "courses"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","institution_id"]
     },{
       foreignKeyName: "documents_institution_id_fkey"
       columns: ["institution_id"]
@@ -233,17 +233,43 @@ isOneToOne: false
                   ]
                 },"institutions": {
                   Row: {
-                    "created_at": string,"created_by": string,"id": string,"name": string,"slug": string,"updated_at": string
+                    "active_ruleset_id": string | null,"created_at": string,"created_by": string,"id": string,"name": string,"slug": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by": string,"id"?: string,"name": string,"slug": string,"updated_at"?: string
+                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"slug": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"slug"?: string,"updated_at"?: string
+                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"slug"?: string,"updated_at"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "institutions_active_ruleset_id_fkey"
+      columns: ["active_ruleset_id"]
+isOneToOne: false
+      referencedRelation: "academic_rulesets"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"invitations": {
+                  Row: {
+                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"institution_id": string,"invited_by": string,"role": Database["public"]['Enums']["app_role"],"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"institution_id": string,"invited_by": string,"role"?: Database["public"]['Enums']["app_role"],"token_hash": string
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"institution_id"?: string,"invited_by"?: string,"role"?: Database["public"]['Enums']["app_role"],"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invitations_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"jobs": {
                   Row: {
@@ -318,17 +344,17 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "messages_conversation_id_fkey"
-      columns: ["conversation_id"]
-isOneToOne: false
-      referencedRelation: "conversations"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "messages_institution_id_fkey"
       columns: ["institution_id"]
 isOneToOne: false
       referencedRelation: "institutions"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_same_tenant"
+      columns: ["conversation_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id","institution_id"]
     }
                   ]
                 },"profiles": {
@@ -364,11 +390,11 @@ isOneToOne: false
       referencedRelation: "institutions"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "programme_outcomes_programme_id_fkey"
-      columns: ["programme_id"]
+      foreignKeyName: "programme_outcomes_same_tenant"
+      columns: ["programme_id","institution_id"]
 isOneToOne: false
       referencedRelation: "programmes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","institution_id"]
     }
                   ]
                 },"programmes": {
@@ -423,7 +449,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_institution":
+            "accept_invitation":
+{ Args: { "p_token": string }; Returns: string
+                           },
+"create_institution":
 { Args: { "p_name": string,"p_slug": string }; Returns: string
                            },
 "has_role":
@@ -431,6 +460,18 @@ isOneToOne: false
                            },
 "is_member":
 { Args: { "target_institution": string }; Returns: boolean
+                           },
+"replace_course_mappings":
+{ Args: { "p_course": string,"p_pairs": Json }; Returns: number
+                           },
+"set_active_ruleset":
+{ Args: { "p_institution": string,"p_ruleset": string }; Returns: undefined
+                           },
+"try_uuid":
+{ Args: { "value": string }; Returns: string
+                           },
+"verify_ruleset":
+{ Args: { "p_ruleset": string }; Returns: undefined
                            }
           }
           Enums: {

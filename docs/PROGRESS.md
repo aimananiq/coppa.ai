@@ -1,5 +1,39 @@
 # Progress — COPPA.ai
 
+## Phase 1 — Academic structure & team · ✅ Complete (2026-12-01, branch `phase-1`)
+
+### Delivered
+- Curriculum: programmes, PLOs (add/edit/delete), courses (with credits and programme), CLOs (add/edit/delete,
+  taxonomy level from active ruleset), CLO–PLO matrix saved atomically (`replace_course_mappings`).
+- Live validation panels on course and programme pages (outcome verbs, levels, unmapped CLOs, uncovered PLOs),
+  labelled with the ruleset used and its verification status.
+- Team: one-time invitation links (token hashed at rest, email-bound, 14-day expiry, single use), revoke,
+  role changes, member removal, last-owner protection in the database; sign-up/sign-in return to the invite.
+- Rulesets: platform baseline seeded in DB; cited draft rulesets; QA verification with DB-recorded verifier;
+  immutability after verification; retire; per-institution active ruleset used by validators **and agents**.
+- Audit log viewer (owner/admin/QA) with new events (programme/course/mapping/invitation/member/ruleset).
+- Fixes: storage policy now denies malformed paths cleanly (was I-1); centralised open-redirect guard
+  (rejects `//`, `/\`, control characters); outcome-verb detector no longer reads nouns as verbs
+  ("linked **lists**" → C1 false positive found by e2e).
+
+- Security review (independent subagent): 5 findings (1 high, 2 medium, 2 low) — all fixed with regression
+  tests; see SECURITY.md § Review log.
+
+### Verification evidence (final run)
+| Check | Command | Result |
+|---|---|---|
+| Lint / types | `pnpm lint`, `pnpm typecheck` | 0 errors, 0 warnings |
+| Unit | `pnpm test` | **64/64** |
+| Database | `pnpm test:db` | **65/65** (rls, phase1, mappings, security) |
+| E2E | `E2E_WORKER=1 pnpm test:e2e` | **15/15** (desktop + mobile; incl. Phase 0 regression suite) |
+| Audit | `pnpm audit --prod` | no known vulnerabilities |
+
+### Phase 1 gaps (carried forward)
+- Invitations are delivered as copyable links — no email sending yet (needs SMTP/provider decision).
+- Owner transfer is possible (owner promotes another member to owner, then leaves) but has no dedicated flow.
+- Template management (structured document templates) moved to Phase 2, where it depends on SME inputs (B-2).
+- Role-restricted UI is e2e-tested for the viewer role only.
+
 ## Phase 0 — Foundation · ✅ Complete (2026-12-01)
 
 ### Delivered (working, tested)
@@ -47,9 +81,7 @@ Node 22.12 image (moved to Node 24 + pinned pnpm).
 | B-3 | Embedding provider choice & DPA (ADR-007) | Human | Phase 3 RAG |
 | B-4 | Data residency / hosting region decision (PRD Q4) | Human | Production |
 | B-5 | GitHub remote for CI | Human | CI evidence |
-| I-1 | Storage policy casts first path segment to uuid → error (not clean deny) on malformed paths (SECURITY H-4) | database-engineer | — |
 | I-2 | Chat renders plain text (no Markdown) | frontend-developer | Phase 2 |
-| I-3 | Agents use the shipped baseline ruleset; DB-backed per-institution ruleset selection pending | academic-system-engineer | Phase 1 |
 | I-4 | Supabase CLI 2.122 installed locally; 3.4 available | devops-engineer | — |
 
 ## Next: Phase 1 — Academic structure & team (see ROADMAP.md)

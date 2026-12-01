@@ -56,6 +56,15 @@ export const listMemberships = cache(async (): Promise<ActiveMembership[]> => {
   });
 });
 
+/** Active membership without redirects (for route handlers). Null if signed out or no membership. */
+export async function getActiveMembership(): Promise<ActiveMembership | null> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const memberships = await listMemberships();
+  const preferred = (await cookies()).get(ACTIVE_INSTITUTION_COOKIE)?.value;
+  return memberships.find((m) => m.institutionId === preferred) ?? memberships[0] ?? null;
+}
+
 /** The membership the user is currently working in. Redirects to onboarding if none. */
 export async function requireMembership(): Promise<ActiveMembership> {
   await requireUser();

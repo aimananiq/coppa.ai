@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { buildSystemPrompt, getAgent, isAgentId, type AgentId } from "@/lib/agents/registry";
 import { routeRequest } from "@/lib/agents/router";
-import { BASELINE_RULESET, summariseRuleset } from "@/lib/academic/ruleset";
+import { summariseRuleset } from "@/lib/academic/ruleset";
+import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { audit } from "@/lib/audit/log";
-import { getCurrentUser, listMemberships, ACTIVE_INSTITUTION_COOKIE } from "@/lib/auth/dal";
+import { getActiveMembership, getCurrentUser } from "@/lib/auth/dal";
 import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
 import { fromZod, jsonError } from "@/lib/http/errors";
-import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -27,9 +27,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
 
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
-  const memberships = await listMemberships();
-  const preferred = (await cookies()).get(ACTIVE_INSTITUTION_COOKIE)?.value;
-  const membership = memberships.find((m) => m.institutionId === preferred) ?? memberships[0];
+  const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
   if (!can(membership.role, "agents.use")) return jsonError(403, "forbidden", "Your role cannot use AI agents.");
 
@@ -100,8 +98,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
   });
   if (userMsgError) return jsonError(500, "message_save_failed", "Could not save your message.");
 
+  const active = await loadActiveRuleset(supabase, membership.institutionId);
   const system = buildSystemPrompt(effectiveAgent, {
-    rulesetSummary: summariseRuleset(BASELINE_RULESET),
+    rulesetSummary: summariseRuleset(active.ruleset),
     institutionContext: `Institution: ${membership.institutionName}. User role: ${membership.role}.`,
     delegatedBy: effectiveAgent !== requestedAgent ? requestedAgent : undefined,
   });
@@ -138,7 +137,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
             role: "assistant",
             agent_id: effectiveAgent,
             content: full,
-            metadata: { ...meta, routedFrom: routing ? requestedAgent : null, routingReason: routing?.reason ?? null },
+            metadata: { ...meta, rulesetId: active.id, routedFrom: routing ? requestedAgent : null, routingReason: routing?.reason ?? null },
           });
           await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
         }

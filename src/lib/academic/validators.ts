@@ -36,15 +36,40 @@ export function inflections(verb: string): Set<string> {
   return forms;
 }
 
-/** Return the first measurable verb found in the statement and its taxonomy level. */
-export function detectVerb(statement: string, rules: RulesetParameters): { verb: string; level: string } | null {
-  const words = normalise(statement).split(" ");
-  for (const word of words) {
-    for (const [level, verbs] of Object.entries(rules.measurableVerbs)) {
-      if (verbs.some((v) => inflections(v).has(word))) {
-        return { verb: word, level };
-      }
+const LEAD_INS = [
+  "upon completion of this course students will be able to",
+  "upon completion of the course students will be able to",
+  "at the end of this course students will be able to",
+  "at the end of the course students will be able to",
+  "students will be able to",
+  "students should be able to",
+  "learners will be able to",
+  "be able to",
+  "able to",
+  "to",
+];
+
+/** Remove a conventional lead-in so the statement starts at its action verb. */
+export function stripLeadIn(statement: string): string {
+  let text = normalise(statement);
+  for (const lead of LEAD_INS) {
+    if (text.startsWith(`${lead} `)) {
+      text = text.slice(lead.length + 1);
+      break;
     }
+  }
+  return text;
+}
+
+/**
+ * Detect the outcome's action verb: the first word after any lead-in.
+ * Only the leading word is considered, so nouns later in the sentence
+ * ("linked lists", "state machines") are not mistaken for verbs.
+ */
+export function detectVerb(statement: string, rules: RulesetParameters): { verb: string; level: string } | null {
+  const first = stripLeadIn(statement).split(" ")[0] ?? "";
+  for (const [level, verbs] of Object.entries(rules.measurableVerbs)) {
+    if (verbs.some((v) => inflections(v).has(first))) return { verb: first, level };
   }
   return null;
 }

@@ -12,7 +12,12 @@
   `[TO VERIFY]` instead of guessing.
 - Agents receive a ruleset summary in their system prompt and are instructed to label anything outside it as
   good practice or `[TO VERIFY]`.
-- Once `verified`, a ruleset version is immutable; changes require a new version.
+- Once `verified`, a ruleset version is immutable (enforced by a database trigger); changes require a new version.
+- **Workflow (Phase 1, live):** Settings → Rulesets → *New draft ruleset* (based on an existing one, with a
+  mandatory source citation) → a QA officer/admin/owner ticks "I have checked every value against the cited
+  source" and **Verify** (the database records who and when) → **Make active**. The active ruleset drives the
+  course/programme validation panels and is injected into every AI agent prompt. Without a choice, the
+  platform baseline applies.
 
 ## Shipped ruleset: `baseline-pedagogy@0.1.0` (status: draft_unverified)
 | Parameter | Value | Source | Verified |
@@ -32,7 +37,7 @@
 | Code | Severity | Check |
 |---|---|---|
 | OUTCOME_UNMEASURABLE_VERB | error | Statement uses a discouraged verb |
-| OUTCOME_NO_MEASURABLE_VERB | warning | No verb from the ruleset found |
+| OUTCOME_NO_MEASURABLE_VERB | warning | Leading verb (after lead-ins such as "Students will be able to") is not in the ruleset |
 | OUTCOME_LEVEL_MISMATCH | warning | Tagged level ≠ level implied by verb |
 | OUTCOME_UNKNOWN_LEVEL | error | Level not defined by ruleset |
 | MAPPING_UNKNOWN_CLO/PLO | error | Mapping references a non-existent outcome |

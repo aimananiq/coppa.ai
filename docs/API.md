@@ -29,7 +29,13 @@ Body `{ format: "docx" | "xlsx" }`. Creates a `jobs` row and enqueues a BullMQ j
 ## GET `/auth/callback?code=…&next=/path`
 Exchanges the auth code for a session; `next` must be a same-origin relative path.
 
+## GET `/invite/:token`
+Invitation landing page. Signed-out users are offered sign-in/sign-up with `next` back to the invite; signed-in
+users accept via the `acceptInvitation` action (email must match the invitation).
+
 ## Server actions (`src/lib/actions/`)
+All Phase 1 actions return `{ ok: true, message? } | { ok: false, error }`, check permissions via
+`actionContext(permission)` and scope every query to the active institution.
 | Action | Input | Behaviour |
 |---|---|---|
 | `signIn` | email, password, next | Redirect to `next` (same-origin only) |
@@ -39,3 +45,14 @@ Exchanges the auth code for a session; `next` must be a same-origin relative pat
 | `switchInstitution` | institutionId | Validates membership; sets cookie |
 | `createDocument` | title, docType | Requires `documents.create`; creates v1 |
 | `saveDocumentVersion` | documentId, baseVersion, content | Optimistic concurrency; new immutable version |
+| `createProgramme` / `deleteProgramme` | code, name, level / id | `academic_structure.write` |
+| `createPlo` / `updatePlo` / `deletePlo` | programmeId, code (`PLOn`), statement, domain | `academic_structure.write` |
+| `createCourse` / `deleteCourse` | code, name, credits, programmeId | `academic_structure.write` |
+| `createClo` / `updateClo` / `deleteClo` | courseId, code (`CLOn`), statement, taxonomyLevel | `academic_structure.write` |
+| `saveMappings` | courseId, map[] = `cloId:ploId` | RPC `replace_course_mappings` (atomic) |
+| `createInvitation` | email, role | `members.manage`; returns one-time link |
+| `revokeInvitation` | id | `members.manage` |
+| `changeMemberRole` / `removeMember` | membershipId, role | `members.manage`; owner-only for owners; last owner protected in DB |
+| `acceptInvitation` | token | Signed-in user; sets active institution |
+| `createRuleset` | baseRulesetId, key, version, sourceReference, parameters | `rulesets.manage`; draft only |
+| `verifyRuleset` / `retireRuleset` / `deleteDraftRuleset` / `setActiveRuleset` | id | `rulesets.manage` |

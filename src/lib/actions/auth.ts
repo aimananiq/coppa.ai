@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { publicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { safeRedirectPath } from "@/lib/http/safe-redirect";
 
 export interface FormState {
   error?: string;
@@ -15,9 +16,7 @@ const credentials = z.object({
 });
 
 function safeNext(value: FormDataEntryValue | null): string {
-  const next = typeof value === "string" ? value : "";
-  // Only allow same-origin relative paths to prevent open redirects.
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/workspace";
+  return safeRedirectPath(value);
 }
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -44,11 +43,17 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.fullName },
-      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_APP_URL}/auth/callback`,
+      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_APP_URL}/auth/callback${
+        typeof formData.get("next") === "string" && formData.get("next")
+          ? `?next=${encodeURIComponent(safeNext(formData.get("next")))}`
+          : ""
+      }`,
     },
   });
   if (error) return { error: error.message };
-  if (data.session) redirect("/workspace/onboarding");
+  const nextRaw = formData.get("next");
+  const next = typeof nextRaw === "string" && nextRaw ? safeNext(nextRaw) : null;
+  if (data.session) redirect(next ?? "/workspace/onboarding");
   return { message: "Check your email to confirm your account, then sign in." };
 }
 
