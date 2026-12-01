@@ -97,17 +97,23 @@ isOneToOne: false
                   ]
                 },"conversations": {
                   Row: {
-                    "agent_id": string,"created_at": string,"id": string,"institution_id": string,"title": string,"updated_at": string,"user_id": string
+                    "agent_id": string,"course_id": string | null,"created_at": string,"id": string,"institution_id": string,"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"created_at"?: string,"id"?: string,"institution_id": string,"title"?: string,"updated_at"?: string,"user_id": string
+                    "agent_id": string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id": string,"title"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "agent_id"?: string,"created_at"?: string,"id"?: string,"institution_id"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "agent_id"?: string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "conversations_course_same_tenant"
+      columns: ["course_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id","institution_id"]
+    },{
       foreignKeyName: "conversations_institution_id_fkey"
       columns: ["institution_id"]
 isOneToOne: false
@@ -207,14 +213,14 @@ isOneToOne: false
                   ]
                 },"documents": {
                   Row: {
-                    "course_id": string | null,"created_at": string,"created_by": string,"current_version": number,"doc_type": string,"id": string,"institution_id": string,"status": Database["public"]['Enums']["record_status"],"title": string,"updated_at": string
+                    "course_id": string | null,"created_at": string,"created_by": string,"current_version": number,"doc_type": string,"id": string,"institution_id": string,"status": Database["public"]['Enums']["record_status"],"template_id": string | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "course_id"?: string | null,"created_at"?: string,"created_by": string,"current_version"?: number,"doc_type": string,"id"?: string,"institution_id": string,"status"?: Database["public"]['Enums']["record_status"],"title": string,"updated_at"?: string
+                    "course_id"?: string | null,"created_at"?: string,"created_by": string,"current_version"?: number,"doc_type": string,"id"?: string,"institution_id": string,"status"?: Database["public"]['Enums']["record_status"],"template_id"?: string | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "course_id"?: string | null,"created_at"?: string,"created_by"?: string,"current_version"?: number,"doc_type"?: string,"id"?: string,"institution_id"?: string,"status"?: Database["public"]['Enums']["record_status"],"title"?: string,"updated_at"?: string
+                    "course_id"?: string | null,"created_at"?: string,"created_by"?: string,"current_version"?: number,"doc_type"?: string,"id"?: string,"institution_id"?: string,"status"?: Database["public"]['Enums']["record_status"],"template_id"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -228,6 +234,12 @@ isOneToOne: false
       columns: ["institution_id"]
 isOneToOne: false
       referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "documents_template_id_fkey"
+      columns: ["template_id"]
+isOneToOne: false
+      referencedRelation: "templates"
       referencedColumns: ["id"]
     }
                   ]
@@ -419,14 +431,14 @@ isOneToOne: false
                   ]
                 },"templates": {
                   Row: {
-                    "created_at": string,"definition": NonNullable<Json>,"doc_type": string,"id": string,"institution_id": string | null,"ruleset_id": string | null,"status": Database["public"]['Enums']["ruleset_status"],"version": string
+                    "created_at": string,"created_by": string | null,"definition": NonNullable<Json>,"doc_type": string,"id": string,"institution_id": string | null,"name": string,"retired_at": string | null,"ruleset_id": string | null,"source_reference": string,"status": Database["public"]['Enums']["ruleset_status"],"verified_at": string | null,"verified_by": string | null,"version": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"definition": NonNullable<Json>,"doc_type": string,"id"?: string,"institution_id"?: string | null,"ruleset_id"?: string | null,"status"?: Database["public"]['Enums']["ruleset_status"],"version": string
+                    "created_at"?: string,"created_by"?: string | null,"definition": NonNullable<Json>,"doc_type": string,"id"?: string,"institution_id"?: string | null,"name": string,"retired_at"?: string | null,"ruleset_id"?: string | null,"source_reference": string,"status"?: Database["public"]['Enums']["ruleset_status"],"verified_at"?: string | null,"verified_by"?: string | null,"version": string
                   }
                   Update: {
-                    "created_at"?: string,"definition"?: NonNullable<Json>,"doc_type"?: string,"id"?: string,"institution_id"?: string | null,"ruleset_id"?: string | null,"status"?: Database["public"]['Enums']["ruleset_status"],"version"?: string
+                    "created_at"?: string,"created_by"?: string | null,"definition"?: NonNullable<Json>,"doc_type"?: string,"id"?: string,"institution_id"?: string | null,"name"?: string,"retired_at"?: string | null,"ruleset_id"?: string | null,"source_reference"?: string,"status"?: Database["public"]['Enums']["ruleset_status"],"verified_at"?: string | null,"verified_by"?: string | null,"version"?: string
                   }
                   Relationships: [
                     {

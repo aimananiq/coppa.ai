@@ -9,7 +9,7 @@
 | Session theft / fixation | Supabase httpOnly cookies, refreshed in proxy; `getUser()` verifies JWT server-side | — |
 | Open redirect | `next` params accepted only as same-origin relative paths | `safeNext()` in auth actions, callback |
 | CSRF | Server actions have built-in origin checks; route handlers use JSON bodies + SameSite=Lax cookies | Hardening item H-3 |
-| Prompt injection / data exfiltration via AI | Agents have no tools in Phase 0; context limited to user's own conversation + institution name; charter forbids fabrication | Re-assess when tools/RAG land (Phase 2–3) |
+| Prompt injection / data exfiltration via AI | Agents have no tools; context = user's own conversation, institution name, active ruleset, and course data every member can already read; AI drafts are preview-only until the author applies them; chat Markdown never loads images and raw HTML is off; CSP `img-src 'self' data: blob:` | Unit: markdown.test.ts; e2e: CSP header. Re-assess when RAG lands (Phase 3) |
 | Fabricated academic requirements | Rulesets with citations + status; `[TO VERIFY]` policy | Unit tests on ruleset/validators |
 | Secret leakage | Env via Zod; `.env*` git-ignored except `.env.example`; no keys in code | `git grep` check in review |
 | Clickjacking / sniffing | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` | next.config.ts |
@@ -27,7 +27,7 @@ See `src/lib/rbac/roles.ts` (application) and DATABASE.md § RLS (database). The
 
 ## Hardening backlog
 - H-1 Rate limiting for chat and auth endpoints (Redis token bucket).
-- H-2 Content-Security-Policy with nonces.
+- H-2 Full Content-Security-Policy with script/style nonces (Phase 2 added `img-src`, `object-src`, `base-uri`, `frame-ancestors`).
 - H-3 Explicit Origin check on state-changing route handlers.
 - ~~H-4 Storage policy: guard non-UUID first path segments~~ — fixed in Phase 1 (`try_uuid`).
 - H-5 Dependency scanning in CI (`pnpm audit --prod`), Dependabot.
@@ -39,3 +39,4 @@ See `src/lib/rbac/roles.ts` (application) and DATABASE.md § RLS (database). The
 |---|---|---|---|
 | 2026-12-01 | Phase 0 foundation (self-review) | H-1…H-7 above | H-4 fixed; others open, scheduled |
 | 2026-12-01 | Phase 1 diff (security-engineer subagent, independent read; findings reproduced against local DB) | F1 HIGH admin could demote/remove owners via direct PostgREST update (pre-existing Phase 0 policy gap, made reachable by member management) · F2 MED ruleset verifier/timestamps editable after verification · F3 MED child rows could reference another tenant's parent (existence oracle, cross-tenant cascade) · F4 LOW invite email check skipped NULL/unconfirmed emails · F5 LOW active ruleset retirable via API; unbounded invite expiry | **All fixed** in `20261201040000_security_hardening.sql` (+ `…041000` dropping superseded FKs) with 14 pgTAP regression tests (`security.test.sql`); app-level parent-ownership checks added. Residual: theoretical race when two owners demote each other simultaneously (low). |
+| 2026-12-01 | Phase 2 diff (security-engineer subagent; reproduced against local DB) | P2-F1 MED `document_versions.template_id` could reference another tenant's template (existence oracle; could block victim's draft-template deletion) · P2-F2 MED chat Markdown rendered `<img>` → prompt-injected image URL (e.g. via planted CLO text) could exfiltrate conversation content · P2-F3 LOW no DB validation of template definitions; preset `retired_at` on insert · Note: retired template accepted as `createTemplate` base | **All fixed**: `20261201060000_phase2_security.sql` (tenant trigger on versions, FK `on delete set null`, definition shape CHECK, stricter insert policy); Markdown renders images as text only + CSP `img-src`; retired bases rejected. Regression tests: 4 pgTAP (templates.test.sql), 4 unit (markdown.test.ts), 1 e2e (CSP header). |

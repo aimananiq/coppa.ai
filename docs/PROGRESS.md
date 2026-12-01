@@ -1,5 +1,37 @@
 # Progress — COPPA.ai
 
+## Phase 2 — Templates, document checks & AI drafting · ✅ Complete (2026-12-01, branch `phase-2`)
+
+### Delivered
+- Versioned structural templates with the ruleset-style workflow (cited draft → QA verify → immutable → retire);
+  "Adapt" UI to rename sections/columns to an institution's official form; 3 platform starters (no Table 4).
+- Documents from templates, linked to courses; CLO tables pre-filled from course data; editor table support.
+- Document checks driven by table purposes (assessment plan, CLO list, weekly plan) against the active ruleset
+  and the linked course's CLOs.
+- Course-aware agents (chat context chip; context stored on the conversation); "Draft with <agent>" structured
+  drafting with preview → apply as new version; editor adopts newer server versions without losing unsaved edits.
+- Markdown chat rendering (no raw HTML, no image loading); CSP image restrictions.
+- Routing eval set (46 cases EN/BM) + `pnpm eval:routing`; router 42/46 → 44/46 via plural matching.
+- Security review: 3 findings (2 medium, 1 low) fixed with regression tests.
+
+### Verification evidence (final run)
+| Check | Result |
+|---|---|
+| Lint / types | 0 errors, 0 warnings |
+| Unit | **87/87** |
+| Database (pgTAP) | **81/81** (5 files) |
+| E2E (`E2E_WORKER=1`, desktop + mobile) | **21/21** |
+| Routing eval | 44/46 (95.7%) — author-written set, optimistic |
+| `pnpm audit --prod` | no known vulnerabilities |
+
+### Not verified / gaps
+- **No live LLM call has ever been made** (no API key): drafting quality, structured-output acceptance of
+  `draftSchema` by the API, refusal behaviour and latency are untested. Adapter covered by mocked-SDK tests that
+  run the SDK's real Zod→JSON-schema conversion.
+- Markdown rendering is unit-tested but has not been seen with real model output.
+- JARVIS LLM planner deferred (see AI-AGENTS.md); routing set needs real user requests (target ≥ 100).
+- Table 4 template still blocked on SME field list (B-2).
+
 ## Phase 1 — Academic structure & team · ✅ Complete (2026-12-01, branch `phase-1`)
 
 ### Delivered

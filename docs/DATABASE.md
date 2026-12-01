@@ -2,7 +2,8 @@
 
 Supabase Postgres 17 · extensions: `pgcrypto`, `vector` (schema `extensions`).
 Migrations: `20261201000000_foundation.sql`, `20261201020000_phase1_team_rulesets.sql`,
-`20261201030000_mapping_rpc.sql`. Tests: `supabase/tests/database/{rls,phase1,mappings}.test.sql`.
+`20261201030000_mapping_rpc.sql`, `20261201040000_security_hardening.sql`, `20261201041000_drop_superseded_fks.sql`,
+`20261201050000_phase2_templates.sql`. Tests: `supabase/tests/database/{rls,phase1,mappings,security,templates}.test.sql` (77).
 
 Local ports are shifted to **553xx** (API 55321, DB 55322, Studio 55323, Mailpit 55324) to avoid clashing
 with other local Supabase projects.
@@ -21,10 +22,10 @@ approved, archived) · `ruleset_status` (draft_unverified, verified, retired) ·
 | courses / course_outcomes | Course & CLOs | unique codes per parent; credits > 0 |
 | clo_plo_mappings | CLO ↔ PLO | PK (clo_id, plo_id) |
 | academic_rulesets | Versioned rules; `institution_id NULL` = global (baseline seeded) | unique nulls not distinct (institution, key, version); `verified ⇔ verified_at`; immutable once verified/retired (trigger) |
-| templates | Versioned document templates | unique nulls not distinct (institution, doc_type, version) |
-| documents | Document head | `current_version` |
+| templates | Versioned structural templates (name, source_reference, definition); 3 global starters seeded | unique nulls not distinct (institution, doc_type, version); immutable once verified/retired (trigger); DB sets verifier |
+| documents | Document head; optional `course_id` (same-tenant composite FK) and `template_id` (global or own, trigger-checked) | `current_version` |
 | document_versions | Immutable content snapshots (Tiptap JSON) | unique (document_id, version); insert-only |
-| conversations / messages | Agent chats (private per user) | `agent_id` check-constrained to the 7 agents |
+| conversations / messages | Agent chats (private per user); optional `course_id` (same-tenant composite FK) | `agent_id` check-constrained to the 7 agents |
 | knowledge_chunks | RAG chunks, `vector(1024)` + HNSW cosine index | unique (institution, source_path, chunk_index) |
 | jobs | Background job tracking | |
 | invitations | Pending/accepted invites; stores **sha256 of the token only** | lower-case email; one pending invite per (institution, email); 14-day expiry |
@@ -54,7 +55,7 @@ approved, archived) · `ruleset_status` (draft_unverified, verified, retired) ·
 | profiles | self + co-members | update self |
 | programmes, courses, outcomes, mappings | members | owner/admin/programme_leader |
 | rulesets | global rows: all authenticated; institution rows: members | insert: draft only, `created_by = self`; update: owner/admin/QA (trigger-guarded); delete: drafts only |
-| templates | global rows: all authenticated; institution rows: members | owner/admin/qa_officer (institution rows only) |
+| templates | global rows: all authenticated; institution rows: members | insert: draft only as self; update: owner/admin/QA, institution rows only (trigger-guarded); delete: drafts only |
 | invitations | owner/admin | insert: owner (any role) / admin (non-owner); delete: owner/admin; accept via RPC only |
 | documents | members | insert: lecturer+ as self; update: author (lecturer+) or programme_leader+; delete: owner/admin |
 | document_versions | members | insert only (lecturer+, as self, document in same institution) |

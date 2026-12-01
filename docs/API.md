@@ -7,7 +7,8 @@ Public. `200 { status: "ok", service, checks: { supabaseConfigured, aiConfigured
 
 ## POST `/api/agents/:agentId/chat`
 Stream a reply from a runtime agent. `agentId ∈ jarvis|jebat|kasturi|lekir|bendahara|lekiu|tuah`.
-- Body: `{ message: string (1–8000), conversationId?: uuid }`
+- Body: `{ message: string (1–8000), conversationId?: uuid, courseId?: uuid }` — `courseId` applies when starting a
+  conversation (must belong to the active institution; 404 course_not_found otherwise) and is stored on it.
 - 200: `text/plain` stream. Headers: `X-Conversation-Id`, `X-Agent-Id` (responding agent — may differ from
   `:agentId` when JARVIS delegates), `X-Agent-Name`.
 - Errors: 400 invalid_request · 401 unauthenticated · 403 no_institution / forbidden (role lacks `agents.use`) ·
@@ -22,6 +23,12 @@ Audit: `document.export`.
 ## POST `/api/documents/:documentId/export`
 Body `{ format: "docx" | "xlsx" }`. Creates a `jobs` row and enqueues a BullMQ job.
 - 202 `{ jobId, status: "queued" }` · 503 queue_unavailable (Redis down).
+
+## POST `/api/documents/:documentId/draft`
+Body `{ instructions?: string (≤4000) }`. Requires `agents.use` and edit rights on the document.
+200 `{ agent, baseVersion, content (Tiptap JSON), toVerify: string[] }` — preview only, nothing saved.
+Errors: 401/403/404 · 413 document_too_large (>60k chars) · 502 draft_refusal / draft_truncated /
+draft_invalid_output · 503 ai_unavailable.
 
 ## GET `/api/jobs/:jobId`
 `200 { id, type, status: queued|running|succeeded|failed, error, downloadUrl (signed, 5 min) | null, updatedAt }`.
@@ -43,7 +50,7 @@ All Phase 1 actions return `{ ok: true, message? } | { ok: false, error }`, chec
 | `signOut` | — | Redirect to /login |
 | `createInstitution` | name, slug | RPC `create_institution`; sets active cookie |
 | `switchInstitution` | institutionId | Validates membership; sets cookie |
-| `createDocument` | title, docType | Requires `documents.create`; creates v1 |
+| `createDocument` | title, docType, templateId?, courseId? | Requires `documents.create`; v1 = template skeleton (CLO tables pre-filled from the course) or blank |
 | `saveDocumentVersion` | documentId, baseVersion, content | Optimistic concurrency; new immutable version |
 | `createProgramme` / `deleteProgramme` | code, name, level / id | `academic_structure.write` |
 | `createPlo` / `updatePlo` / `deletePlo` | programmeId, code (`PLOn`), statement, domain | `academic_structure.write` |
@@ -56,3 +63,5 @@ All Phase 1 actions return `{ ok: true, message? } | { ok: false, error }`, chec
 | `acceptInvitation` | token | Signed-in user; sets active institution |
 | `createRuleset` | baseRulesetId, key, version, sourceReference, parameters | `rulesets.manage`; draft only |
 | `verifyRuleset` / `retireRuleset` / `deleteDraftRuleset` / `setActiveRuleset` | id | `rulesets.manage` |
+| `createTemplate` | baseTemplateId, name, version, sourceReference, `s.<i>.heading/guidance`, `s.<i>.c.<j>` | `templates.manage`; structure copied from base, labels from form |
+| `verifyTemplate` / `retireTemplate` / `deleteDraftTemplate` | id | `templates.manage` |

@@ -13,13 +13,13 @@ function escapeRegExp(value: string): string {
 }
 
 /**
- * Whole-word match, allowing trailing digits so "clo" matches "CLO2".
+ * Whole-word match, allowing trailing digits ("clo" → "CLO2") or a plural ("clos", "improvements").
  * A trailing "*" on a keyword means prefix match (e.g. "activit*").
  */
 function countMatches(text: string, keyword: string): number {
   const isPrefix = keyword.endsWith("*");
   const body = escapeRegExp(isPrefix ? keyword.slice(0, -1) : keyword);
-  const pattern = new RegExp(`\\b${body}${isPrefix ? "" : "\\d*\\b"}`, "g");
+  const pattern = new RegExp(`\\b${body}${isPrefix ? "" : "(?:\\d*|e?s)\\b"}`, "g");
   return text.match(pattern)?.length ?? 0;
 }
 

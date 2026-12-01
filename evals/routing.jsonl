@@ -1,0 +1,46 @@
+{"text":"Please draft the Table 4 for BIT2023","expected":"jebat","lang":"en"}
+{"text":"Can you fill in the course information form for my Data Structures course?","expected":"jebat","lang":"en"}
+{"text":"What fields does Table 4 need?","expected":"jebat","lang":"en"}
+{"text":"Sediakan Jadual 4 untuk kursus Pengaturcaraan","expected":"jebat","lang":"ms"}
+{"text":"Tolong lengkapkan maklumat kursus untuk subjek ini","expected":"jebat","lang":"ms"}
+{"text":"Review my course info sheet for missing sections","expected":"jebat","lang":"en"}
+{"text":"Prepare a 14-week lesson plan for Networking","expected":"kasturi","lang":"en"}
+{"text":"I need a course outline for Database Systems","expected":"kasturi","lang":"en"}
+{"text":"Break the syllabus into weekly topics","expected":"kasturi","lang":"en"}
+{"text":"Buat rancangan pengajaran mingguan untuk semester ini","expected":"kasturi","lang":"ms"}
+{"text":"Suggest a teaching schedule of topics across the semester","expected":"kasturi","lang":"en"}
+{"text":"Draft a weekly plan covering sorting, trees and graphs","expected":"kasturi","lang":"en"}
+{"text":"Check whether CLO2 maps to PLO3 correctly","expected":"lekir","lang":"en"}
+{"text":"Rewrite my CLOs using measurable verbs","expected":"lekir","lang":"en"}
+{"text":"Is 'understand recursion' a good learning outcome?","expected":"lekir","lang":"en"}
+{"text":"Which Bloom taxonomy level is 'evaluate'?","expected":"lekir","lang":"en"}
+{"text":"Semak hasil pembelajaran kursus saya","expected":"lekir","lang":"ms"}
+{"text":"Analyse the alignment between my CLOs and the programme PLOs","expected":"lekir","lang":"en"}
+{"text":"Explain the GSU for this programme","expected":"lekir","lang":"en"}
+{"text":"Build a CLO PLO mapping matrix","expected":"lekir","lang":"en"}
+{"text":"Design the assessment weightage with a final exam and two quizzes","expected":"bendahara","lang":"en"}
+{"text":"Create a rubric for the group project","expected":"bendahara","lang":"en"}
+{"text":"How should I split coursework and the final exam?","expected":"bendahara","lang":"en"}
+{"text":"Sediakan pelan penilaian kursus","expected":"bendahara","lang":"ms"}
+{"text":"Do my assessment weights add up correctly?","expected":"bendahara","lang":"en"}
+{"text":"Propose an assignment that assesses CLO3","expected":"bendahara","lang":"en"}
+{"text":"Suggest active learning activities for week 3","expected":"lekiu","lang":"en"}
+{"text":"Calculate the SLT breakdown for a 3-credit course","expected":"lekiu","lang":"en"}
+{"text":"How do I run a flipped classroom session on linked lists?","expected":"lekiu","lang":"en"}
+{"text":"Plan the teaching and learning activities for the lab sessions","expected":"lekiu","lang":"en"}
+{"text":"Cadangkan aktiviti pembelajaran aktif","expected":"lekiu","lang":"ms"}
+{"text":"Propose a blended delivery approach","expected":"lekiu","lang":"en"}
+{"text":"What is the student learning time for this course?","expected":"lekiu","lang":"en"}
+{"text":"Prepare our CQI report for the accreditation audit","expected":"tuah","lang":"en"}
+{"text":"Review this programme for MQA compliance","expected":"tuah","lang":"en"}
+{"text":"Do a QA check on my documents before submission","expected":"tuah","lang":"en"}
+{"text":"Sediakan laporan CQI untuk akreditasi","expected":"tuah","lang":"ms"}
+{"text":"What improvements should we make after last semester's results?","expected":"tuah","lang":"en"}
+{"text":"Audit our course files for quality issues","expected":"tuah","lang":"en"}
+{"text":"Hello, what can you do?","expected":"jarvis","lang":"en"}
+{"text":"I need to prepare everything for a new course","expected":"jarvis","lang":"en"}
+{"text":"Help me get started","expected":"jarvis","lang":"en"}
+{"text":"Apa yang boleh anda bantu?","expected":"jarvis","lang":"ms"}
+{"text":"Prepare the full document package for programme review","expected":"jarvis","lang":"en"}
+{"text":"Create a quiz rubric aligned to Bloom taxonomy levels","expected":"jarvis","lang":"en"}
+{"text":"Thank you!","expected":"jarvis","lang":"en"}

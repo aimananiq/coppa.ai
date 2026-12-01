@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 const calls: Array<{ params: Record<string, unknown>; options: unknown }> = [];
 let final: Record<string, unknown> = {};
 let deltas: string[] = [];
+let parseResult: Record<string, unknown> = {};
 
 vi.mock("@anthropic-ai/sdk", () => {
   class FakeAnthropic {
@@ -18,6 +20,10 @@ vi.mock("@anthropic-ai/sdk", () => {
             },
             finalMessage: async () => final,
           };
+        },
+        parse: async (params: Record<string, unknown>, options: unknown) => {
+          calls.push({ params, options });
+          return parseResult;
         },
       },
     };
@@ -69,5 +75,36 @@ describe("AnthropicProvider", () => {
     const provider = new AnthropicProvider({ apiKey: "test", model: "claude-opus-5-5", effort: "medium" });
     const events = await collect(provider.streamChat({ system: "S", messages: [{ role: "user", content: "x" }] }));
     expect(events[0]).toEqual({ type: "refusal", category: "cyber" });
+  });
+});
+
+describe("AnthropicProvider.generateStructured", () => {
+  const schema = z.object({ items: z.array(z.string()) });
+  const usage = { input_tokens: 5, output_tokens: 7 };
+
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
+  it("sends a JSON-schema output format built from the Zod schema and returns validated data", async () => {
+    parseResult = { stop_reason: "end_turn", model: "claude-opus-5-5", usage, parsed_output: { items: ["a"] } };
+    const provider = new AnthropicProvider({ apiKey: "k", model: "claude-opus-5-5", effort: "medium" });
+    const result = await provider.generateStructured({ system: "S", prompt: "P", schema });
+    expect(result).toEqual({ ok: true, data: { items: ["a"] }, model: "claude-opus-5-5", inputTokens: 5, outputTokens: 7 });
+    const params = calls[0]!.params as { output_config: { format: { type: string; schema: unknown } }; fallbacks: string; messages: unknown };
+    expect(params.output_config.format.type).toBe("json_schema");
+    expect(JSON.stringify(params.output_config.format.schema)).toContain('"items"');
+    expect(params.fallbacks).toBe("default");
+    expect(params.messages).toEqual([{ role: "user", content: "P" }]);
+  });
+
+  it("maps refusal, truncation and invalid output to typed failures", async () => {
+    const provider = new AnthropicProvider({ apiKey: "k", model: "claude-opus-5-5", effort: "medium" });
+    parseResult = { stop_reason: "refusal", stop_details: { category: "cyber" }, model: "m", usage, parsed_output: null };
+    expect(await provider.generateStructured({ system: "S", prompt: "P", schema })).toEqual({ ok: false, reason: "refusal", detail: "cyber" });
+    parseResult = { stop_reason: "max_tokens", model: "m", usage, parsed_output: null };
+    expect((await provider.generateStructured({ system: "S", prompt: "P", schema })).ok).toBe(false);
+    parseResult = { stop_reason: "end_turn", model: "m", usage, parsed_output: { items: [1] } };
+    expect(await provider.generateStructured({ system: "S", prompt: "P", schema })).toMatchObject({ ok: false, reason: "invalid_output" });
   });
 });

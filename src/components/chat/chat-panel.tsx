@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { getAgent, isAgentId, type AgentId } from "@/lib/agents/registry";
 import { cn } from "@/lib/utils";
+import { Markdown } from "./markdown";
 
 export interface UiMessage {
   id: string;
@@ -27,10 +28,12 @@ async function readError(res: Response): Promise<string> {
 export function ChatPanel({
   agentId,
   conversationId: initialConversationId,
+  courseId,
   initialMessages,
 }: {
   agentId: AgentId;
   conversationId: string | null;
+  courseId?: string | null;
   initialMessages: UiMessage[];
 }) {
   const agent = getAgent(agentId);
@@ -63,7 +66,7 @@ export function ChatPanel({
       const res = await fetch(`/api/agents/${agentId}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, conversationId: conversationId ?? undefined }),
+        body: JSON.stringify({ message: text, conversationId: conversationId ?? undefined, courseId: conversationId ? undefined : (courseId ?? undefined) }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -132,14 +135,20 @@ export function ChatPanel({
                   {m.role === "assistant" && <AgentAvatar agent={speaker} size="sm" />}
                   <div
                     className={cn(
-                      "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap",
-                      m.role === "user" ? "bg-primary text-primary-foreground" : "border bg-card",
+                      "max-w-[85%] min-w-0 rounded-2xl px-4 py-3 text-sm leading-relaxed",
+                      m.role === "user" ? "bg-primary whitespace-pre-wrap text-primary-foreground" : "border bg-card",
                     )}
                   >
                     {m.role === "assistant" && (
                       <p className="mb-1 text-xs font-semibold text-muted-foreground">{speaker.codename}</p>
                     )}
-                    {m.content || <span className="animate-pulse text-muted-foreground">Thinking…</span>}
+                    {!m.content ? (
+                      <span className="animate-pulse text-muted-foreground">Thinking…</span>
+                    ) : m.role === "assistant" ? (
+                      <Markdown>{m.content}</Markdown>
+                    ) : (
+                      m.content
+                    )}
                   </div>
                 </motion.li>
               );

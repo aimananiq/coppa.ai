@@ -159,3 +159,40 @@
     @apply rounded bg-muted px-1 font-mono text-xs;
   }
 }
+
+@layer components {
+  .prose-coppa table {
+    @apply my-3 w-full border-collapse text-sm;
+  }
+  .prose-coppa th,
+  .prose-coppa td {
+    @apply border px-2 py-1 align-top;
+  }
+  .prose-coppa th {
+    @apply bg-muted text-left font-semibold;
+  }
+  .prose-coppa th p,
+  .prose-coppa td p {
+    @apply my-0;
+  }
+  .prose-coppa .selectedCell {
+    @apply bg-primary/10;
+  }
+}
+
+@layer components {
+  .prose-chat {
+    @apply text-sm leading-6;
+  }
+  .prose-chat h1,
+  .prose-chat h2,
+  .prose-chat h3 {
+    @apply mt-3 mb-1 text-base font-semibold;
+  }
+  .prose-chat > :first-child {
+    @apply mt-0;
+  }
+  .prose-chat pre {
+    @apply overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs;
+  }
+}

@@ -47,6 +47,21 @@
 | SLT_RULE_UNVERIFIED | info | Notional hours constant missing |
 | SLT_TOTAL_MISMATCH | error | SLT ≠ credits × hours-per-credit |
 
+## Templates (Phase 2)
+Templates are **structural** (sections, guidance, table columns), versioned, and follow the ruleset workflow:
+draft (with mandatory citation of the official form) → QA verify (DB records verifier) → immutable → retire.
+Platform starters (assessment plan, weekly lesson plan, CLO analysis) are generic structures labelled
+"not an official form", seeded `draft_unverified`. **No Table 4 template is shipped** until the authoritative
+field list is supplied (SME item 2). Tables may declare a purpose that enables document checks:
+
+| Purpose | Required column keys | Checks run on the document |
+|---|---|---|
+| `assessment_plan` | assessment, weight, clos | numeric weights, total vs ruleset, each task maps to a CLO, every course CLO assessed, unknown CLOs |
+| `clo_list` | code, statement, level | CLO code format + all outcome validators |
+| `weekly_plan` | week, topic, clos | every course CLO scheduled, unknown CLOs |
+
+Also: missing template sections / tables (warning), empty tables (info), document not linked to a course (info).
+
 ## Items requiring subject-matter-expert input (blocking Phase 2 templates)
 1. **GSU** — the acronym is used in the product brief but its definition (and whether it is regulator- or
    institution-defined) has not been supplied. LEKIR asks users to confirm the definition rather than assuming.

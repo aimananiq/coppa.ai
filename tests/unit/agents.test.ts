@@ -79,3 +79,17 @@ describe("JARVIS router — outcome codes", () => {
     expect(routeRequest("please close the plot").scores.lekir).toBe(0);
   });
 });
+
+describe("routing eval set", () => {
+  it("keyword router meets the recorded baseline on evals/routing.jsonl", async () => {
+    const { evaluateRouting, loadRoutingCases } = await import("@/lib/agents/eval");
+    const report = evaluateRouting(loadRoutingCases("evals/routing.jsonl"));
+    expect(report.total).toBeGreaterThanOrEqual(46);
+    // Baseline recorded in docs/AI-AGENTS.md; raise when the router improves, never lower silently.
+    expect(report.accuracy).toBeGreaterThanOrEqual(0.93);
+  });
+
+  it("matches plurals", () => {
+    expect(routeRequest("rewrite my CLOs").agentId).toBe("lekir");
+  });
+});

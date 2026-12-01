@@ -102,7 +102,7 @@ test("invitations: owner invites a viewer; wrong account is refused; invitee joi
   await expect(p.getByLabel("Map CLO1 to PLO1")).toBeDisabled();
   await expect(p.getByRole("button", { name: "Save mapping" })).toBeHidden();
   await expect(p.getByText("Delete course")).toHaveCount(0);
-  await p.getByRole("link", { name: "Documents" }).click();
+  await p.getByRole("link", { name: "Documents", exact: true }).click();
   await expect(p.getByRole("button", { name: "Create document" })).toHaveCount(0);
   await p.goto("/workspace/settings/audit");
   await expect(p.getByText(/Only owners, administrators and QA officers/)).toBeVisible();

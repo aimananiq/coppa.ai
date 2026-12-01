@@ -3,6 +3,8 @@ import { buildSystemPrompt, getAgent, isAgentId, type AgentId } from "@/lib/agen
 import { routeRequest } from "@/lib/agents/router";
 import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
+import { formatCourseContext } from "@/lib/agents/course-context";
+import { loadCourseContext } from "@/lib/agents/course-context.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { audit } from "@/lib/audit/log";
 import { getActiveMembership, getCurrentUser } from "@/lib/auth/dal";
@@ -15,6 +17,7 @@ export const maxDuration = 300;
 
 const bodySchema = z.object({
   conversationId: z.uuid().optional(),
+  courseId: z.uuid().optional(),
   message: z.string().trim().min(1).max(8000),
 });
 
@@ -47,22 +50,35 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
 
   // Resolve or create the conversation (RLS restricts to the caller's own conversations).
   let conversationId = parsed.data.conversationId;
+  let courseId: string | null = null;
   if (conversationId) {
     const { data: conv } = await supabase
       .from("conversations")
-      .select("id, agent_id, institution_id")
+      .select("id, agent_id, institution_id, course_id")
       .eq("id", conversationId)
       .single();
     if (!conv || conv.agent_id !== requestedAgent || conv.institution_id !== membership.institutionId) {
       return jsonError(404, "conversation_not_found", "Conversation not found.");
     }
+    courseId = conv.course_id;
   } else {
+    if (parsed.data.courseId) {
+      const { data: course } = await supabase
+        .from("courses")
+        .select("id")
+        .eq("id", parsed.data.courseId)
+        .eq("institution_id", membership.institutionId)
+        .maybeSingle();
+      if (!course) return jsonError(404, "course_not_found", "Course not found.");
+      courseId = course.id;
+    }
     const { data: conv, error } = await supabase
       .from("conversations")
       .insert({
         institution_id: membership.institutionId,
         user_id: user.id,
         agent_id: requestedAgent,
+        course_id: courseId,
         title: message.slice(0, 80),
       })
       .select("id")
@@ -98,10 +114,18 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
   });
   if (userMsgError) return jsonError(500, "message_save_failed", "Could not save your message.");
 
-  const active = await loadActiveRuleset(supabase, membership.institutionId);
+  const [active, course] = await Promise.all([
+    loadActiveRuleset(supabase, membership.institutionId),
+    courseId ? loadCourseContext(supabase, membership.institutionId, courseId) : Promise.resolve(null),
+  ]);
   const system = buildSystemPrompt(effectiveAgent, {
     rulesetSummary: summariseRuleset(active.ruleset),
-    institutionContext: `Institution: ${membership.institutionName}. User role: ${membership.role}.`,
+    institutionContext: [
+      `Institution: ${membership.institutionName}. User role: ${membership.role}.`,
+      course ? `COURSE CONTEXT (from COPPA.ai records):\n${formatCourseContext(course)}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n"),
     delegatedBy: effectiveAgent !== requestedAgent ? requestedAgent : undefined,
   });
 
@@ -137,7 +161,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
             role: "assistant",
             agent_id: effectiveAgent,
             content: full,
-            metadata: { ...meta, rulesetId: active.id, routedFrom: routing ? requestedAgent : null, routingReason: routing?.reason ?? null },
+            metadata: { ...meta, rulesetId: active.id, courseId, routedFrom: routing ? requestedAgent : null, routingReason: routing?.reason ?? null },
           });
           await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
         }

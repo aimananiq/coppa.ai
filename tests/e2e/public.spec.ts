@@ -31,3 +31,10 @@ test("login rejects invalid credentials", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("Invalid email or password.")).toBeVisible();
 });
+
+test("security headers restrict third-party image loads", async ({ request }) => {
+  const res = await request.get("/");
+  const csp = res.headers()["content-security-policy"] ?? "";
+  expect(csp).toContain("img-src 'self' data: blob:");
+  expect(res.headers()["x-frame-options"]).toBe("DENY");
+});

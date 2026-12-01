@@ -13,15 +13,17 @@ draft/verify/activate workflow feeding validators and agents, audit log viewer, 
 ## Phase 1.5 — Carry-overs (small)
 - Email delivery of invitations (SMTP provider decision), dedicated owner-transfer flow, more role-specific e2e.
 
-## Phase 2 — Structured templates & agent drafting (next)
-- Template management with QA verification (moved from Phase 1; needs SME inputs B-2).
+## Phase 2 — Structured templates & agent drafting ✅ (2026-12-01)
+Templates + workflow, templated/course-linked documents, purpose-driven document checks, course-aware agents,
+structured AI drafting (preview → apply), Markdown chat, routing eval. Deferred: LLM planner (needs API key +
+real routing data), Table 4 template (needs SME). Original plan items below for reference.
 - Versioned templates for each document type (needs SME inputs listed in ACADEMIC-RULES.md).
 - Agents produce structured drafts via structured outputs/tool use and insert them into documents
   (with diff/accept UI).
 - LLM-based JARVIS planner for multi-step requests; routing & integrity eval sets (AI-AGENTS.md).
 - Markdown rendering in chat; document context attachment to conversations.
 
-## Phase 3 — Knowledge base, RAG & approvals
+## Phase 3 — Knowledge base, RAG & approvals (next)
 - Upload institution documents to Storage; text extraction; chunking; embeddings (provider per ADR-007);
   pgvector retrieval with citations in agent answers.
 - Review/approval workflow (draft → in_review → approved) with comments.

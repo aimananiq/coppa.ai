@@ -8,6 +8,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/workspace/set
         <nav aria-label="Settings" className="flex flex-wrap gap-1">
           <NavLink href="/workspace/settings" exact>Members</NavLink>
           <NavLink href="/workspace/settings/rulesets">Rulesets</NavLink>
+          <NavLink href="/workspace/settings/templates">Templates</NavLink>
           <NavLink href="/workspace/settings/audit">Audit log</NavLink>
         </nav>
       </header>

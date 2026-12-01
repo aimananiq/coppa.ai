@@ -24,7 +24,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
 
   const { data: conversations } = await supabase
     .from("conversations")
-    .select("id, title, updated_at")
+    .select("id, title, updated_at, course:courses(id, code)")
     .eq("institution_id", membership.institutionId)
     .eq("agent_id", agentId)
     .order("updated_at", { ascending: false })
@@ -32,8 +32,15 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
 
   let initial: UiMessage[] = [];
   let conversationId: string | null = null;
+  const requestedCourse = z.uuid().safeParse(sp.course);
+  let course: { id: string; code: string; name: string } | null = null;
   if (requested.success && conversations?.some((c) => c.id === requested.data)) {
     conversationId = requested.data;
+    const convCourse = conversations.find((c) => c.id === requested.data)?.course;
+    if (convCourse) {
+      const { data } = await supabase.from("courses").select("id, code, name").eq("id", convCourse.id).maybeSingle();
+      course = data;
+    }
     const { data: msgs } = await supabase
       .from("messages")
       .select("id, role, content, agent_id")
@@ -48,6 +55,16 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
     }));
   }
 
+  if (!conversationId && requestedCourse.success) {
+    const { data } = await supabase
+      .from("courses")
+      .select("id, code, name")
+      .eq("id", requestedCourse.data)
+      .eq("institution_id", membership.institutionId)
+      .maybeSingle();
+    course = data;
+  }
+
   return (
     <div className="flex h-full min-h-[calc(100dvh-1px)] flex-col lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -57,8 +74,19 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
             <h1 className="font-semibold">{agent.codename}</h1>
             <p className="text-sm text-muted-foreground">{agent.title}</p>
           </div>
+          {course && (
+            <span className="ml-auto rounded-full border bg-accent px-3 py-1 text-xs text-accent-foreground" title="Course data shared with the agent">
+              Context: {course.code}
+            </span>
+          )}
         </header>
-        <ChatPanel key={conversationId ?? "new"} agentId={agent.id} conversationId={conversationId} initialMessages={initial} />
+        <ChatPanel
+          key={conversationId ?? `new-${course?.id ?? ""}`}
+          agentId={agent.id}
+          conversationId={conversationId}
+          courseId={course?.id ?? null}
+          initialMessages={initial}
+        />
       </div>
       <aside className="border-t p-4 lg:w-72 lg:border-t-0 lg:border-l" aria-label="Conversation history">
         <div className="mb-2 flex items-center justify-between">
@@ -76,6 +104,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
                   className={cn("block truncate rounded-md px-2 py-1.5 text-sm hover:bg-muted", c.id === conversationId && "bg-muted font-medium")}
                 >
                   {c.title}
+                  {c.course && <span className="block text-xs text-muted-foreground">{c.course.code}</span>}
                 </Link>
               </li>
             ))}
