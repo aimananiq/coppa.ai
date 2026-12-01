@@ -9,6 +9,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/workspace/set
           <NavLink href="/workspace/settings" exact>Members</NavLink>
           <NavLink href="/workspace/settings/rulesets">Rulesets</NavLink>
           <NavLink href="/workspace/settings/templates">Templates</NavLink>
+          <NavLink href="/workspace/settings/knowledge">Knowledge</NavLink>
           <NavLink href="/workspace/settings/audit">Audit log</NavLink>
         </nav>
       </header>

@@ -6,6 +6,7 @@ import { getAgent, isAgentId, listAgents } from "@/lib/agents/registry";
 import { requireMembership, requireUser } from "@/lib/auth/dal";
 import { documentTypeLabel } from "@/lib/documents/types";
 import { createClient } from "@/lib/supabase/server";
+import { can } from "@/lib/rbac/roles";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -15,7 +16,8 @@ export default async function DashboardPage() {
   const user = await requireUser();
   const membership = await requireMembership();
   const supabase = await createClient();
-  const [{ data: documents }, { data: conversations }] = await Promise.all([
+  const reviewer = can(membership.role, "documents.approve");
+  const [{ data: documents }, { data: conversations }, { data: awaiting }] = await Promise.all([
     supabase
       .from("documents")
       .select("id, title, doc_type, status, updated_at")
@@ -28,7 +30,17 @@ export default async function DashboardPage() {
       .eq("institution_id", membership.institutionId)
       .order("updated_at", { ascending: false })
       .limit(5),
+    reviewer
+      ? supabase
+          .from("documents")
+          .select("id, title, doc_type, submitted_at, created_by, submitted_by")
+          .eq("institution_id", membership.institutionId)
+          .eq("status", "in_review")
+          .order("submitted_at", { ascending: true })
+          .limit(20)
+      : Promise.resolve({ data: [] as { id: string; title: string; doc_type: string; submitted_at: string | null; created_by: string; submitted_by: string | null }[] }),
   ]);
+  const toReview = (awaiting ?? []).filter((d) => d.created_by !== user.id && d.submitted_by !== user.id);
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 p-4 sm:p-8">
@@ -59,6 +71,32 @@ export default async function DashboardPage() {
           ))}
         </ul>
       </section>
+
+      {reviewer && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Awaiting your review</CardTitle>
+            <CardDescription>Documents submitted by colleagues</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {toReview.length > 0 ? (
+              <ul className="divide-y">
+                {toReview.map((d) => (
+                  <li key={d.id} className="py-2">
+                    <Link href={`/workspace/documents/${d.id}`} className="font-medium hover:underline">{d.title}</Link>
+                    <p className="text-xs text-muted-foreground">
+                      {documentTypeLabel(d.doc_type)}
+                      {d.submitted_at ? ` · submitted ${dateFmt.format(new Date(d.submitted_at))}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">Nothing to review.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

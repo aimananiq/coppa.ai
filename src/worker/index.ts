@@ -8,7 +8,8 @@ import { Worker } from "bullmq";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { getRedis } from "@/lib/queue/connection";
-import { QUEUE_NAMES, exportJobSchema, exportStoragePath, type ExportJobData } from "@/lib/queue/jobs";
+import { QUEUE_NAMES, exportJobSchema, exportStoragePath, type ExportJobData, type KnowledgeJobData } from "@/lib/queue/jobs";
+import { processKnowledge } from "./knowledge";
 import { EXPORT_CONTENT_TYPES, renderExport, toExportDocument } from "@/lib/export/build";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -25,7 +26,7 @@ async function processExport(raw: ExportJobData) {
 
   const { data: doc, error: docError } = await supabase
     .from("documents")
-    .select("id, title, doc_type, institution_id")
+    .select("id, title, doc_type, institution_id, approved_version")
     .eq("id", data.documentId)
     .eq("institution_id", data.institutionId)
     .single();
@@ -40,7 +41,13 @@ async function processExport(raw: ExportJobData) {
   if (versionError || !version) throw new Error(`Version not found: ${versionError?.message ?? "missing"}`);
 
   const buffer = await renderExport(
-    toExportDocument({ title: doc.title, docType: doc.doc_type, version: version.version, content: version.content }),
+    toExportDocument({
+      title: doc.title,
+      docType: doc.doc_type,
+      version: version.version,
+      content: version.content,
+      approvedVersion: doc.approved_version,
+    }),
     data.format,
   );
   const path = exportStoragePath(data);
@@ -66,10 +73,17 @@ worker.on("failed", async (job, err) => {
 });
 worker.on("completed", (job) => console.log(`[worker] job ${job.id} completed`));
 
+const knowledgeWorker = new Worker<KnowledgeJobData>(QUEUE_NAMES.knowledge, (job) => processKnowledge(supabase, job.data), {
+  connection: getRedis(),
+  concurrency: 2,
+});
+knowledgeWorker.on("failed", (job, err) => console.error(`[worker] knowledge ${job?.id} failed:`, err.message));
+knowledgeWorker.on("completed", (job, result) => console.log(`[worker] knowledge ${job.id} ready (${result.chunks} chunks)`));
+
 async function shutdown() {
-  await worker.close();
+  await Promise.all([worker.close(), knowledgeWorker.close()]);
   process.exit(0);
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
-console.log(`[worker] listening on queue ${QUEUE_NAMES.exports}`);
+console.log(`[worker] listening on queues ${QUEUE_NAMES.exports}, ${QUEUE_NAMES.knowledge}`);

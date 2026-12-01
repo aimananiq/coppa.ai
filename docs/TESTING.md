@@ -11,6 +11,10 @@
 
 `pnpm verify` = lint + typecheck + unit. Phase completion requires all layers green.
 
+## Current totals (end of Phase 3)
+Unit 108 · pgTAP 113 · E2E 24 · routing eval 46 cases. Every security-review finding has a regression test
+(security.test.sql, templates.test.sql, phase3.test.sql, markdown.test.ts, knowledge.test.ts).
+
 ## What is covered (Phase 0)
 - **Unit (48):** env validation; RBAC matrix & owner-assignment rule; agent registry & charter injection;
   JARVIS router (each specialist, ties, whole-word, prefix, numbered outcome codes); rulesets; outcome,

@@ -1,5 +1,34 @@
 # Progress — COPPA.ai
 
+## Phase 3 — Review workflow & knowledge base · ✅ Complete (2026-12-01, branch `phase-3`)
+
+### Delivered
+- Review workflow enforced in the database: draft → in review (locked) → approved / changes requested; comments;
+  reviewers approve the exact version they read; authors, submitters and editors cannot approve; editing an
+  approved document returns it to draft (approval history and `approved_version` kept); dashboard queue
+  "Awaiting your review"; exports labelled Approved only for the approved version.
+- Knowledge base: PDF/DOCX/TXT/MD upload (≤10 MB, content-sniffed), worker extraction in an isolated
+  memory-limited thread, chunking, Postgres full-text search (ADR-012), retry/delete, test search UI.
+- Agents and drafting retrieve the top-5 institution passages, framed as untrusted data, cited as [S1]…;
+  sources shown under replies.
+- Security review: 2 high, 2 medium, 3 low — all fixed with regression tests.
+
+### Verification evidence (final run)
+| Check | Result |
+|---|---|
+| Lint / types | 0 errors, 0 warnings |
+| Unit | **108/108** |
+| Database (pgTAP) | **113/113** (6 files) |
+| E2E (`E2E_WORKER=1`, desktop + mobile) | **24/24** (incl. real worker ingestion) |
+| Routing eval | 44/46 (unchanged) |
+| `pnpm audit --prod` | no known vulnerabilities |
+
+### Not verified / gaps
+- Agent answers with citations have **not** been observed with a live model (no API key).
+- Retrieval quality is unmeasured: no labelled retrieval set yet; FTS has no semantic/cross-language matching.
+- No OCR for scanned PDFs; no malware scanning of uploads (SECURITY H-9).
+- Extraction isolation is a worker thread, not a separate process (H-8).
+
 ## Phase 2 — Templates, document checks & AI drafting · ✅ Complete (2026-12-01, branch `phase-2`)
 
 ### Delivered

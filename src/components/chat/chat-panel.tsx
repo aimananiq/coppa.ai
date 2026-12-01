@@ -9,11 +9,30 @@ import { getAgent, isAgentId, type AgentId } from "@/lib/agents/registry";
 import { cn } from "@/lib/utils";
 import { Markdown } from "./markdown";
 
+export interface UiSource {
+  label: string;
+  title: string;
+}
+
 export interface UiMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   agentId?: AgentId;
+  sources?: UiSource[];
+}
+
+function decodeSources(header: string | null): UiSource[] {
+  if (!header) return [];
+  try {
+    const json = new TextDecoder().decode(Uint8Array.from(atob(header.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
+    const parsed = JSON.parse(json) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.flatMap((s) => (s && typeof s.label === "string" && typeof s.title === "string" ? [{ label: s.label, title: s.title }] : []))
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 async function readError(res: Response): Promise<string> {
@@ -82,7 +101,8 @@ export function ChatPanel({
       }
       const responder = res.headers.get("X-Agent-Id");
       const replyAgent = isAgentId(responder) ? responder : agentId;
-      setMessages((prev) => [...prev, { id: replyId, role: "assistant", content: "", agentId: replyAgent }]);
+      const sources = decodeSources(res.headers.get("X-Sources"));
+      setMessages((prev) => [...prev, { id: replyId, role: "assistant", content: "", agentId: replyAgent, sources }]);
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -148,6 +168,11 @@ export function ChatPanel({
                       <Markdown>{m.content}</Markdown>
                     ) : (
                       m.content
+                    )}
+                    {m.role === "assistant" && m.sources && m.sources.length > 0 && (
+                      <p className="mt-2 border-t pt-2 text-xs text-muted-foreground">
+                        Sources: {m.sources.map((s) => `[${s.label}] ${s.title}`).join(" · ")}
+                      </p>
                     )}
                   </div>
                 </motion.li>

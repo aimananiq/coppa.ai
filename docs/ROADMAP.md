@@ -23,13 +23,16 @@ real routing data), Table 4 template (needs SME). Original plan items below for 
 - LLM-based JARVIS planner for multi-step requests; routing & integrity eval sets (AI-AGENTS.md).
 - Markdown rendering in chat; document context attachment to conversations.
 
-## Phase 3 — Knowledge base, RAG & approvals (next)
+## Phase 3 — Knowledge base, RAG & approvals ✅ (2026-12-01)
+Shipped: DB-enforced review workflow; knowledge base on Postgres FTS with cited retrieval in chat and drafting.
+Deferred: embeddings/hybrid retrieval (needs provider approval, ADR-007/012), OCR, malware scanning.
+Original plan:
 - Upload institution documents to Storage; text extraction; chunking; embeddings (provider per ADR-007);
   pgvector retrieval with citations in agent answers.
 - Review/approval workflow (draft → in_review → approved) with comments.
 - Prompt-injection hardening for retrieved content.
 
-## Phase 4 — CQI analytics & polish
+## Phase 4 — CQI analytics & polish (next)
 - Attainment data import (XLSX), CLO/PLO attainment dashboards, CQI report generation (TUAH).
 - Bahasa Melayu locale, dark-mode toggle, reduced-motion, axe accessibility CI.
 

@@ -46,7 +46,14 @@ describe("tiptapToBlocks", () => {
   it("toExportDocument labels drafts and versions", () => {
     const doc = toExportDocument({ title: "T", docType: "table4", version: 3, content: { type: "doc", content: [] } });
     expect(doc.metadata.Version).toBe("3");
+    expect(doc.metadata.Status).toBe("Not approved");
     expect(doc.subtitle).toMatch(/requires academic review/);
+  });
+
+  it("toExportDocument marks only the approved version as approved", () => {
+    const empty = { type: "doc", content: [] };
+    expect(toExportDocument({ title: "T", docType: "x", version: 2, content: empty, approvedVersion: 2 }).metadata.Status).toBe("Approved");
+    expect(toExportDocument({ title: "T", docType: "x", version: 3, content: empty, approvedVersion: 2 }).metadata.Status).toBe("Not approved");
   });
 });
 

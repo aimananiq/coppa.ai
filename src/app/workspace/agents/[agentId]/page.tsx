@@ -8,6 +8,13 @@ import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
+function storedSources(metadata: unknown): Array<{ label: string; title: string }> {
+  const list = (metadata as { sources?: unknown } | null)?.sources;
+  return Array.isArray(list)
+    ? list.flatMap((s) => (s && typeof s.label === "string" && typeof s.title === "string" ? [{ label: s.label, title: s.title }] : []))
+    : [];
+}
+
 export async function generateMetadata({ params }: PageProps<"/workspace/agents/[agentId]">) {
   const { agentId } = await params;
   return { title: isAgentId(agentId) ? getAgent(agentId).codename : "Agent" };
@@ -43,7 +50,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
     }
     const { data: msgs } = await supabase
       .from("messages")
-      .select("id, role, content, agent_id")
+      .select("id, role, content, agent_id, metadata")
       .eq("conversation_id", conversationId)
       .in("role", ["user", "assistant"])
       .order("created_at", { ascending: true });
@@ -52,6 +59,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
       role: m.role === "user" ? "user" : "assistant",
       content: m.content,
       agentId: m.agent_id && isAgentId(m.agent_id) ? m.agent_id : undefined,
+      sources: storedSources(m.metadata),
     }));
   }
 

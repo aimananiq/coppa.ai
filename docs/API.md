@@ -10,7 +10,8 @@ Stream a reply from a runtime agent. `agentId ∈ jarvis|jebat|kasturi|lekir|ben
 - Body: `{ message: string (1–8000), conversationId?: uuid, courseId?: uuid }` — `courseId` applies when starting a
   conversation (must belong to the active institution; 404 course_not_found otherwise) and is stored on it.
 - 200: `text/plain` stream. Headers: `X-Conversation-Id`, `X-Agent-Id` (responding agent — may differ from
-  `:agentId` when JARVIS delegates), `X-Agent-Name`.
+  `:agentId` when JARVIS delegates), `X-Agent-Name`, `X-Sources` (base64url JSON `[{label, sourceId, title}]` of
+  knowledge-base passages given to the agent).
 - Errors: 400 invalid_request · 401 unauthenticated · 403 no_institution / forbidden (role lacks `agents.use`) ·
   404 unknown_agent / conversation_not_found · 503 ai_unavailable (no `ANTHROPIC_API_KEY`).
 - Side effects: creates conversation if absent; stores user + assistant messages (metadata: model, tokens,
@@ -29,6 +30,12 @@ Body `{ instructions?: string (≤4000) }`. Requires `agents.use` and edit right
 200 `{ agent, baseVersion, content (Tiptap JSON), toVerify: string[] }` — preview only, nothing saved.
 Errors: 401/403/404 · 413 document_too_large (>60k chars) · 502 draft_refusal / draft_truncated /
 draft_invalid_output · 503 ai_unavailable.
+
+## POST `/api/knowledge`
+Multipart `file` (PDF, DOCX, TXT, MD; ≤10 MB; type detected from content, not the browser MIME), optional
+`title`. Requires `knowledge.manage` (owner/admin/QA). 202 `{ id, status: "queued", warning? }` — `warning`
+when the file is stored but processing could not be queued (use Retry on the Knowledge page).
+Errors: 401 · 403 · 400 · 413 too_large · 415 unsupported_type · 500 upload_failed / create_failed.
 
 ## GET `/api/jobs/:jobId`
 `200 { id, type, status: queued|running|succeeded|failed, error, downloadUrl (signed, 5 min) | null, updatedAt }`.
@@ -65,3 +72,7 @@ All Phase 1 actions return `{ ok: true, message? } | { ok: false, error }`, chec
 | `verifyRuleset` / `retireRuleset` / `deleteDraftRuleset` / `setActiveRuleset` | id | `rulesets.manage` |
 | `createTemplate` | baseTemplateId, name, version, sourceReference, `s.<i>.heading/guidance`, `s.<i>.c.<j>` | `templates.manage`; structure copied from base, labels from form |
 | `verifyTemplate` / `retireTemplate` / `deleteDraftTemplate` | id | `templates.manage` |
+| `submitForReview` / `withdrawFromReview` | documentId, comment? | RPC `submit_document` / `withdraw_document` (edit rights) |
+| `approveDocument` / `requestChanges` | documentId, comment (required for changes) | RPC `review_document`; reviewer roles; not author/submitter |
+| `addReviewComment` | documentId, comment | RPC `comment_document`; any member |
+| `deleteKnowledgeSource` / `retryKnowledgeSource` | id | `knowledge.manage` |

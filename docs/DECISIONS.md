@@ -54,3 +54,21 @@ synchronous export remains for small documents. **Consequences:** Worker must be
 
 ## ADR-011 Local Supabase ports shifted to 553xx (2026-12-01) — Accepted
 **Context:** Default 543xx ports were already in use on the development machine. **Decision:** Use 553xx.
+
+## ADR-012 Knowledge base on Postgres full-text search; embeddings deferred (2026-12-01) — Accepted
+**Context:** Phase 3 needs retrieval over institution documents. Anthropic has no embeddings endpoint; any
+embedding provider becomes a new processor of tenant documents, which ADR-007 reserves for human approval, and
+no provider was chosen. **Decision:** Ship retrieval on Postgres FTS (`tsvector` with the `simple` configuration
+so English and Malay are both indexed without stemming), an OR query of distinctive terms
+(`buildSearchQuery`), `ts_rank_cd` ranking, top-5 passages. Text never leaves Supabase except the passages
+relevant to a request, sent to the already-approved AI provider. `knowledge_chunks.embedding` stays nullable
+so hybrid (FTS + vector) retrieval can be added when a provider is approved. **Consequences:** No semantic
+matching (synonyms/paraphrases/cross-language queries miss); no stemming. Retrieval quality must be measured
+with a labelled retrieval set before and after adding embeddings.
+
+## ADR-013 Review workflow enforced in the database (2026-12-01) — Accepted
+**Decision:** Document status and approval columns can only change inside SECURITY DEFINER workflow functions
+(guarded by a trigger and a transaction-local `coppa.workflow` setting). Separation of duties: the author and
+the submitter cannot approve. Documents under review are locked; editing an approved document returns it to
+draft while keeping `approved_version` and the review history. **Consequences:** Any new status transition must
+be added as a workflow function with pgTAP tests.

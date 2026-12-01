@@ -5,6 +5,7 @@ import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { formatCourseContext } from "@/lib/agents/course-context";
 import { loadCourseContext } from "@/lib/agents/course-context.server";
+import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { audit } from "@/lib/audit/log";
 import { getActiveMembership, getCurrentUser } from "@/lib/auth/dal";
@@ -114,15 +115,17 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
   });
   if (userMsgError) return jsonError(500, "message_save_failed", "Could not save your message.");
 
-  const [active, course] = await Promise.all([
+  const [active, course, sources] = await Promise.all([
     loadActiveRuleset(supabase, membership.institutionId),
     courseId ? loadCourseContext(supabase, membership.institutionId, courseId) : Promise.resolve(null),
+    retrieveSources(supabase, membership.institutionId, message),
   ]);
   const system = buildSystemPrompt(effectiveAgent, {
     rulesetSummary: summariseRuleset(active.ruleset),
     institutionContext: [
       `Institution: ${membership.institutionName}. User role: ${membership.role}.`,
       course ? `COURSE CONTEXT (from COPPA.ai records):\n${formatCourseContext(course)}` : null,
+      sources.block,
     ]
       .filter(Boolean)
       .join("\n"),
@@ -161,7 +164,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
             role: "assistant",
             agent_id: effectiveAgent,
             content: full,
-            metadata: { ...meta, rulesetId: active.id, courseId, routedFrom: routing ? requestedAgent : null, routingReason: routing?.reason ?? null },
+            metadata: { ...meta, rulesetId: active.id, courseId, sources: sources.refs.map((r) => ({ ...r })), routedFrom: routing ? requestedAgent : null, routingReason: routing?.reason ?? null },
           });
           await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
         }
@@ -185,6 +188,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
       "X-Conversation-Id": convId,
       "X-Agent-Id": effectiveAgent,
       "X-Agent-Name": getAgent(effectiveAgent).codename,
+      "X-Sources": Buffer.from(JSON.stringify(sources.refs), "utf8").toString("base64url"),
     },
   });
 }

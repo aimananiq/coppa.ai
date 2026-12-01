@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const QUEUE_NAMES = { exports: "coppa-exports" } as const;
+export const QUEUE_NAMES = { exports: "coppa-exports", knowledge: "coppa-knowledge" } as const;
 
 export const exportJobSchema = z.object({
   jobRowId: z.uuid(),
@@ -15,3 +15,14 @@ export function exportStoragePath(data: Pick<ExportJobData, "institutionId" | "d
   // Storage RLS requires the first path segment to be the institution id.
   return `${data.institutionId}/exports/${data.documentId}/v${data.version}.${data.format}`;
 }
+
+export const knowledgeJobSchema = z.object({
+  sourceId: z.uuid(),
+  institutionId: z.uuid(),
+});
+
+/** One job per source state: repeated clicks while a job is pending dedupe; a later failure allows a new attempt. */
+export function knowledgeJobId(sourceId: string, stateStamp: string): string {
+  return `${sourceId}-${new Date(stateStamp).getTime()}`;
+}
+export type KnowledgeJobData = z.infer<typeof knowledgeJobSchema>;

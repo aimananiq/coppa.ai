@@ -8,11 +8,20 @@ export const EXPORT_CONTENT_TYPES = {
 } as const;
 export type ExportFormat = keyof typeof EXPORT_CONTENT_TYPES;
 
-export function toExportDocument(input: { title: string; docType: string; version: number; content: unknown }): ExportDocument {
+export function toExportDocument(input: {
+  title: string;
+  docType: string;
+  version: number;
+  content: unknown;
+  approvedVersion?: number | null;
+}): ExportDocument {
+  const approved = input.approvedVersion != null && input.approvedVersion === input.version;
   return {
     title: input.title,
-    subtitle: "Draft generated with COPPA.ai — requires academic review before submission",
-    metadata: { "Document type": input.docType, Version: String(input.version) },
+    subtitle: approved
+      ? "Approved through the COPPA.ai review workflow"
+      : "Draft generated with COPPA.ai — requires academic review before submission",
+    metadata: { "Document type": input.docType, Version: String(input.version), Status: approved ? "Approved" : "Not approved" },
     blocks: tiptapToBlocks(input.content as PmNode),
   };
 }

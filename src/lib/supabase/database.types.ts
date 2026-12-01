@@ -173,6 +173,32 @@ isOneToOne: false
       referencedColumns: ["id","institution_id"]
     }
                   ]
+                },"document_reviews": {
+                  Row: {
+                    "actor_id": string | null,"comment": string | null,"created_at": string,"decision": string,"document_id": string,"id": string,"institution_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"comment"?: string | null,"created_at"?: string,"decision": string,"document_id": string,"id"?: string,"institution_id": string,"version": number
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"comment"?: string | null,"created_at"?: string,"decision"?: string,"document_id"?: string,"id"?: string,"institution_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "document_reviews_document_id_institution_id_fkey"
+      columns: ["document_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id","institution_id"]
+    },{
+      foreignKeyName: "document_reviews_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"document_versions": {
                   Row: {
                     "content": NonNullable<Json>,"created_at": string,"created_by": string,"document_id": string,"id": string,"institution_id": string,"ruleset_id": string | null,"template_id": string | null,"version": number
@@ -213,14 +239,14 @@ isOneToOne: false
                   ]
                 },"documents": {
                   Row: {
-                    "course_id": string | null,"created_at": string,"created_by": string,"current_version": number,"doc_type": string,"id": string,"institution_id": string,"status": Database["public"]['Enums']["record_status"],"template_id": string | null,"title": string,"updated_at": string
+                    "approved_at": string | null,"approved_by": string | null,"approved_version": number | null,"course_id": string | null,"created_at": string,"created_by": string,"current_version": number,"doc_type": string,"id": string,"institution_id": string,"status": Database["public"]['Enums']["record_status"],"submitted_at": string | null,"submitted_by": string | null,"template_id": string | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "course_id"?: string | null,"created_at"?: string,"created_by": string,"current_version"?: number,"doc_type": string,"id"?: string,"institution_id": string,"status"?: Database["public"]['Enums']["record_status"],"template_id"?: string | null,"title": string,"updated_at"?: string
+                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"course_id"?: string | null,"created_at"?: string,"created_by": string,"current_version"?: number,"doc_type": string,"id"?: string,"institution_id": string,"status"?: Database["public"]['Enums']["record_status"],"submitted_at"?: string | null,"submitted_by"?: string | null,"template_id"?: string | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "course_id"?: string | null,"created_at"?: string,"created_by"?: string,"current_version"?: number,"doc_type"?: string,"id"?: string,"institution_id"?: string,"status"?: Database["public"]['Enums']["record_status"],"template_id"?: string | null,"title"?: string,"updated_at"?: string
+                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"course_id"?: string | null,"created_at"?: string,"created_by"?: string,"current_version"?: number,"doc_type"?: string,"id"?: string,"institution_id"?: string,"status"?: Database["public"]['Enums']["record_status"],"submitted_at"?: string | null,"submitted_by"?: string | null,"template_id"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -305,18 +331,44 @@ isOneToOne: false
                   ]
                 },"knowledge_chunks": {
                   Row: {
-                    "chunk_index": number,"content": string,"created_at": string,"embedding": string | null,"id": string,"institution_id": string,"metadata": NonNullable<Json>,"source_path": string
+                    "chunk_index": number,"content": string,"created_at": string,"embedding": string | null,"id": string,"institution_id": string,"metadata": NonNullable<Json>,"source_id": string | null,"source_path": string,"tsv": unknown
                   }
                   ComputedFields: never
                   Insert: {
-                    "chunk_index": number,"content": string,"created_at"?: string,"embedding"?: string | null,"id"?: string,"institution_id": string,"metadata"?: NonNullable<Json>,"source_path": string
+                    "chunk_index": number,"content": string,"created_at"?: string,"embedding"?: string | null,"id"?: string,"institution_id": string,"metadata"?: NonNullable<Json>,"source_id"?: string | null,"source_path": string,"tsv"?: never
                   }
                   Update: {
-                    "chunk_index"?: number,"content"?: string,"created_at"?: string,"embedding"?: string | null,"id"?: string,"institution_id"?: string,"metadata"?: NonNullable<Json>,"source_path"?: string
+                    "chunk_index"?: number,"content"?: string,"created_at"?: string,"embedding"?: string | null,"id"?: string,"institution_id"?: string,"metadata"?: NonNullable<Json>,"source_id"?: string | null,"source_path"?: string,"tsv"?: never
                   }
                   Relationships: [
                     {
       foreignKeyName: "knowledge_chunks_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "knowledge_chunks_source_same_tenant"
+      columns: ["source_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "knowledge_sources"
+      referencedColumns: ["id","institution_id"]
+    }
+                  ]
+                },"knowledge_sources": {
+                  Row: {
+                    "chunk_count": number,"created_at": string,"error": string | null,"file_name": string,"id": string,"institution_id": string,"mime_type": string,"size_bytes": number,"status": string,"storage_path": string,"title": string,"updated_at": string,"uploaded_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chunk_count"?: number,"created_at"?: string,"error"?: string | null,"file_name": string,"id"?: string,"institution_id": string,"mime_type": string,"size_bytes": number,"status"?: string,"storage_path": string,"title": string,"updated_at"?: string,"uploaded_by": string
+                  }
+                  Update: {
+                    "chunk_count"?: number,"created_at"?: string,"error"?: string | null,"file_name"?: string,"id"?: string,"institution_id"?: string,"mime_type"?: string,"size_bytes"?: number,"status"?: string,"storage_path"?: string,"title"?: string,"updated_at"?: string,"uploaded_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "knowledge_sources_institution_id_fkey"
       columns: ["institution_id"]
 isOneToOne: false
       referencedRelation: "institutions"
@@ -464,6 +516,12 @@ isOneToOne: false
             "accept_invitation":
 { Args: { "p_token": string }; Returns: string
                            },
+"can_edit_document":
+{ Args: { "p_doc": string }; Returns: boolean
+                           },
+"comment_document":
+{ Args: { "p_comment": string,"p_doc": string }; Returns: undefined
+                           },
 "create_institution":
 { Args: { "p_name": string,"p_slug": string }; Returns: string
                            },
@@ -476,14 +534,28 @@ isOneToOne: false
 "replace_course_mappings":
 { Args: { "p_course": string,"p_pairs": Json }; Returns: number
                            },
+"review_document":
+{ Args: { "p_comment"?: string,"p_decision": string,"p_doc": string,"p_version": number }; Returns: undefined
+                           },
+"search_knowledge":
+{ Args: { "p_institution": string,"p_limit"?: number,"p_query": string }; Returns: {
+              "chunk_id": string,"content": string,"rank": number,"source_id": string,"title": string
+            }[]
+                           },
 "set_active_ruleset":
 { Args: { "p_institution": string,"p_ruleset": string }; Returns: undefined
+                           },
+"submit_document":
+{ Args: { "p_comment"?: string,"p_doc": string }; Returns: undefined
                            },
 "try_uuid":
 { Args: { "value": string }; Returns: string
                            },
 "verify_ruleset":
 { Args: { "p_ruleset": string }; Returns: undefined
+                           },
+"withdraw_document":
+{ Args: { "p_doc": string }; Returns: undefined
                            }
           }
           Enums: {

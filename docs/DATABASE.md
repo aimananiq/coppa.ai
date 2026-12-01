@@ -3,7 +3,8 @@
 Supabase Postgres 17 · extensions: `pgcrypto`, `vector` (schema `extensions`).
 Migrations: `20261201000000_foundation.sql`, `20261201020000_phase1_team_rulesets.sql`,
 `20261201030000_mapping_rpc.sql`, `20261201040000_security_hardening.sql`, `20261201041000_drop_superseded_fks.sql`,
-`20261201050000_phase2_templates.sql`. Tests: `supabase/tests/database/{rls,phase1,mappings,security,templates}.test.sql` (77).
+`20261201050000_phase2_templates.sql`, `20261201060000_phase2_security.sql`, `20261201070000_phase3_reviews_knowledge.sql`.
+Tests: `supabase/tests/database/{rls,phase1,mappings,security,templates,phase3}.test.sql`.
 
 Local ports are shifted to **553xx** (API 55321, DB 55322, Studio 55323, Mailpit 55324) to avoid clashing
 with other local Supabase projects.
@@ -26,8 +27,10 @@ approved, archived) · `ruleset_status` (draft_unverified, verified, retired) ·
 | documents | Document head; optional `course_id` (same-tenant composite FK) and `template_id` (global or own, trigger-checked) | `current_version` |
 | document_versions | Immutable content snapshots (Tiptap JSON) | unique (document_id, version); insert-only |
 | conversations / messages | Agent chats (private per user); optional `course_id` (same-tenant composite FK) | `agent_id` check-constrained to the 7 agents |
-| knowledge_chunks | RAG chunks, `vector(1024)` + HNSW cosine index | unique (institution, source_path, chunk_index) |
+| knowledge_chunks | Text passages: `source_id` (same-tenant FK, cascade), generated `tsv` (`simple` config, GIN index), optional `vector(1024)` + HNSW for future embeddings | unique (institution, source_path, chunk_index) |
 | jobs | Background job tracking | |
+| document_reviews | Review history: submitted / withdrawn / approved / changes_requested / comment, with version | same-tenant composite FK; **no write policies** (workflow functions only) |
+| knowledge_sources | Uploaded knowledge files (title, mime, size ≤10 MB, storage path, status queued→processing→ready/failed, chunk_count) | storage path must be `<institution>/knowledge/…` (CHECK); `unique (id, institution_id)` |
 | invitations | Pending/accepted invites; stores **sha256 of the token only** | lower-case email; one pending invite per (institution, email); 14-day expiry |
 | audit_logs | Append-only audit trail | identity PK |
 
@@ -46,6 +49,11 @@ approved, archived) · `ruleset_status` (draft_unverified, verified, retired) ·
 | `verify_ruleset(id)` | definer | QA/admin/owner verify a draft institution ruleset |
 | `set_active_ruleset(inst, id)` | definer | QA/admin/owner choose a non-retired ruleset visible to the institution |
 | `replace_course_mappings(course, pairs)` | **invoker** (RLS applies) | Atomically replaces a course's CLO–PLO matrix; ignores pairs outside the course/programme |
+| `guard_document_workflow()` | trigger | Status/approval columns change only inside workflow functions |
+| `can_edit_document(doc)` | definer | Same rule as the documents update policy |
+| `submit_document` / `withdraw_document` / `review_document` / `comment_document` | definer | Review workflow; separation of duties; writes `document_reviews` |
+| `document_version_workflow()` | definer trigger | Locks documents in review; approved → draft on new version |
+| `search_knowledge(inst, query, limit)` | **invoker** | FTS over ready sources of one institution (RLS applies) |
 
 ## RLS summary
 | Table | Select | Insert/Update/Delete |
@@ -63,7 +71,9 @@ approved, archived) · `ruleset_status` (draft_unverified, verified, retired) ·
 | knowledge_chunks | members | owner/admin/qa_officer |
 | jobs | members | insert as self |
 | audit_logs | owner/admin/qa_officer | insert as self (member); no update/delete |
-| storage `documents` bucket | members (first path segment) | lecturer+ |
+| document_reviews | members | none (workflow functions only) |
+| knowledge_sources | members | insert: owner/admin/QA as self, status `queued`; delete: owner/admin/QA; update: worker (service role) only |
+| storage `documents` bucket | members (first path segment) | insert: lecturer+; delete: owner/admin/QA under `<inst>/knowledge/` |
 
 ## Verified by tests (51 pgTAP assertions)
 Phase 1 adds: invite create/role limits/duplicates, invite hidden from QA, wrong-email/unknown/expired/reused

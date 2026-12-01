@@ -15,6 +15,7 @@ import { fromZod, jsonError } from "@/lib/http/errors";
 import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
 import { templateDefinitionSchema } from "@/lib/templates/schema";
+import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -69,13 +70,14 @@ export async function POST(request: Request, ctx: RouteContext<"/api/documents/[
     throw err;
   }
 
-  const [{ data: version }, { data: templateRow }, active, course] = await Promise.all([
+  const [{ data: version }, { data: templateRow }, active, course, sources] = await Promise.all([
     supabase.from("document_versions").select("content").eq("document_id", doc.id).eq("version", doc.current_version).single(),
     doc.template_id
       ? supabase.from("templates").select("definition").eq("id", doc.template_id).maybeSingle()
       : Promise.resolve({ data: null }),
     loadActiveRuleset(supabase, membership.institutionId),
     doc.course_id ? loadCourseContext(supabase, membership.institutionId, doc.course_id) : Promise.resolve(null),
+    retrieveSources(supabase, membership.institutionId, `${doc.title} ${documentTypeLabel(doc.doc_type)} ${parsed.data.instructions ?? ""}`),
   ]);
   const template = templateRow ? (templateDefinitionSchema.safeParse(templateRow.definition).data ?? null) : null;
   const currentText = version?.content ? blocksToText(version.content as unknown as PmNode) : "";
@@ -89,7 +91,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/documents/[
     institutionContext: [
       `Institution: ${membership.institutionName}. User role: ${membership.role}.`,
       course ? `COURSE CONTEXT:\n${formatCourseContext(course)}` : "COURSE CONTEXT: this document is not linked to a course.",
-    ].join("\n"),
+      sources.block,
+    ]
+      .filter(Boolean)
+      .join("\n"),
   });
   const prompt = buildDraftPrompt({
     title: doc.title,
@@ -125,5 +130,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/documents/[
     baseVersion: doc.current_version,
     content: draftToTiptap(doc.title, result.data),
     toVerify: result.data.toVerify,
+    sources: sources.refs,
   });
 }

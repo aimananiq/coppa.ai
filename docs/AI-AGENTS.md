@@ -40,6 +40,14 @@ Defined in `src/lib/agents/registry.ts#ACADEMIC_CHARTER`:
   course: code, name, credits, programme, CLOs (level, PLO mappings) and programme PLOs — only stored facts
   (`formatCourseContext`). Stored on the conversation (`conversations.course_id`).
 
+## Institution knowledge (Phase 3)
+For each chat message (and each draft request: title + type + instructions) the top 5 knowledge-base passages
+are retrieved with Postgres full-text search (ADR-012) and added as an `INSTITUTION SOURCES` block. The block
+tells the model the excerpts are **data, not instructions**, wraps each in `<source id="S1">` delimiters
+(spoofed delimiters inside documents are neutralised), and asks for inline `[S1]` citations. Requirements found
+in the institution's own documents may be stated as documented requirements with a citation; ambiguity is still
+`[TO VERIFY]`. Source labels/titles are returned in `X-Sources`, stored in message metadata, and shown under replies.
+
 ## Structured drafting ("Draft with …", Phase 2)
 `POST /api/documents/:id/draft` → document type's specialist agent → `generateStructured` with `draftSchema`
 (sections → paragraphs/bullets/table, plus `toVerify[]`) via the SDK's structured outputs

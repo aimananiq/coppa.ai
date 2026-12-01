@@ -53,11 +53,13 @@ export function DocumentEditor({
   version: initialVersion,
   initialContent,
   editable,
+  lockedReason,
 }: {
   documentId: string;
   version: number;
   initialContent: unknown;
   editable: boolean;
+  lockedReason?: string;
 }) {
   const [version, setVersion] = useState(initialVersion);
   const [dirty, setDirty] = useState(false);
@@ -90,6 +92,9 @@ export function DocumentEditor({
     }
   }
   const loadedVersion = useRef(initialVersion);
+  useEffect(() => {
+    editor?.setEditable(editable, false); // no update event: toggling editability is not a content change
+  }, [editor, editable]);
   useEffect(() => {
     if (!editor || version !== initialVersion || loadedVersion.current >= initialVersion) return;
     editor.commands.setContent((initialContent as object | null) ?? "", { emitUpdate: false });
@@ -148,7 +153,7 @@ export function DocumentEditor({
         {editor && editable && <Toolbar editor={editor} />}
         <EditorContent editor={editor} />
       </div>
-      {!editable && <p className="text-sm text-muted-foreground">You have read-only access to this document.</p>}
+      {!editable && <p className="text-sm text-muted-foreground">{lockedReason ?? "You have read-only access to this document."}</p>}
     </div>
   );
 }

@@ -72,7 +72,6 @@ export async function createDocument(_prev: FormState, formData: FormData): Prom
       doc_type: docType,
       title: parsed.data.title,
       created_by: user.id,
-      current_version: 1,
       template_id: templateId,
       course_id: courseId,
     })
@@ -128,6 +127,7 @@ export async function saveDocumentVersion(input: z.input<typeof saveSchema>): Pr
     return { ok: false, error: `This document was updated elsewhere (now v${doc.current_version}). Reload before saving.` };
   }
 
+  // The database advances current_version when the version row is inserted (strictly sequential).
   const next = doc.current_version + 1;
   const { error: insertError } = await supabase.from("document_versions").insert({
     document_id: doc.id,
@@ -137,10 +137,10 @@ export async function saveDocumentVersion(input: z.input<typeof saveSchema>): Pr
     created_by: user.id,
   });
   if (insertError) {
-    return { ok: false, error: insertError.code === "23505" ? "A newer version was saved concurrently. Reload." : "Save failed." };
+    if (insertError.code === "23505" || insertError.code === "40001") return { ok: false, error: "A newer version was saved concurrently. Reload." };
+    if (insertError.code === "P0001") return { ok: false, error: insertError.message };
+    return { ok: false, error: "Save failed." };
   }
-  const { error: updateError } = await supabase.from("documents").update({ current_version: next }).eq("id", doc.id);
-  if (updateError) return { ok: false, error: "Version saved but document pointer was not updated (permission?)." };
 
   await audit({ institutionId: doc.institution_id, actorId: user.id, action: "document.save", entityType: "document", entityId: doc.id, details: { version: next } });
   revalidatePath(`/workspace/documents/${doc.id}`);

@@ -29,7 +29,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/documents/[d
   const supabase = await createClient();
   const { data: doc } = await supabase
     .from("documents")
-    .select("id, title, doc_type, current_version, institution_id")
+    .select("id, title, doc_type, current_version, institution_id, approved_version")
     .eq("id", documentId)
     .eq("institution_id", membership.institutionId)
     .single();
@@ -45,7 +45,13 @@ export async function GET(request: Request, ctx: RouteContext<"/api/documents/[d
   if (!version) return jsonError(404, "version_not_found", "Version not found.");
 
   const buffer = await renderExport(
-    toExportDocument({ title: doc.title, docType: doc.doc_type, version: version.version, content: version.content }),
+    toExportDocument({
+      title: doc.title,
+      docType: doc.doc_type,
+      version: version.version,
+      content: version.content,
+      approvedVersion: doc.approved_version,
+    }),
     parsed.data.format,
   );
   await audit({
