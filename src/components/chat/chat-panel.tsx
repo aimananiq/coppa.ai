@@ -1,8 +1,11 @@
 "use client";
 import { ModelOptions, type ModelChoice } from "@/components/ai/model-options";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { Check, Copy, FileSpreadsheet, FileText, FileType2, Loader2, SendHorizontal, Square, Wrench } from "lucide-react";
+import { Check, Copy, FileSpreadsheet, FileText, FileType2, Loader2, Paperclip, SendHorizontal, Square, Wrench } from "lucide-react";
+import { createProjectRequest, projectTitleFromFile, uploadProjectDocument } from "@/lib/projects/client-upload";
+import { PROJECT_ACCEPT } from "@/lib/projects/files-client";
 import { FileCard, type FileCardData } from "@/components/files/file-card";
 import { CONVERSATION_CREATED, type ConversationCreatedDetail } from "./conversation-history";
 import { PROJECT_REFRESH_EVENT, PROJECT_STATE_EVENT, type ProjectStateDetail } from "@/components/projects/project-panel";
@@ -151,6 +154,7 @@ export function ChatPanel({
   projectId = null,
   welcome = null,
   projectHasTable4 = false,
+  canUploadDocuments = false,
 }: {
   agentId: AgentId;
   conversationId: string | null;
@@ -166,6 +170,8 @@ export function ChatPanel({
   /** Deterministic onboarding text shown in an empty chat while the project has no Table 4. */
   welcome?: { en: string; ms: string } | null;
   projectHasTable4?: boolean;
+  /** Show the attach (paperclip) button: upload Word/Excel/PDF/text into the academic project (JEBAT). */
+  canUploadDocuments?: boolean;
   initialMessages: UiMessage[];
 }) {
   const agent = getAgent(agentId);
@@ -175,6 +181,30 @@ export function ChatPanel({
   const [model, setModel] = useState<string | null>(initialModel ?? models[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [hasTable4, setHasTable4] = useState(projectHasTable4);
+  const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [attachments, setAttachments] = useState<Array<{ key: string; name: string; progress: number; error: string | null }>>([]);
+
+  /** Upload documents from the chat. With no project selected, one is created from the first file name. */
+  async function attach(files: FileList | File[]) {
+    const list = Array.from(files);
+    if (list.length === 0 || !canUploadDocuments) return;
+    setError(null);
+    let pid = projectId;
+    if (!pid) {
+      const created = await createProjectRequest(projectTitleFromFile(list[0]!.name));
+      if ("error" in created) return setError(created.error);
+      pid = created.id;
+    }
+    for (const file of list) {
+      const key = `${file.name}-${Date.now()}-${Math.random()}`;
+      setAttachments((a) => [...a, { key, name: file.name, progress: 0, error: null }]);
+      const err = await uploadProjectDocument(pid, file, (progress) => setAttachments((a) => a.map((x) => (x.key === key ? { ...x, progress } : x))));
+      setAttachments((a) => (err ? a.map((x) => (x.key === key ? { ...x, error: err, progress: 100 } : x)) : a.filter((x) => x.key !== key)));
+    }
+    if (!projectId) router.push(`/workspace/agents/jebat?p=${pid}`);
+    else window.dispatchEvent(new Event(PROJECT_REFRESH_EVENT));
+  }
   useEffect(() => {
     const onState = (e: Event) => {
       const d = (e as CustomEvent<ProjectStateDetail>).detail;
@@ -306,7 +336,7 @@ export function ChatPanel({
                 <p>{welcome.en}</p>
                 <p className="mt-3 text-muted-foreground">{welcome.ms}</p>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  {projectId ? "Use the upload area in the Academic project panel." : "Create a project in the Academic project panel first, then upload your Table 4."}
+                  Attach your Table 4 with the paperclip button below, or drag it into the Academic project panel — a project is created for you. Word, Excel and PDF are supported.
                 </p>
               </div>
             )}
@@ -390,12 +420,38 @@ export function ChatPanel({
         <div ref={endRef} />
       </div>
 
-      <form method="post" onSubmit={send} className="border-t bg-background p-4 sm:px-6">
-        <div className="mx-auto grid max-w-3xl gap-2">
+      <form
+        method="post"
+        onSubmit={send}
+        className="border-t bg-background p-4 sm:px-6"
+        onDragOver={(e) => canUploadDocuments && e.preventDefault()}
+        onDrop={(e) => {
+          if (!canUploadDocuments || !e.dataTransfer.files.length) return;
+          e.preventDefault();
+          void attach(e.dataTransfer.files);
+        }}
+      >
+        <div className="mx-auto grid min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)] gap-2">
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
+          )}
+          {attachments.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label="Documents being uploaded">
+              {attachments.map((a) => (
+                <li key={a.key} className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs", a.error && "border-destructive text-destructive")}>
+                  {a.error ? null : <Loader2 className="size-3 animate-spin" aria-hidden />}
+                  <span className="max-w-48 truncate">{a.name}</span>
+                  <span>{a.error ? a.error : `${a.progress}%`}</span>
+                  {a.error && (
+                    <button type="button" className="underline" onClick={() => setAttachments((x) => x.filter((y) => y.key !== a.key))}>
+                      Dismiss
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
           {projectId && hasTable4 && models.length > 0 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick actions">
@@ -414,7 +470,7 @@ export function ChatPanel({
                 value={model ?? ""}
                 onChange={(e) => setModel(e.target.value)}
                 disabled={busy}
-                className="h-7 max-w-full rounded-md border bg-background px-2 text-xs"
+                className="h-7 w-full min-w-0 max-w-full rounded-md border bg-background px-2 text-xs sm:w-auto"
               >
                 <ModelOptions models={models} />
               </select>
@@ -443,6 +499,25 @@ export function ChatPanel({
               maxLength={8000}
               className="max-h-48 min-h-12 resize-none"
             />
+            {canUploadDocuments && (
+              <>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  multiple
+                  accept={PROJECT_ACCEPT}
+                  className="sr-only"
+                  aria-label="Attach documents (Word, Excel, PDF)"
+                  onChange={(e) => {
+                    if (e.target.files?.length) void attach(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                <Button type="button" variant="outline" size="icon-lg" onClick={() => fileInput.current?.click()} aria-label="Attach documents" title="Attach Word, Excel or PDF files">
+                  <Paperclip aria-hidden />
+                </Button>
+              </>
+            )}
             {busy ? (
               <Button type="button" variant="outline" size="icon-lg" onClick={() => abortRef.current?.abort()} aria-label="Stop generating">
                 <Square aria-hidden />

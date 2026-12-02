@@ -29,9 +29,9 @@ export function ConversationHistory({ agentId, initial, activeId }: { agentId: s
 
   if (items.length === 0) return <p className="text-sm text-muted-foreground">No conversations yet.</p>;
   return (
-    <ul className="grid gap-1">
+    <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
       {items.map((c) => (
-        <li key={c.id}>
+        <li key={c.id} className="min-w-0">
           <Link
             href={`/workspace/agents/${agentId}?c=${c.id}`}
             className={cn("block truncate rounded-md px-2 py-1.5 text-sm hover:bg-muted", c.id === current && "bg-muted font-medium")}

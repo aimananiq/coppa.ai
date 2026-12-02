@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS, DOCUMENT_CATEGORIES, type DocumentCategory } from "@/lib/projects/classify";
 import { PROJECT_ACCEPT } from "@/lib/projects/files-client";
+import { createProjectRequest, projectTitleFromFile, uploadProjectDocument } from "@/lib/projects/client-upload";
 import { cn } from "@/lib/utils";
 
 export const PROJECT_STATE_EVENT = "coppa:project-state";
@@ -130,39 +131,29 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
     return () => clearTimeout(timer);
   }, [busy, refresh]);
 
-  function uploadOne(file: File): Promise<void> {
-    return new Promise((resolve) => {
-      const key = `${file.name}-${Date.now()}-${Math.random()}`;
-      setUploads((u) => [...u, { key, name: file.name, progress: 0, error: null }]);
-      const done = (error: string | null) => {
-        setUploads((u) => (error ? u.map((x) => (x.key === key ? { ...x, error, progress: 100 } : x)) : u.filter((x) => x.key !== key)));
-        resolve();
-      };
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", `/api/projects/${activeId}/documents`);
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) setUploads((u) => u.map((x) => (x.key === key ? { ...x, progress: Math.round((e.loaded / e.total) * 100) } : x)));
-      };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) return done(null);
-        try {
-          done((JSON.parse(xhr.responseText) as { error?: { message?: string } }).error?.message ?? `Upload failed (${xhr.status})`);
-        } catch {
-          done(`Upload failed (${xhr.status})`);
-        }
-      };
-      xhr.onerror = () => done("Network error during upload.");
-      const form = new FormData();
-      form.append("file", file);
-      xhr.send(form);
-    });
+  async function uploadOne(projectId: string, file: File): Promise<void> {
+    const key = `${file.name}-${Date.now()}-${Math.random()}`;
+    setUploads((u) => [...u, { key, name: file.name, progress: 0, error: null }]);
+    const error = await uploadProjectDocument(projectId, file, (progress) => setUploads((u) => u.map((x) => (x.key === key ? { ...x, progress } : x))));
+    setUploads((u) => (error ? u.map((x) => (x.key === key ? { ...x, error, progress: 100 } : x)) : u.filter((x) => x.key !== key)));
   }
 
+  /** Upload files to the selected project; with no project, one is created from the first file name (so upload just works). */
   async function uploadFiles(files: FileList | File[]) {
-    if (!activeId) return;
+    const list = Array.from(files);
+    if (list.length === 0) return;
     setError(null);
-    for (const file of Array.from(files)) await uploadOne(file); // sequential: predictable progress and server load
-    await refresh();
+    let projectId = activeId;
+    if (!projectId) {
+      setCreating(true);
+      const created = await createProjectRequest(projectTitleFromFile(list[0]!.name));
+      setCreating(false);
+      if ("error" in created) return setError(created.error);
+      projectId = created.id;
+    }
+    for (const file of list) await uploadOne(projectId, file); // sequential: predictable progress and server load
+    if (!activeId) router.push(`/workspace/agents/jebat?p=${projectId}`);
+    else await refresh();
   }
 
   function onDrop(e: DragEvent) {
@@ -209,7 +200,7 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
   }
 
   return (
-    <section aria-label="Academic project" className="grid gap-3">
+    <section aria-label="Academic project" className="grid min-w-0 gap-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">Academic project</h2>
       </div>
@@ -259,64 +250,71 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
       )}
 
       {activeId && (
+        <Link href={`/workspace/projects/${activeId}/textbook`} className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-sm font-medium hover:bg-muted">
+          <BookOpen className="size-4" aria-hidden /> Open Textbook Studio
+        </Link>
+      )}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        className={cn("rounded-xl border-2 border-dashed p-3 text-center text-xs", dragging ? "border-primary bg-accent" : "border-border")}
+      >
+        <UploadCloud className="mx-auto mb-1 size-5 text-muted-foreground" aria-hidden />
+        <p>{activeId ? "Drag and drop your Table 4 and supporting files here" : "Drag and drop your Table 4 here to start a project"}</p>
+        <button type="button" className="mt-1 text-primary underline" onClick={() => inputRef.current?.click()}>
+          or choose files
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={PROJECT_ACCEPT}
+          aria-label="Upload project documents"
+          className="sr-only"
+          onChange={(e) => {
+            if (e.target.files?.length) void uploadFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        {creating && (
+        <p className="mt-1 flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
+          <Loader2 className="size-3 animate-spin" aria-hidden /> Creating your project…
+        </p>
+      )}
+      <p className="mt-1 text-[11px] text-muted-foreground">Word, Excel, PDF, TXT, MD · up to 15 MB each. Scanned PDFs need OCR (not available); save .doc/.xls as .docx/.xlsx.</p>
+      </div>
+
+      {uploads.length > 0 && (
+        <ul className="grid gap-1" aria-label="Uploads in progress">
+          {uploads.map((u) => (
+            <li key={u.key} className="text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="truncate">{u.name}</span>
+                <span className={u.error ? "text-destructive" : "text-muted-foreground"}>{u.error ? "Failed" : `${u.progress}%`}</span>
+              </div>
+              {u.error ? (
+                <p role="alert" className="text-destructive">
+                  {u.error}{" "}
+                  <button type="button" className="underline" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>
+                    Dismiss
+                  </button>
+                </p>
+              ) : (
+                <div className="mt-0.5 h-1 rounded bg-muted">
+                  <div className="h-1 rounded bg-primary" style={{ width: `${u.progress}%` }} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {activeId && (
         <>
-          <Link href={`/workspace/projects/${activeId}/textbook`} className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-sm font-medium hover:bg-muted">
-            <BookOpen className="size-4" aria-hidden /> Open Textbook Studio
-          </Link>
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            className={cn("rounded-xl border-2 border-dashed p-3 text-center text-xs", dragging ? "border-primary bg-accent" : "border-border")}
-          >
-            <UploadCloud className="mx-auto mb-1 size-5 text-muted-foreground" aria-hidden />
-            <p>Drag and drop your Table 4 and supporting files here</p>
-            <button type="button" className="mt-1 text-primary underline" onClick={() => inputRef.current?.click()}>
-              or choose files
-            </button>
-            <input
-              ref={inputRef}
-              type="file"
-              multiple
-              accept={PROJECT_ACCEPT}
-              aria-label="Upload project documents"
-              className="sr-only"
-              onChange={(e) => {
-                if (e.target.files?.length) void uploadFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
-            <p className="mt-1 text-[11px] text-muted-foreground">Word, Excel, PDF, TXT, MD · up to 15 MB each. Scanned PDFs need OCR (not available); save .doc/.xls as .docx/.xlsx.</p>
-          </div>
-
-          {uploads.length > 0 && (
-            <ul className="grid gap-1" aria-label="Uploads in progress">
-              {uploads.map((u) => (
-                <li key={u.key} className="text-xs">
-                  <div className="flex justify-between gap-2">
-                    <span className="truncate">{u.name}</span>
-                    <span className={u.error ? "text-destructive" : "text-muted-foreground"}>{u.error ? "Failed" : `${u.progress}%`}</span>
-                  </div>
-                  {u.error ? (
-                    <p role="alert" className="text-destructive">
-                      {u.error}{" "}
-                      <button type="button" className="underline" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>
-                        Dismiss
-                      </button>
-                    </p>
-                  ) : (
-                    <div className="mt-0.5 h-1 rounded bg-muted">
-                      <div className="h-1 rounded bg-primary" style={{ width: `${u.progress}%` }} />
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-
           <ul className="grid gap-2" aria-label="Project documents">
             {overview?.documents.length === 0 && <li className="text-xs text-muted-foreground">No documents yet.</li>}
             {overview?.documents.map((d) => (

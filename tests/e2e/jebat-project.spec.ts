@@ -213,3 +213,33 @@ test("projects and documents are private; removal deletes the document", async (
   await page.reload();
   await expect(page.getByTestId("project-document")).toHaveCount(2);
 });
+
+test("attach from the chat with no project: a project is created automatically; the page never overflows horizontally", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(owner);
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/workspace$/);
+
+  for (const size of [{ width: 1260, height: 800 }, { width: 390, height: 800 }]) {
+    await page.setViewportSize(size);
+    await page.goto("/workspace/agents/jebat");
+    await expect(page.getByTestId("jebat-welcome")).toBeVisible();
+    const { vw, sw } = await page.evaluate(() => ({ vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth }));
+    expect(sw, `horizontal overflow at ${size.width}px`).toBeLessThanOrEqual(vw);
+  }
+
+  await page.setViewportSize({ width: 1260, height: 800 });
+  await page.goto("/workspace/agents/jebat");
+  await page.getByLabel("Attach documents (Word, Excel, PDF)").setInputFiles([
+    { name: "Marketing Table 4 (new).docx", mimeType: DOCX, buffer: await table4Docx() },
+    { name: "SLT sheet.xlsx", mimeType: XLSX, buffer: await sltXlsx() },
+    { name: "Programme Standards 2026.pdf", mimeType: "application/pdf", buffer: tinyPdf("Programme standards: entry requirements apply.") },
+  ]);
+  await expect(page).toHaveURL(/\/workspace\/agents\/jebat\?p=[0-9a-f-]{36}/, { timeout: 30_000 });
+  await expect(page.getByLabel("Project", { exact: true }).locator("option:checked")).toHaveText("Marketing Table 4 (new)"); // title from the file name
+  const docs = page.getByTestId("project-document");
+  await expect(docs).toHaveCount(3);
+  for (const status of await docs.getByTestId("doc-status").all()) await expect(status).toHaveText("Ready", { timeout: 45_000 });
+  await expect(docs.filter({ hasText: "Programme Standards 2026.pdf" }).getByLabel(/Category of/)).toHaveValue("programme_standards");
+});

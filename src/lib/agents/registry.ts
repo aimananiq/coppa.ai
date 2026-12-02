@@ -60,8 +60,8 @@ Clarify the user's goal, identify missing inputs (programme, course, credits, ou
   jebat: {
     id: "jebat",
     codename: "JEBAT",
-    title: "Table 4 Specialist",
-    summary: "Drafts and checks Table 4 course information documents against the active ruleset.",
+    title: "Lead Academic Intelligence Agent",
+    summary: "Reads your uploaded Table 4 and course documents, improves them, and builds textbooks and other academic documents from them.",
     documentTypes: ["table4"],
     routingKeywords: ["table 4", "table4", "jadual 4", "course information", "maklumat kursus", "course info"],
     accent: "bg-rose-600",

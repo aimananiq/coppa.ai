@@ -153,11 +153,12 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
           projectId={activeProjectId}
           projectHasTable4={Boolean(t4?.length)}
           welcome={isJebat ? JEBAT_WELCOME : null}
+          canUploadDocuments={isJebat && can(membership.role, "agents.use")}
         />
       </div>
-      <aside className={cn("grid content-start gap-6 border-t p-4 lg:border-t-0 lg:border-l", isJebat ? "lg:w-80" : "lg:w-72")} aria-label="Conversation history">
+      <aside className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 border-t p-4 lg:shrink-0 lg:border-t-0 lg:border-l", isJebat ? "lg:w-80" : "lg:w-72")} aria-label="Conversation history">
         {isJebat && <ProjectPanel projects={projects} activeId={activeProjectId} />}
-        <div>
+        <div className="min-w-0">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold">History</h2>
           <Link href={`/workspace/agents/${agent.id}`} className="text-xs text-primary hover:underline">
