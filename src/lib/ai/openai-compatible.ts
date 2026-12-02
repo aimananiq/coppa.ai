@@ -78,6 +78,8 @@ export class OpenAICompatibleProvider implements LlmProvider {
           stream: true,
           ...(STREAM_USAGE.has(provider) ? { stream_options: { include_usage: true } } : {}),
           ...(tools ? { tools } : {}),
+          // Bounded output for long-form generation; OpenAI's newer models take max_completion_tokens.
+          ...(request.maxTokens ? (provider === "openai" ? { max_completion_tokens: request.maxTokens } : { max_tokens: request.maxTokens }) : {}),
           messages: toCompatMessages(request.system, request.messages, provider),
         },
         { signal: request.signal },

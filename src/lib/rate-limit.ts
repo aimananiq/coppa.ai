@@ -32,6 +32,9 @@ export const RATE_LIMITS = {
   fileExport: { limit: 30, windowSec: 600 },
   projectUpload: { limit: 80, windowSec: 3600 },
   projectCreate: { limit: 30, windowSec: 3600 },
+  bookCompile: { limit: 8, windowSec: 600 },
+  bookGenerate: { limit: 30, windowSec: 3600 },
+  bookControl: { limit: 60, windowSec: 3600 },
   accountDelete: { limit: 5, windowSec: 3600 },
 } as const satisfies Record<string, RateLimitRule>;
 

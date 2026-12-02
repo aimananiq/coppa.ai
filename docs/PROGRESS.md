@@ -49,6 +49,13 @@ pgTAP 212, e2e 50 (×2). NOT built yet (Stage 2+): template-preserving Table 4 w
 job engine, dedicated generators for the other nine deliverables, coursefile workflow, version comparison/dependency
 tracking, OCR. Status table: docs/JEBAT-INTELLIGENCE.md.
 
+### JEBAT enhancement — Stage 2 (2026-12-02)
+Persistent generation engine and Textbook Studio: textbooks/chapters/sections with checkpoints, truncation recovery and resume,
+pause/cancel/budget, continuity memory, PDF/DOCX compilation (incomplete editions labelled), chat tools and Studio UI. Worker now runs
+with `--conditions=react-server`; e2e uses its own worker/queue prefix. Security review TB-1…TB-10 fixed. Tests: unit 222, pgTAP 232, e2e 54 (×2). Not validated with real AI
+providers. Still open: other dedicated generators (JSU, CQI, lesson plan…), coursefile workflow, template-preserving Table 4 writer, OCR,
+version comparison/dependency tracking (docs/JEBAT-INTELLIGENCE.md).
+
 ### Blocked on owner decisions
 See docs/LAUNCH.md §1 (D1–D10). No deployment has been performed.
 

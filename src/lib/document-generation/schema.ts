@@ -22,7 +22,8 @@ const limitedBlock = blockSchema.superRefine((b, ctx) => {
 });
 
 /** What an agent (or the message exporter) asks the document engine to produce. */
-export const documentRequestSchema = z.object({
+function requestSchema(limits: { blocks: number; chars: number }) {
+  return z.object({
   format: z.enum(GENERATED_FORMATS),
   title: z.string().trim().min(3).max(200),
   subtitle: z.string().trim().max(300).optional(),
@@ -33,9 +34,13 @@ export const documentRequestSchema = z.object({
   blocks: z
     .array(limitedBlock)
     .min(1)
-    .max(600)
-    .refine((blocks) => JSON.stringify(blocks).length <= MAX_TOTAL_CHARS, `The document is longer than ${MAX_TOTAL_CHARS} characters; split it into several documents.`),
-});
+    .max(limits.blocks)
+    .refine((blocks) => JSON.stringify(blocks).length <= limits.chars, `The document is longer than ${limits.chars} characters; split it into several documents.`),
+  });
+}
+export const documentRequestSchema = requestSchema({ blocks: 600, chars: MAX_TOTAL_CHARS });
+/** Textbooks are compiled server-side from the user's own generated chapters (never from arbitrary input). */
+export const bookRequestSchema = requestSchema({ blocks: 8000, chars: 3_000_000 });
 export type DocumentRequest = z.infer<typeof documentRequestSchema>;
 
 /** Context stamped on every generated document (never supplied by the model). */
@@ -45,7 +50,7 @@ export interface DocumentStamp {
   authorName: string | null;
   generatedAt: Date;
   /** Shown on the cover and in the footer; generated files are always drafts for academic review. */
-  status: "Draft for academic review";
+  status: string;
 }
 
 /** Card returned to the chat UI and stored in message metadata (no storage paths, no URLs that bypass auth). */

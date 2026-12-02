@@ -29,6 +29,8 @@ export interface ToolContext {
   conversationId: string | null;
   /** Selected academic project (JEBAT workspace), verified by the chat route. */
   projectId?: string | null;
+  /** The model chosen for this conversation (used as the textbook's model). */
+  modelKey?: string | null;
   /** Real call to another agent (provided by the orchestrator; undefined inside a consultation). */
   consult?: (agent: AgentId, task: string) => Promise<string>;
 }
@@ -161,6 +163,13 @@ async function execute(name: ToolName, input: unknown, ctx: ToolContext): Promis
       const findings = validateMapping({ clos, plos, mappings: mapping.map((m) => [m.clo, m.plo] as [string, string]) }, active.ruleset.rules);
       return { content: json({ findings, requireFullPloCoverage: active.ruleset.rules.requireFullPloCoverage }), summary: `Checked CLO–PLO mapping (${findings.length} finding${findings.length === 1 ? "" : "s"})` };
     }
+    case "start_textbook":
+    case "textbook_status":
+    case "generate_textbook":
+    case "control_textbook":
+    case "regenerate_textbook_part":
+    case "export_textbook":
+      return (await import("./textbook.server")).textbookTool(name, input, ctx);
     case "get_project_overview":
     case "list_project_documents":
     case "read_project_document":

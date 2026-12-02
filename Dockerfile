@@ -38,4 +38,4 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json tsconfig.json ./
 COPY src ./src
 USER node
-CMD ["node_modules/.bin/tsx", "--tsconfig", "tsconfig.json", "src/worker/index.ts"]
+CMD ["node_modules/.bin/tsx", "--conditions=react-server", "--tsconfig", "tsconfig.json", "src/worker/index.ts"]

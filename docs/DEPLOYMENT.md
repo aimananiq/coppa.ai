@@ -31,6 +31,13 @@ docker compose --profile app stop web worker
 ```
 Containers reach local Supabase/Mailpit via `host.docker.internal` (`SUPABASE_INTERNAL_URL`).
 
+### Worker notes
+The worker now runs with `--conditions=react-server` (`pnpm worker`, and the Docker `worker` image) so it can reuse server-only
+modules (AI gateway, document engine). It makes AI calls with institutions' own keys, so it needs `COPPA_ENCRYPTION_KEY`,
+`SUPABASE_SECRET_KEY` and outbound access to the AI providers. Size it for document processing (≈1.2 GB peak per extraction, 2 in
+parallel) plus long-running textbook jobs. End-to-end tests start their own worker (queue prefix `e2e`), so they do not interfere
+with `pnpm dev:all`.
+
 ### Troubleshooting
 - *Docker is not running* → start Docker Desktop or `colima start`.
 - *Port 54322/55322 in use* → another Supabase project is running; this repo uses 553xx (ADR-011).

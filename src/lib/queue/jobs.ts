@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const QUEUE_NAMES = { exports: "coppa-exports", knowledge: "coppa-knowledge", mail: "coppa-mail", projectDocs: "coppa-project-docs" } as const;
+export const QUEUE_NAMES = { exports: "coppa-exports", knowledge: "coppa-knowledge", mail: "coppa-mail", projectDocs: "coppa-project-docs", generation: "coppa-generation" } as const;
 
 export const exportJobSchema = z.object({
   jobRowId: z.uuid(),
@@ -42,3 +42,12 @@ export type ProjectDocJobData = z.infer<typeof projectDocJobSchema>;
 export function projectDocJobId(documentId: string, stamp: string): string {
   return `${documentId}-${new Date(stamp).getTime()}`;
 }
+
+export const generationJobSchema = z.object({
+  textbookId: z.uuid(),
+  institutionId: z.uuid(),
+  action: z.enum(["plan", "generate"]),
+  /** Generate only this chapter (otherwise the whole book, resuming unfinished sections). */
+  chapterId: z.uuid().optional(),
+});
+export type GenerationJobData = z.infer<typeof generationJobSchema>;

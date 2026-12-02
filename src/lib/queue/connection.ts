@@ -9,3 +9,8 @@ export function getRedis(url = process.env.REDIS_URL ?? "redis://localhost:6379"
   }
   return shared;
 }
+
+/** BullMQ key prefix. End-to-end tests use their own prefix so they never share jobs with a developer's running worker. */
+export function queuePrefix(): string {
+  return process.env.QUEUE_PREFIX?.trim() || "bull";
+}

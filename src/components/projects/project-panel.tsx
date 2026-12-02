@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, FileText, FileType2, Loader2, Plus, RefreshCw, Trash2, UploadCloud } from "lucide-react";
+import { AlertTriangle, BookOpen, CheckCircle2, FileSpreadsheet, FileText, FileType2, Loader2, Plus, RefreshCw, Trash2, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS, DOCUMENT_CATEGORIES, type DocumentCategory } from "@/lib/projects/classify";
@@ -259,6 +260,9 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
 
       {activeId && (
         <>
+          <Link href={`/workspace/projects/${activeId}/textbook`} className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-sm font-medium hover:bg-muted">
+            <BookOpen className="size-4" aria-hidden /> Open Textbook Studio
+          </Link>
           <div
             onDragOver={(e) => {
               e.preventDefault();

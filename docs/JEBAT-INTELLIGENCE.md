@@ -28,18 +28,28 @@ processed JEBAT must not ask for it again (the project state block says so every
 | Table 4 analysis (CLOs, PLO mapping, SLT, assessment, topics) with deterministic tools; proposed improved Table 4 + change summary exported via `generate_document` | 🟡 | semantic quality unverified without a real model; original file never modified |
 | Quick actions after a Table 4 is processed: Analyze, Improve, Check consistency | ✅ | the other seven buttons are intentionally absent until built |
 
-## Not built yet (Stage 2+)
+## Built (Stage 2 — generation engine and Textbook Studio, 2026-12-02)
+| Capability | Status | Notes |
+|---|---|---|
+| Persistent generation engine (textbook → chapter → section rows, checkpoints, run lease, retries, pause/resume/cancel, token budget, crash recovery) | ✅ | docs/LONG-FORM-GENERATION.md; unit-tested with a fake provider, e2e with fault injection |
+| Truncation / failure recovery: continue from the saved text, de-duplicate overlap, bounded retries, no restart of finished work | ✅ | docs/TOKEN-LIMIT-RECOVERY.md |
+| Textbook blueprint from the project memory; section-level generation with controlled context (summaries, glossary, previous tail) | ✅ | docs/TEXTBOOK-GENERATION.md, TEXTBOOK-CONTINUITY-MEMORY.md |
+| Textbook Studio UI (TOC, real progress, controls, preview, edit, regenerate chapter/section, per-chapter and whole-book PDF/DOCX) | ✅ | partial books labelled INCOMPLETE EDITION; compile verifies chapter order |
+| Natural-language control from chat (start, status, generate chapter N, pause, regenerate part, export) | ✅ | JEBAT tools + `textbook-generation` skill module |
+| Worker can use institution AI keys and shared AI/document modules | ✅ | `--conditions=react-server`; e2e worker with isolated queue prefix |
+
+## Not built yet (Stage 3+)
 | Capability | Status |
 |---|---|
 | Template-preserving Table 4 writer (XLSX formulas/formatting/merged cells rewritten in the original workbook) | ⬜ |
-| Textbook Studio: blueprint, chapter-by-chapter and section-by-section background jobs, checkpoints, truncation recovery, resume, continuity memory, compilation, chapter/complete PDF+DOCX, ZIP | ⬜ |
+| Textbook extras: ZIP package of chapters, institution logo, glossary/reference registry grounded in verified sources, coverage matrix, per-model context-window discovery | ⬜ |
 | Dedicated generators with schemas/validators/versioning: lesson plan, course outline, teaching notes, JSU, CLO–PLO analysis, assessment plan, teaching activities, CQI (modes A/B) | ⬜ (JEBAT can still draft them as replies/exports, without dedicated workflows) |
 | Coursefile workflow engine (dependency-aware, parallel/sequential stages), generation job states and budgets | ⬜ |
 | Document version comparison/restore, dependency tracking (“Table 4 changed → mark JSU stale”) | ⬜ |
 | OCR / vision pipeline for scans; legacy format conversion; malware scanning | ⬜ (infrastructure needed) |
 | Evaluation dataset against real models | ⬜ |
 
-## Next-stage design (Textbook Studio / generation jobs)
+## Design notes (implemented for textbooks in Stage 2; reuse for the other generators)
 Persistent `generation_jobs` + `generation_tasks` tables (document → chapter → section), BullMQ tasks that are idempotent
 by task id, checkpoints stored per section, a completeness validator (finish reason + required headings), a
 continuation prompt that regenerates only the unfinished section with a smaller budget, chapter summaries and a term

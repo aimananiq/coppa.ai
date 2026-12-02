@@ -7,10 +7,11 @@
 import { Worker } from "bullmq";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { getRedis } from "@/lib/queue/connection";
-import { QUEUE_NAMES, exportJobSchema, exportStoragePath, type ExportJobData, type KnowledgeJobData, type ProjectDocJobData } from "@/lib/queue/jobs";
+import { getRedis, queuePrefix } from "@/lib/queue/connection";
+import { QUEUE_NAMES, exportJobSchema, exportStoragePath, type ExportJobData, type KnowledgeJobData, type ProjectDocJobData, type GenerationJobData } from "@/lib/queue/jobs";
 import { processKnowledge } from "./knowledge";
 import { processProjectDocument } from "./project-documents";
+import { processGeneration } from "./generation";
 import { deliver } from "@/lib/mail/transport";
 import { mailJobSchema, type MailJobData } from "@/lib/queue/jobs";
 import { log } from "@/lib/log";
@@ -66,6 +67,7 @@ async function processExport(raw: ExportJobData) {
 
 const worker = new Worker<ExportJobData>(QUEUE_NAMES.exports, (job) => processExport(job.data), {
   connection: getRedis(),
+  prefix: queuePrefix(),
   concurrency: 4,
 });
 
@@ -79,6 +81,7 @@ worker.on("completed", (job) => log.info("worker.export_completed", { jobId: job
 
 const knowledgeWorker = new Worker<KnowledgeJobData>(QUEUE_NAMES.knowledge, (job) => processKnowledge(supabase, job.data), {
   connection: getRedis(),
+  prefix: queuePrefix(),
   concurrency: 2,
 });
 knowledgeWorker.on("failed", (job, err) => log.error("worker.knowledge_failed", { jobId: job?.id, err }));
@@ -86,21 +89,39 @@ knowledgeWorker.on("completed", (job, result) => log.info("worker.knowledge_read
 
 const projectDocWorker = new Worker<ProjectDocJobData>(QUEUE_NAMES.projectDocs, (job) => processProjectDocument(supabase, job.data), {
   connection: getRedis(),
+  prefix: queuePrefix(),
   concurrency: 2,
 });
 projectDocWorker.on("failed", (job, err) => log.error("worker.project_doc_failed", { jobId: job?.id, attempt: job?.attemptsMade, err }));
 projectDocWorker.on("completed", (job, result) => log.info("worker.project_doc_processed", { jobId: job.id, status: result.status }));
 
+// Long-running: one job drives a whole book; the engine checkpoints every section and holds a database lease.
+const generationWorker = new Worker<GenerationJobData>(QUEUE_NAMES.generation, (job) => processGeneration(supabase, job.data), {
+  connection: getRedis(),
+  prefix: queuePrefix(),
+  concurrency: 2,
+  lockDuration: 120_000,
+});
+generationWorker.on("failed", async (job, err) => {
+  log.error("worker.generation_failed", { jobId: job?.id, err });
+  if (job) {
+    // An unexpected crash must never leave a book "generating" forever.
+    await supabase.from("textbooks").update({ status: "partial", status_detail: "The generation job stopped unexpectedly. Completed sections are saved; press Resume." }).eq("id", job.data.textbookId).in("status", ["generating", "planning"]);
+  }
+});
+generationWorker.on("completed", (job, result) => log.info("worker.generation_done", { jobId: job.id, outcome: result.outcome }));
+
 const mailWorker = new Worker<MailJobData>(QUEUE_NAMES.mail, async (job) => void (await deliver(mailJobSchema.parse(job.data))), {
   connection: getRedis(),
+  prefix: queuePrefix(),
   concurrency: 4,
 });
 mailWorker.on("failed", (job, err) => log.error("worker.mail_failed", { jobId: job?.id, attempt: job?.attemptsMade, err }));
 
 async function shutdown() {
-  await Promise.all([worker.close(), knowledgeWorker.close(), projectDocWorker.close(), mailWorker.close()]);
+  await Promise.all([worker.close(), knowledgeWorker.close(), projectDocWorker.close(), generationWorker.close(), mailWorker.close()]);
   process.exit(0);
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
-log.info("worker.started", { queues: [QUEUE_NAMES.exports, QUEUE_NAMES.knowledge, QUEUE_NAMES.projectDocs, QUEUE_NAMES.mail] });
+log.info("worker.started", { queues: [QUEUE_NAMES.exports, QUEUE_NAMES.knowledge, QUEUE_NAMES.projectDocs, QUEUE_NAMES.generation, QUEUE_NAMES.mail] });

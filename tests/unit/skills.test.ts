@@ -26,7 +26,7 @@ describe("dynamic skill modules", async () => {
   const { loadModules, parseModule, selectModules } = await import("@/lib/agents/skills/loader.server");
   it("loads valid JEBAT modules from disk", async () => {
     const modules = await loadModules("jebat");
-    expect(modules.map((m) => m.name).sort()).toEqual(["academic-quality-assurance", "document-intelligence", "table4-development"]);
+    expect(modules.map((m) => m.name).sort()).toEqual(["academic-quality-assurance", "document-intelligence", "table4-development", "textbook-generation"]);
     for (const m of modules) expect(m.instructions.length).toBeGreaterThan(400);
     expect(await loadModules("tuah")).toEqual([]); // agents without modules load none
   });

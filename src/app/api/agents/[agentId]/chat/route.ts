@@ -212,6 +212,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
             role: membership.role,
             conversationId: convId,
             projectId,
+            modelKey: model,
           },
         })) {
           if (ev.t === "text") full += ev.v;

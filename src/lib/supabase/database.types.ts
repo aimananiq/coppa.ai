@@ -735,6 +735,78 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"textbook_chapters": {
+                  Row: {
+                    "clos": NonNullable<Json>,"error": string | null,"id": string,"institution_id": string,"key_terms": NonNullable<Json>,"objectives": NonNullable<Json>,"position": number,"status": string,"summary": string | null,"textbook_id": string,"title": string,"updated_at": string,"word_count": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clos"?: NonNullable<Json>,"error"?: string | null,"id"?: string,"institution_id": string,"key_terms"?: NonNullable<Json>,"objectives"?: NonNullable<Json>,"position": number,"status"?: string,"summary"?: string | null,"textbook_id": string,"title": string,"updated_at"?: string,"word_count"?: number
+                  }
+                  Update: {
+                    "clos"?: NonNullable<Json>,"error"?: string | null,"id"?: string,"institution_id"?: string,"key_terms"?: NonNullable<Json>,"objectives"?: NonNullable<Json>,"position"?: number,"status"?: string,"summary"?: string | null,"textbook_id"?: string,"title"?: string,"updated_at"?: string,"word_count"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "textbook_chapters_textbook_id_institution_id_fkey"
+      columns: ["textbook_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "textbooks"
+      referencedColumns: ["id","institution_id"]
+    }
+                  ]
+                },"textbook_sections": {
+                  Row: {
+                    "attempts": number,"brief": string,"chapter_id": string,"content": string | null,"continuations": number,"error": string | null,"finish_reason": string | null,"heading": string,"id": string,"institution_id": string,"instruction": string | null,"lease_until": string | null,"position": number,"status": string,"textbook_id": string,"updated_at": string,"word_count": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"brief"?: string,"chapter_id": string,"content"?: string | null,"continuations"?: number,"error"?: string | null,"finish_reason"?: string | null,"heading": string,"id"?: string,"institution_id": string,"instruction"?: string | null,"lease_until"?: string | null,"position": number,"status"?: string,"textbook_id": string,"updated_at"?: string,"word_count"?: number
+                  }
+                  Update: {
+                    "attempts"?: number,"brief"?: string,"chapter_id"?: string,"content"?: string | null,"continuations"?: number,"error"?: string | null,"finish_reason"?: string | null,"heading"?: string,"id"?: string,"institution_id"?: string,"instruction"?: string | null,"lease_until"?: string | null,"position"?: number,"status"?: string,"textbook_id"?: string,"updated_at"?: string,"word_count"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "textbook_sections_chapter_id_textbook_id_fkey"
+      columns: ["chapter_id","textbook_id"]
+isOneToOne: false
+      referencedRelation: "textbook_chapters"
+      referencedColumns: ["id","textbook_id"]
+    },{
+      foreignKeyName: "textbook_sections_textbook_id_institution_id_fkey"
+      columns: ["textbook_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "textbooks"
+      referencedColumns: ["id","institution_id"]
+    }
+                  ]
+                },"textbooks": {
+                  Row: {
+                    "blueprint": Json | null,"completed_at": string | null,"control": string,"created_at": string,"created_by": string,"glossary": NonNullable<Json>,"id": string,"institution_id": string,"model": string,"project_id": string,"run_lease_until": string | null,"settings": NonNullable<Json>,"status": string,"status_detail": string | null,"style_guide": string | null,"title": string,"tokens_used": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blueprint"?: Json | null,"completed_at"?: string | null,"control"?: string,"created_at"?: string,"created_by": string,"glossary"?: NonNullable<Json>,"id"?: string,"institution_id": string,"model": string,"project_id": string,"run_lease_until"?: string | null,"settings"?: NonNullable<Json>,"status"?: string,"status_detail"?: string | null,"style_guide"?: string | null,"title": string,"tokens_used"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "blueprint"?: Json | null,"completed_at"?: string | null,"control"?: string,"created_at"?: string,"created_by"?: string,"glossary"?: NonNullable<Json>,"id"?: string,"institution_id"?: string,"model"?: string,"project_id"?: string,"run_lease_until"?: string | null,"settings"?: NonNullable<Json>,"status"?: string,"status_detail"?: string | null,"style_guide"?: string | null,"title"?: string,"tokens_used"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "textbooks_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "textbooks_project_id_institution_id_fkey"
+      columns: ["project_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "academic_projects"
+      referencedColumns: ["id","institution_id"]
+    }
+                  ]
                 }
           }
           Views: {

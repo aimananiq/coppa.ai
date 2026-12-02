@@ -1,4 +1,26 @@
-# JEBAT test report — 2026-12-02 (branch phase-6, uncommitted)
+# JEBAT test report — 2026-12-02 (branch phase-6)
+
+## Stage 2 (generation engine + Textbook Studio) — uncommitted
+| Command | Result |
+|---|---|
+| `pnpm verify` | lint 0 · typecheck 0 · **222/222** unit (22 files) |
+| `pnpm test:db` (pgTAP) | **232/232** |
+| `E2E_WORKER=1 pnpm test:e2e` | **54/54**, two consecutive runs |
+| `pnpm audit --prod` | no known vulnerabilities |
+
+New coverage: engine unit tests with a fake provider (19: truncation → continuation without duplicates, outage → partial → resume only
+the unfinished part, partial-section checkpoint resumed by continuation, pause/cancel/restart, lease + crash recovery, token budget,
+auth failures not retried, empty/reasoning-only answers, single-chapter runs, too-short regeneration, planning fallbacks); completeness and
+merge helpers; pgTAP for the new tables (13); e2e `textbook.spec.ts` (project memory → plan → generate with injected truncation on every
+section → preview/edit/regenerate → real PDFs with all chapters in order and extracted text checked → provider outage stops at the failed
+section, incomplete PDF labelled INCOMPLETE EDITION, resume completes → chat tools → other users get 404). Bugs found by the tests and fixed:
+UI stopped polling right after “Generate” (stale “Planned”); no way to create a second textbook; worker used real provider URLs in e2e
+(now an isolated e2e worker); brief-less sections rejected by the blueprint schema.
+
+Security review of Stage 2 (TB-1…TB-10): fixed or documented in docs/SECURITY.md; one design flaw found by the e2e suite while fixing it
+(a time-bucketed queue job id could silently drop a legitimate Resume) was corrected.
+
+## Stage 1 (projects and document intelligence) — committed 8c03d42
 
 | Command | Result |
 |---|---|

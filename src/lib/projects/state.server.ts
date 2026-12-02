@@ -37,12 +37,28 @@ export async function loadProjectState(supabase: SupabaseClient<Database>, insti
     .order("created_at");
   const list = docs ?? [];
   const table4 = list.find((d) => d.id === project.canonical_table4_id) ?? list.find((d) => d.category === "table4" && (d.status === "ready" || d.status === "limited"));
-    const conditions: ModuleCondition[] = [];
+    const conditions: ModuleCondition[] = ["has_project"];
   if (list.length > 0) conditions.push("has_documents");
   if (table4 && (table4.status === "ready" || table4.status === "limited")) conditions.push("has_table4");
   const ctx = academicContextSchema.safeParse(project.context);
   const summary = ctx.success ? summariseContext(ctx.data) : "";
   const toPrompt = (d: (typeof list)[number]) => ({ id: d.id, fileName: d.file_name, category: d.category, approvalStatus: d.approval_status, version: d.version, status: d.status });
+  const { data: book } = await supabase.from("textbooks").select("id, title, status").eq("project_id", project.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  let textbook = null;
+  if (book) {
+    const [{ data: chs }, { data: secs }] = await Promise.all([
+      supabase.from("textbook_chapters").select("status").eq("textbook_id", book.id),
+      supabase.from("textbook_sections").select("status").eq("textbook_id", book.id),
+    ]);
+    textbook = {
+      title: book.title,
+      status: book.status,
+      chaptersDone: (chs ?? []).filter((c) => c.status === "completed").length,
+      chaptersTotal: (chs ?? []).length,
+      sectionsDone: (secs ?? []).filter((s) => s.status === "completed").length,
+      sectionsTotal: (secs ?? []).length,
+    };
+  }
   const block = renderProjectBlock({
     title: project.title,
     contextVersion: project.context_version,
@@ -50,6 +66,7 @@ export async function loadProjectState(supabase: SupabaseClient<Database>, insti
     docs: list.map(toPrompt),
     contextSummary: summary,
     processing: list.some((d) => d.status === "queued" || d.status === "processing"),
+    textbook,
   });
   return { id: project.id, title: project.title, conditions, block };
 }

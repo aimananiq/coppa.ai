@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit/log";
 import { log } from "@/lib/log";
 import { stripInline } from "./markdown";
 import { renderPdf } from "./pdf";
-import { CONTENT_TYPES, documentRequestSchema, safeFileName, type DocumentRequest, type GeneratedFileCard } from "./schema";
+import { CONTENT_TYPES, bookRequestSchema, documentRequestSchema, safeFileName, type DocumentRequest, type GeneratedFileCard } from "./schema";
 import { checkContent, checkFile } from "./validate";
 
 export const GENERATED_BUCKET = "generated";
@@ -25,6 +25,10 @@ export interface GenerateContext {
   conversationId: string | null;
   agentId: AgentId | null;
   source: "agent" | "message_export";
+  /** Status line on the cover/footer (default: draft for academic review). */
+  status?: string;
+  /** Larger limits for textbooks compiled from the user's own persisted chapters. */
+  large?: boolean;
 }
 
 export type GenerateResult =
@@ -41,7 +45,7 @@ function toExport(req: DocumentRequest, ctx: GenerateContext, generatedAt: Date)
       ...(req.documentType ? { "Document type": req.documentType } : {}),
       "Prepared with": ctx.agentId ? `${getAgent(ctx.agentId).codename} (COPPA.ai)` : "COPPA.ai",
       Generated: generatedAt.toISOString().slice(0, 16).replace("T", " ") + " UTC",
-      Status: "Draft for academic review",
+      Status: ctx.status ?? "Draft for academic review",
     },
     blocks: req.blocks.map((b) =>
       b.type === "heading" || b.type === "paragraph"
@@ -58,7 +62,7 @@ function toExport(req: DocumentRequest, ctx: GenerateContext, generatedAt: Date)
  * database row exist, so the UI never shows a file that is not really downloadable.
  */
 export async function generateFile(input: unknown, ctx: GenerateContext): Promise<GenerateResult> {
-  const parsed = documentRequestSchema.safeParse(input);
+  const parsed = (ctx.large ? bookRequestSchema : documentRequestSchema).safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "The document content is not valid.", problems: parsed.error.issues.slice(0, 8).map((i) => `${i.path.join(".")}: ${i.message}`) };
   }
@@ -76,7 +80,7 @@ export async function generateFile(input: unknown, ctx: GenerateContext): Promis
             agentName: ctx.agentId ? getAgent(ctx.agentId).codename : null,
             authorName: ctx.userName,
             generatedAt,
-            status: "Draft for academic review",
+            status: ctx.status ?? "Draft for academic review",
           })
         : req.format === "docx"
           ? await renderDocx(toExport(req, ctx, generatedAt))

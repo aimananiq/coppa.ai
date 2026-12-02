@@ -61,12 +61,65 @@ const TABLE4_DOC = {
  * - "#readproject": outline -> content -> save_project_context -> text (uses the project's first document id from the prompt).
  * - asked for a PDF -> generate_document; asked about SLT -> calculate_slt; after a result -> answer in text.
  */
+// ---- Textbook engine doubles: blueprint, chapter summaries and section text, with fault injection ----------------
+const BLUEPRINT = (title) => ({
+  title, audience: "diploma students", qualificationLevel: "diploma", writingStyle: "Clear, practical academic prose.", teachingApproach: "Active learning",
+  chapters: [
+    { title: "Introduction to Marketing", scope: "Topic 1", objectives: ["Explain what marketing is"], clos: ["CLO1"], needsCaseStudy: false,
+      sections: [{ heading: "What is marketing", brief: "Define marketing" }, { heading: "Marketing in practice", brief: "Apply it" }, { heading: "Chapter wrap-up", brief: "Summary" }] },
+    { title: "The Marketing Mix", scope: "Topic 2", objectives: ["Apply the 4Ps"], clos: ["CLO2"], needsCaseStudy: true,
+      sections: [{ heading: "Product and price", brief: "" }, { heading: "Place and promotion", brief: "" }] },
+  ],
+  glossaryTerms: ["Marketing"],
+});
+const CHAPTER_SUMMARY = { summary: "The chapter explained marketing fundamentals with a bakery example and defined core terms.", keyTerms: [{ term: "Marketing", definition: "Creating and delivering value to customers." }, { term: "Marketing mix", definition: "Product, price, place and promotion." }] };
+function structuredFor(schemaText, userText) {
+  if (schemaText.includes("glossaryTerms")) return BLUEPRINT(/Plan the textbook "(.+?)"\./.exec(userText)?.[1] ?? "Textbook");
+  if (schemaText.includes("keyTerms")) return CHAPTER_SUMMARY;
+  return DRAFT;
+}
+const sectionText = (heading) => Array.from({ length: 18 }, (_, i) => `In ${heading}, point ${i + 1} explains how marketing creates and delivers value to customers through clear and evidence-based practice.`).join(" ");
+const outageHits = new Map();
+/** Returns {text, stop} | {status} when the request is a textbook section request, else null. `limit` = failing hits before recovery. */
+function textbookReply(system, messages, limit) {
+  const m = /author of the academic textbook "(.+?)" for/.exec(system);
+  if (!m) return null;
+  const title = m[1];
+  const firstUser = String(messages.find((x) => x.role === "user")?.content ?? "");
+  const heading = /NOW WRITE SECTION \d+\/\d+: "(.+?)"/.exec(firstUser)?.[1] ?? "Section";
+  const lastUser = String(messages.at(-1)?.content ?? "");
+  const full = sectionText(heading);
+  if (title.includes("[[FAULT:outage]]") && heading === "Place and promotion") {
+    const key = `${title}|${heading}`;
+    const n = outageHits.get(key) ?? 0;
+    outageHits.set(key, n + 1);
+    if (n < limit) return { status: 503 };
+  }
+  if (title.includes("[[FAULT:truncate]]")) {
+    const cut = full.indexOf(" point 11 ") + 28; // mid-sentence
+    return lastUser.includes("was cut off") ? { text: full.slice(cut - 30), stop: "end_turn" } : { text: full.slice(0, cut), stop: "max_tokens" };
+  }
+  return { text: full, stop: "end_turn" };
+}
+
 function projectDocs(system) {
   const m = /<project-data>\n(.*)\n<\/project-data>/.exec(system);
   try { return JSON.parse(m?.[1] ?? "{}").documents ?? []; } catch { return []; }
 }
 
 function plan(userText, results, toolsOffered, system = "") {
+  if (toolsOffered && userText.includes("#textbookstatus")) {
+    if (results.length === 0) return { tool: { name: "textbook_status", input: {} } };
+    return { text: `Textbook status: ${(() => { try { return JSON.parse(results[0]).status; } catch { return "unknown"; } })()}` };
+  }
+  if (toolsOffered && userText.includes("#exporttextbook")) {
+    if (results.length === 0) return { tool: { name: "export_textbook", input: { format: "pdf", chapterNumber: 1 } } };
+    return null; // falls through to the generic "file is ready" answer
+  }
+  if (toolsOffered && userText.includes("#regenchapter")) {
+    if (results.length === 0) return { tool: { name: "regenerate_textbook_part", input: { chapterNumber: 2, sectionNumber: 1, instruction: "add a practical example" } } };
+    return { text: `Regeneration requested: ${results[0].includes('"ok": true') ? "started" : "failed"}` };
+  }
   if (toolsOffered && userText.includes("#readstudent")) {
     const doc = projectDocs(system).find((d) => d.category === "Student Achievement Data");
     if (!doc) return { text: "No student data document." };
@@ -153,8 +206,13 @@ function compat(req, res, url) {
       const step = body.stream ? plan(String(userText), results, (body.tools ?? []).length > 0, String(body.messages[0]?.content ?? "")) : null;
       const base = { id: "chatcmpl-mock", object: "chat.completion", created: 1790000000, model: body.model };
       if (!body.stream) {
-        const content = body.response_format ? JSON.stringify(DRAFT) : `Mock reply from ${provider}:${body.model}`;
+        const content = body.response_format ? JSON.stringify(structuredFor(String(body.messages[0]?.content ?? ""), String(userText))) : `Mock reply from ${provider}:${body.model}`;
         return json(res, 200, { ...base, choices: [{ index: 0, message: { role: "assistant", content, refusal: null }, finish_reason: "stop" }], usage: { prompt_tokens: 11, completion_tokens: 22, total_tokens: 33 } });
+      }
+      const tb = textbookReply(String(body.messages[0]?.content ?? ""), body.messages.slice(1), 6);
+      if (tb?.status) {
+        res.writeHead(tb.status, { "content-type": "application/json", "retry-after-ms": "30" });
+        return res.end(JSON.stringify({ error: { message: "Service unavailable (mock outage)", type: "server_error" } }));
       }
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
       const send = (obj) => res.write(`data: ${JSON.stringify({ ...base, object: "chat.completion.chunk", ...obj })}\n\n`);
@@ -173,9 +231,10 @@ function compat(req, res, url) {
         res.write("data: [DONE]\n\n");
         return res.end();
       }
-      const reply = step?.text ?? `**Mock reply** from ${provider}:${body.model} — you said: ${String(userText).slice(0, 60)}`;
+      const finish = tb?.stop === "max_tokens" ? "length" : "stop";
+      const reply = tb?.text ?? step?.text ?? `**Mock reply** from ${provider}:${body.model} — you said: ${String(userText).slice(0, 60)}`;
       for (const part of reply.match(/.{1,12}/g)) send({ choices: [{ index: 0, delta: { content: part }, finish_reason: null }] });
-      send({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
+      send({ choices: [{ index: 0, delta: {}, finish_reason: finish }] });
       if (body.stream_options?.include_usage) send({ choices: [], usage: { prompt_tokens: 11, completion_tokens: 22, total_tokens: 33 } });
       res.write("data: [DONE]\n\n");
       res.end();
@@ -225,7 +284,7 @@ createServer((req, res) => {
         usage: { input_tokens: 12, output_tokens: 0 },
       };
       if (!body.stream) {
-        const out = body.output_config?.format ? JSON.stringify(DRAFT) : `Mock reply from ${body.model}`;
+        const out = body.output_config?.format ? JSON.stringify(structuredFor(JSON.stringify(body.output_config.format) + sys, text)) : `Mock reply from ${body.model}`;
         return json(res, 200, { ...message, content: [{ type: "text", text: out }], stop_reason: "end_turn", usage: { input_tokens: 12, output_tokens: 20 } });
       }
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", "request-id": "req_mock" });
@@ -240,12 +299,13 @@ createServer((req, res) => {
         send("message_stop", {});
         return res.end();
       }
-      const reply = step?.text ?? `**Mock reply** from ${body.model} — you said: ${text.slice(0, 60)}`;
+      const tb = textbookReply(sys, body.messages, 9);
+      const reply = tb?.text ?? step?.text ?? `**Mock reply** from ${body.model} — you said: ${text.slice(0, 60)}`;
       send("message_start", { message });
       send("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
       for (const part of reply.match(/.{1,12}/g)) send("content_block_delta", { index: 0, delta: { type: "text_delta", text: part } });
       send("content_block_stop", { index: 0 });
-      send("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 18 } });
+      send("message_delta", { delta: { stop_reason: tb?.stop ?? "end_turn", stop_sequence: null }, usage: { output_tokens: 18 } });
       send("message_stop", {});
       res.end();
     });

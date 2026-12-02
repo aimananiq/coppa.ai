@@ -2,6 +2,15 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 
+/** Environment that routes every AI provider to the local mock and isolates the job queues of this run. */
+const mockEnv: Record<string, string> = {
+  QUEUE_PREFIX: "e2e",
+  ANTHROPIC_BASE_URL: "http://127.0.0.1:4010",
+  ...Object.fromEntries(
+    ["openai", "google", "openrouter", "mistral", "groq", "deepseek", "xai"].map((p) => [`COPPA_${p.toUpperCase()}_BASE_URL`, `http://127.0.0.1:4010/compat/${p}/v1`]),
+  ),
+};
+
 export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/global-setup.ts",
@@ -29,16 +38,23 @@ export default defineConfig({
       env: {
         NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}`,
         HEALTH_CHECK_TOKEN: process.env.HEALTH_CHECK_TOKEN ?? "",
-        ANTHROPIC_BASE_URL: "http://127.0.0.1:4010",
         // Separate build output: never touch the `.next` cache of a running `pnpm dev`.
         NEXT_DIST_DIR: ".next-e2e",
-        ...Object.fromEntries(
-          ["openai", "google", "openrouter", "mistral", "groq", "deepseek", "xai"].map((p) => [
-            `COPPA_${p.toUpperCase()}_BASE_URL`,
-            `http://127.0.0.1:4010/compat/${p}/v1`,
-          ]),
-        ),
+        ...mockEnv,
       },
     },
+    // Background worker for the e2e run (document processing, textbook generation, mail, exports). It has its own
+    // queue prefix, so it never shares jobs with a developer's `pnpm dev:all` worker, and it talks to the mock AI.
+    ...(process.env.E2E_WORKER
+      ? [
+          {
+            command: "pnpm worker",
+            wait: { stdout: /worker\.started/ },
+            reuseExistingServer: false,
+            timeout: 120_000,
+            env: { ...mockEnv },
+          },
+        ]
+      : []),
   ],
 });

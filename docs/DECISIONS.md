@@ -162,3 +162,14 @@ modules (`modules/<name>/SKILL.md`, triggers + project-state conditions) are sel
 user messages (max 3). (5) The project state (document list, canonical Table 4, context summary) is injected into the
 prompt each turn. **Consequences:** document text reaches the configured AI provider through `read_project_document`
 (data-protection decision D5); extracted content is untrusted and framed as such.
+
+## ADR-024 Database-backed generation engine for long documents (2026-12-02) — Accepted
+**Context:** A textbook cannot be produced in one request; browsers close, workers restart, providers truncate or fail.
+**Decision:** Plan → chapter → section as rows (`textbooks`, `textbook_chapters`, `textbook_sections`); a BullMQ job (single attempt)
+drives a run under a database lease and checkpoints after every verified step; the engine (`src/lib/generation`) depends only on a
+`GenStore` and an `LlmProvider`, so it is unit-tested with fakes. Users have narrow column grants (create, request pause/cancel/run, edit
+text, reset a section to pending); status/blueprint/counters are worker-written. The worker uses the service role and decrypts
+institution AI keys through the existing `loadAiConfig` (CLAUDE.md rule 4 exception, extended to the worker), after re-checking the
+textbook's institution. The worker runs with `--conditions=react-server` to reuse server-only modules. Compilation runs in the web
+process from persisted chapters with raised size limits. **Consequences:** reliable resume and honest progress; one more
+service-role path to keep reviewed; compile time/size are bounded by caps; sections are generated sequentially for continuity.

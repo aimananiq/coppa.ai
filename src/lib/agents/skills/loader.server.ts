@@ -79,7 +79,7 @@ export async function loadAllSkills(): Promise<Record<AgentId, AgentSkill | null
 // ---------------------------------------------------------------------------------------------------------------------
 // Skill modules: src/lib/agents/skills/<id>/modules/<name>/SKILL.md — loaded only when the request needs them.
 // ---------------------------------------------------------------------------------------------------------------------
-export const MODULE_CONDITIONS = ["has_documents", "has_table4"] as const;
+export const MODULE_CONDITIONS = ["has_project", "has_documents", "has_table4"] as const;
 export type ModuleCondition = (typeof MODULE_CONDITIONS)[number];
 
 const moduleFrontMatter = z.object({
