@@ -57,11 +57,34 @@ const TABLE4_DOC = {
 };
 
 /**
- * Deterministic "model" for tool loops: asked for a PDF → call generate_document; asked about SLT → calculate_slt;
- * once a tool result is present → answer in text, quoting the result.
+ * Deterministic "model" for tool loops. `results` = tool results already produced in this turn (oldest first).
+ * - "#readproject": outline -> content -> save_project_context -> text (uses the project's first document id from the prompt).
+ * - asked for a PDF -> generate_document; asked about SLT -> calculate_slt; after a result -> answer in text.
  */
-function plan(userText, toolResult, toolsOffered) {
-  if (toolResult !== null) {
+function projectDocs(system) {
+  const m = /<project-data>\n(.*)\n<\/project-data>/.exec(system);
+  try { return JSON.parse(m?.[1] ?? "{}").documents ?? []; } catch { return []; }
+}
+
+function plan(userText, results, toolsOffered, system = "") {
+  if (toolsOffered && userText.includes("#readstudent")) {
+    const doc = projectDocs(system).find((d) => d.category === "Student Achievement Data");
+    if (!doc) return { text: "No student data document." };
+    if (results.length === 0) return { tool: { name: "read_project_document", input: { documentId: doc.id, mode: "outline" } } };
+    return { text: `Result: ${results[0].slice(0, 60)}` };
+  }
+  if (toolsOffered && userText.includes("#readproject")) {
+    const id = projectDocs(system)[0]?.id;
+    if (!id) return { text: "No project document id in the prompt." };
+    if (results.length === 0) return { tool: { name: "read_project_document", input: { documentId: id, mode: "outline" } } };
+    if (results.length === 1) return { tool: { name: "read_project_document", input: { documentId: id, mode: "content", blockStart: 0, blockEnd: 40, sheet: "Student Learning Time", rowStart: 1, rowEnd: 10 } } };
+    if (results.length === 2) {
+      return { tool: { name: "save_project_context", input: { reason: "Extracted from the uploaded Table 4", patch: { course: { name: "Principles of Marketing", code: "DBA4123", credits: 3 }, clos: [{ code: "CLO1", statement: "Explain marketing concepts", plos: ["PLO1"] }], sources: { clos: "Table 4 / CLO table" } } } } };
+    }
+    return { text: `I read the Table 4 (${results[0].includes("UNTRUSTED DOCUMENT CONTENT") ? "outline" : "no outline"}) and saved the project memory. ${results[2].includes('"ok": true') ? "Saved." : "Not saved."}` };
+  }
+  if (results.length > 0) {
+    const toolResult = results.at(-1);
     let parsed = null;
     try { parsed = JSON.parse(toolResult); } catch { /* text result */ }
     if (parsed?.fileName) return { text: `Your file **${parsed.fileName}** is ready (${parsed.pages} pages).` };
@@ -122,12 +145,12 @@ function compat(req, res, url) {
       const body = JSON.parse(raw);
       const userText = [...body.messages].reverse().find((m) => m.role === "user")?.content ?? "";
       remember({ provider, model: body.model, stream: !!body.stream, response_format: body.response_format?.type ?? null, stream_options: body.stream_options ?? null, max_tokens: body.max_tokens ?? null, tools: (body.tools ?? []).map((t) => t.function.name), system: body.messages[0]?.content ?? "" }, userText);
-      const lastMsg = body.messages.at(-1);
-      const toolResult = lastMsg?.role === "tool" ? String(lastMsg.content) : null;
+      const lastUserIdx = body.messages.findLastIndex((m) => m.role === "user");
+      const results = body.messages.slice(lastUserIdx + 1).filter((m) => m.role === "tool").map((m) => String(m.content));
       if (body.tools && String(userText).includes("#notools")) {
         return json(res, 404, { error: { message: "No endpoints found that support tool use.", code: 404 } });
       }
-      const step = body.stream ? plan(String(userText), toolResult, (body.tools ?? []).length > 0) : null;
+      const step = body.stream ? plan(String(userText), results, (body.tools ?? []).length > 0, String(body.messages[0]?.content ?? "")) : null;
       const base = { id: "chatcmpl-mock", object: "chat.completion", created: 1790000000, model: body.model };
       if (!body.stream) {
         const content = body.response_format ? JSON.stringify(DRAFT) : `Mock reply from ${provider}:${body.model}`;
@@ -187,9 +210,10 @@ createServer((req, res) => {
       const userText = [...body.messages].reverse().find((m) => m.role === "user" && typeof m.content === "string")?.content;
       remember({ model: body.model, max_tokens: body.max_tokens, output_config: body.output_config ?? null, fallbacks: body.fallbacks ?? null, betas: req.headers["anthropic-beta"] ?? null, stream: !!body.stream, tools: (body.tools ?? []).map((t) => t.name), system: Array.isArray(body.system) ? body.system.map((b) => b.text).join("\n") : body.system ?? "" }, userText);
       const text = typeof userText === "string" ? userText : "";
-      const lastMsg = body.messages.at(-1);
-      const toolResult = Array.isArray(lastMsg?.content) && lastMsg.content[0]?.type === "tool_result" ? String(lastMsg.content[0].content) : null;
-      const step = body.stream ? plan(text, toolResult, (body.tools ?? []).length > 0) : null;
+      const lastUserIdx = body.messages.findLastIndex((m) => m.role === "user" && typeof m.content === "string");
+      const results = body.messages.slice(lastUserIdx + 1).flatMap((m) => (Array.isArray(m.content) ? m.content.filter((b) => b.type === "tool_result").map((b) => String(b.content)) : []));
+      const sys = Array.isArray(body.system) ? body.system.map((b) => b.text).join("\n") : (body.system ?? "");
+      const step = body.stream ? plan(text, results, (body.tools ?? []).length > 0, sys) : null;
       const message = {
         id: "msg_mock",
         type: "message",

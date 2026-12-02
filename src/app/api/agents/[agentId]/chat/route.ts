@@ -10,6 +10,7 @@ import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { providerFor, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { loadAiConfig, modelsForRole } from "@/lib/ai/config.server";
 import { chooseModel, parseModelKey } from "@/lib/ai/models";
+import { loadProjectState, noProjectState } from "@/lib/projects/state.server";
 import { audit } from "@/lib/audit/log";
 import { getActiveMembership, getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { can } from "@/lib/rbac/roles";
@@ -24,6 +25,8 @@ export const maxDuration = 300;
 const bodySchema = z.object({
   conversationId: z.uuid().optional(),
   courseId: z.uuid().optional(),
+  /** Academic project (JEBAT workspace); must belong to the caller. */
+  projectId: z.uuid().optional(),
   /** Model for this conversation (must be one of the institution's available models). */
   model: z
     .string()
@@ -69,6 +72,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
     return jsonError(400, "unknown_model", "That model is not available for your institution.");
   }
   let storedModel: string | null = null;
+  let projectId: string | null = null;
+  if (parsed.data.projectId) {
+    const { data: owned } = await supabase.from("academic_projects").select("id").eq("id", parsed.data.projectId).eq("institution_id", membership.institutionId).maybeSingle();
+    if (!owned) return jsonError(404, "project_not_found", "Academic project not found.");
+    projectId = owned.id;
+  }
 
   // Resolve or create the conversation (RLS restricts to the caller's own conversations).
   let conversationId = parsed.data.conversationId;
@@ -76,7 +85,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
   if (conversationId) {
     const { data: conv } = await supabase
       .from("conversations")
-      .select("id, agent_id, institution_id, course_id, model")
+      .select("id, agent_id, institution_id, course_id, model, project_id")
       .eq("id", conversationId)
       .single();
     if (!conv || conv.agent_id !== requestedAgent || conv.institution_id !== membership.institutionId) {
@@ -84,6 +93,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
     }
     courseId = conv.course_id;
     storedModel = conv.model;
+    // A conversation stays bound to the project it started in (the request cannot re-point it).
+    projectId = conv.project_id;
   } else {
     if (parsed.data.courseId) {
       const { data: course } = await supabase
@@ -102,6 +113,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
         user_id: user.id,
         agent_id: requestedAgent,
         course_id: courseId,
+        project_id: projectId,
         model: chooseModel(aiConfig.models, parsed.data.model, aiConfig.defaultModel),
         title: message.slice(0, 80),
       })
@@ -169,6 +181,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
     delegatedBy: effectiveAgent !== requestedAgent ? requestedAgent : undefined,
   };
 
+  const projectState = projectId ? await loadProjectState(supabase, membership.institutionId, projectId) : null;
+  const state = projectState ?? noProjectState();
+  context.institutionContext = [context.institutionContext, state.block].filter(Boolean).join("\n\n");
+  // Skill modules are chosen from the last two user messages (follow-ups like "yes, do it" keep the same modules).
+  const recentUserText = turns.filter((t) => t.role === "user").slice(-2).map((t) => t.content).join("\n");
+
   const encoder = new TextEncoder();
   const convId = conversationId;
   const stream = new ReadableStream<Uint8Array>({
@@ -183,6 +201,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
           agentId: effectiveAgent,
           history: turns,
           context,
+          intent: { userText: recentUserText, conditions: state.conditions },
           signal: request.signal,
           toolContext: {
             supabase,
@@ -192,6 +211,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
             userName: user.fullName ?? user.email,
             role: membership.role,
             conversationId: convId,
+            projectId,
           },
         })) {
           if (ev.t === "text") full += ev.v;

@@ -148,6 +148,8 @@ export function buildSystemPrompt(
     delegatedBy?: AgentId;
     /** SKILL.md instructions (src/lib/agents/skills); falls back to the built-in summary when absent. */
     skillInstructions?: string | null;
+    /** Instructions of the skill modules selected for this request (dynamic loading). */
+    moduleInstructions?: string[];
     /** Names of the tools actually available in this request (empty = answer from context only). */
     tools?: readonly string[];
     /** Set when another agent consulted this one through consult_specialist. */
@@ -156,6 +158,7 @@ export function buildSystemPrompt(
 ): string {
   const agent = AGENTS[id];
   const parts = [ACADEMIC_CHARTER, context.skillInstructions?.trim() || agent.instructions];
+  if (context.moduleInstructions?.length) parts.push(`ACTIVE SKILL MODULES (loaded for this request only):\n\n${context.moduleInstructions.join("\n\n")}`);
   if (context.tools && context.tools.length > 0) {
     parts.push(
       `TOOLS AVAILABLE NOW: ${context.tools.join(", ")}. Use them for lookups, every calculation or validation, and to create files. ` +

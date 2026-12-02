@@ -23,7 +23,53 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "academic_rulesets": {
+            "academic_project_context_versions": {
+                  Row: {
+                    "changed_by": string | null,"context": NonNullable<Json>,"created_at": string,"id": string,"institution_id": string,"project_id": string,"reason": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "changed_by"?: string | null,"context": NonNullable<Json>,"created_at"?: string,"id"?: string,"institution_id": string,"project_id": string,"reason"?: string | null,"version": number
+                  }
+                  Update: {
+                    "changed_by"?: string | null,"context"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"institution_id"?: string,"project_id"?: string,"reason"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "academic_project_context_version_project_id_institution_id_fkey"
+      columns: ["project_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "academic_projects"
+      referencedColumns: ["id","institution_id"]
+    }
+                  ]
+                },"academic_projects": {
+                  Row: {
+                    "canonical_table4_id": string | null,"context": NonNullable<Json>,"context_version": number,"created_at": string,"created_by": string,"id": string,"institution_id": string,"status": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "canonical_table4_id"?: string | null,"context"?: NonNullable<Json>,"context_version"?: number,"created_at"?: string,"created_by": string,"id"?: string,"institution_id": string,"status"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "canonical_table4_id"?: string | null,"context"?: NonNullable<Json>,"context_version"?: number,"created_at"?: string,"created_by"?: string,"id"?: string,"institution_id"?: string,"status"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "academic_projects_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "academic_projects_table4_fk"
+      columns: ["canonical_table4_id"]
+isOneToOne: false
+      referencedRelation: "project_documents"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"academic_rulesets": {
                   Row: {
                     "created_at": string,"created_by": string | null,"id": string,"institution_id": string | null,"key": string,"retired_at": string | null,"rules": NonNullable<Json>,"source_reference": string,"status": Database["public"]['Enums']["ruleset_status"],"verified_at": string | null,"verified_by": string | null,"version": string
                   }
@@ -129,14 +175,14 @@ isOneToOne: false
                   ]
                 },"conversations": {
                   Row: {
-                    "agent_id": string,"course_id": string | null,"created_at": string,"id": string,"institution_id": string,"model": string | null,"title": string,"updated_at": string,"user_id": string
+                    "agent_id": string,"course_id": string | null,"created_at": string,"id": string,"institution_id": string,"model": string | null,"project_id": string | null,"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id": string,"model"?: string | null,"title"?: string,"updated_at"?: string,"user_id": string
+                    "agent_id": string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id": string,"model"?: string | null,"project_id"?: string | null,"title"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "agent_id"?: string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id"?: string,"model"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "agent_id"?: string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id"?: string,"model"?: string | null,"project_id"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -151,6 +197,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "institutions"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversations_project_fk"
+      columns: ["project_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "academic_projects"
+      referencedColumns: ["id","institution_id"]
     }
                   ]
                 },"course_offerings": {
@@ -622,6 +674,38 @@ isOneToOne: false
       columns: ["institution_id"]
 isOneToOne: false
       referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"project_documents": {
+                  Row: {
+                    "approval_status": string,"category": string,"category_confidence": number | null,"category_source": string,"created_at": string,"extract_stats": Json | null,"extracted": Json | null,"file_name": string,"id": string,"institution_id": string,"mime_type": string,"processed_at": string | null,"project_id": string,"replaces_id": string | null,"sha256": string,"size_bytes": number,"status": string,"status_detail": string | null,"storage_path": string,"uploaded_by": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approval_status"?: string,"category"?: string,"category_confidence"?: number | null,"category_source"?: string,"created_at"?: string,"extract_stats"?: Json | null,"extracted"?: Json | null,"file_name": string,"id"?: string,"institution_id": string,"mime_type": string,"processed_at"?: string | null,"project_id": string,"replaces_id"?: string | null,"sha256": string,"size_bytes": number,"status"?: string,"status_detail"?: string | null,"storage_path": string,"uploaded_by": string,"version"?: number
+                  }
+                  Update: {
+                    "approval_status"?: string,"category"?: string,"category_confidence"?: number | null,"category_source"?: string,"created_at"?: string,"extract_stats"?: Json | null,"extracted"?: Json | null,"file_name"?: string,"id"?: string,"institution_id"?: string,"mime_type"?: string,"processed_at"?: string | null,"project_id"?: string,"replaces_id"?: string | null,"sha256"?: string,"size_bytes"?: number,"status"?: string,"status_detail"?: string | null,"storage_path"?: string,"uploaded_by"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_documents_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_documents_project_id_institution_id_fkey"
+      columns: ["project_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "academic_projects"
+      referencedColumns: ["id","institution_id"]
+    },{
+      foreignKeyName: "project_documents_replaces_id_fkey"
+      columns: ["replaces_id"]
+isOneToOne: false
+      referencedRelation: "project_documents"
       referencedColumns: ["id"]
     }
                   ]

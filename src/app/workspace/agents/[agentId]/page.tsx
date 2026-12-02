@@ -11,7 +11,9 @@ import { loadAiConfig, modelsForRole } from "@/lib/ai/config.server";
 import { toModelChoices } from "@/lib/ai/model-choices";
 import { chooseModel } from "@/lib/ai/models";
 import { loadSkill } from "@/lib/agents/skills/loader.server";
+import { ProjectPanel } from "@/components/projects/project-panel";
 import { can } from "@/lib/rbac/roles";
+import { cn } from "@/lib/utils";
 
 const storedFileSchema = z.object({
   id: z.uuid(),
@@ -32,6 +34,11 @@ function storedActivities(metadata: unknown) {
   const list = (metadata as { activities?: unknown } | null)?.activities;
   return Array.isArray(list) ? list.filter((a): a is string => typeof a === "string").map((label, i) => ({ id: `a${i}`, label, status: "done" as const })) : [];
 }
+
+const JEBAT_WELCOME = {
+  en: "Welcome. To begin developing your academic course materials, please upload the existing Table 4 for your subject. I will analyze the curriculum structure, Course Learning Outcomes, Programme Learning Outcomes, Student Learning Time, assessment methods and course content. Based on this analysis, I can improve your Table 4 and generate a complete set of academic documents.",
+  ms: "Selamat datang. Untuk memulakan pembangunan bahan kursus anda, sila muat naik Table 4 sedia ada bagi subjek anda. Saya akan menganalisis struktur kurikulum, Hasil Pembelajaran Kursus, Hasil Pembelajaran Program, Masa Pembelajaran Pelajar, kaedah penilaian dan kandungan kursus. Berdasarkan analisis ini, saya boleh menambah baik Table 4 anda dan menjana set dokumen akademik yang lengkap.",
+};
 
 function storedSources(metadata: unknown): Array<{ label: string; title: string }> {
   const list = (metadata as { sources?: unknown } | null)?.sources;
@@ -100,6 +107,18 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
     course = data;
   }
 
+  const isJebat = agent.id === "jebat";
+  const requestedProject = z.uuid().safeParse(sp.p);
+  const { data: projectRows } = isJebat
+    ? await supabase.from("academic_projects").select("id, title").eq("institution_id", membership.institutionId).eq("status", "active").order("updated_at", { ascending: false }).limit(50)
+    : { data: null };
+  const projects = projectRows ?? [];
+  const convProjectId = conversationId ? ((await supabase.from("conversations").select("project_id").eq("id", conversationId).maybeSingle()).data?.project_id ?? null) : null;
+  const activeProjectId = isJebat ? (convProjectId ?? (requestedProject.success && projects.some((p) => p.id === requestedProject.data) ? requestedProject.data : null)) : null;
+  const { data: t4 } = activeProjectId
+    ? await supabase.from("project_documents").select("id").eq("project_id", activeProjectId).eq("category", "table4").in("status", ["ready", "limited"]).limit(1)
+    : { data: null };
+
   const [loadedAi, skill] = await Promise.all([loadAiConfig(supabase, membership.institutionId), loadSkill(agent.id)]);
   const aiConfig = { ...loadedAi, models: modelsForRole(loadedAi, membership.role) };
   const models = toModelChoices(aiConfig.models);
@@ -122,7 +141,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
           )}
         </header>
         <ChatPanel
-          key={conversationId ?? `new-${course?.id ?? ""}`}
+          key={conversationId ?? `new-${course?.id ?? ""}-${activeProjectId ?? ""}`}
           agentId={agent.id}
           conversationId={conversationId}
           courseId={course?.id ?? null}
@@ -131,9 +150,14 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
           initialModel={initialModel}
           canConfigureAi={can(membership.role, "institution.manage")}
           starters={skill?.starters ?? []}
+          projectId={activeProjectId}
+          projectHasTable4={Boolean(t4?.length)}
+          welcome={isJebat ? JEBAT_WELCOME : null}
         />
       </div>
-      <aside className="border-t p-4 lg:w-72 lg:border-t-0 lg:border-l" aria-label="Conversation history">
+      <aside className={cn("grid content-start gap-6 border-t p-4 lg:border-t-0 lg:border-l", isJebat ? "lg:w-80" : "lg:w-72")} aria-label="Conversation history">
+        {isJebat && <ProjectPanel projects={projects} activeId={activeProjectId} />}
+        <div>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold">History</h2>
           <Link href={`/workspace/agents/${agent.id}`} className="text-xs text-primary hover:underline">
@@ -145,6 +169,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
           activeId={conversationId}
           initial={(conversations ?? []).map((c) => ({ id: c.id, title: c.title, courseCode: c.course?.code ?? null }))}
         />
+        </div>
       </aside>
     </div>
   );

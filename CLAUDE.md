@@ -60,6 +60,14 @@ Zod 4 · BullMQ + ioredis · Tiptap 3 · ExcelJS · docx · Vitest 5 · Playwrig
   regulator values in it). Agents act through the typed tool registry `src/lib/agents/tools/` and the loop in
   `src/lib/agents/engine.server.ts`; files are produced only by `src/lib/document-generation/` (see
   docs/AGENT-SKILL-REGISTRY.md, docs/PDF-GENERATION.md).
+- **JEBAT is the Lead Academic Intelligence Agent (permanent product requirement, docs/JEBAT-INTELLIGENCE.md).**
+  It works inside an *academic project*: the user uploads an existing Table 4 plus supporting Word/Excel/PDF files in
+  the JEBAT workspace; files are processed by the background worker into structure-preserving records
+  (`src/lib/projects/`), classified (never treated as approved standards), and the structured, versioned project
+  context is the source of truth — not chat history. JEBAT must not ask for the Table 4 again once it is processed,
+  must make defensible academic recommendations instead of pushing decisions to the user, must never overwrite the
+  original Table 4, and must never claim features that are not built (see the status table in that doc). Skill
+  modules under `src/lib/agents/skills/<id>/modules/` load only when the request needs them.
 
 ## Living documents (keep current)
 `docs/PRODUCT-REQUIREMENTS.md`, `BLUEPRINT.md`, `ARCHITECTURE.md`, `DATABASE.md`, `API.md`, `AI-AGENTS.md`,

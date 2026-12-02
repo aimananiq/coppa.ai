@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const QUEUE_NAMES = { exports: "coppa-exports", knowledge: "coppa-knowledge", mail: "coppa-mail" } as const;
+export const QUEUE_NAMES = { exports: "coppa-exports", knowledge: "coppa-knowledge", mail: "coppa-mail", projectDocs: "coppa-project-docs" } as const;
 
 export const exportJobSchema = z.object({
   jobRowId: z.uuid(),
@@ -34,3 +34,11 @@ export const mailJobSchema = z.object({
   html: z.string().max(60000),
 });
 export type MailJobData = z.infer<typeof mailJobSchema>;
+
+export const projectDocJobSchema = z.object({ documentId: z.uuid(), institutionId: z.uuid() });
+export type ProjectDocJobData = z.infer<typeof projectDocJobSchema>;
+
+/** One job per document processing attempt; `stamp` changes on reprocess so a new job is accepted. */
+export function projectDocJobId(documentId: string, stamp: string): string {
+  return `${documentId}-${new Date(stamp).getTime()}`;
+}

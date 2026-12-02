@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { Check, Copy, FileSpreadsheet, FileText, FileType2, Loader2, SendHorizontal, Square, Wrench } from "lucide-react";
 import { FileCard, type FileCardData } from "@/components/files/file-card";
 import { CONVERSATION_CREATED, type ConversationCreatedDetail } from "./conversation-history";
+import { PROJECT_REFRESH_EVENT, PROJECT_STATE_EVENT, type ProjectStateDetail } from "@/components/projects/project-panel";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,7 +40,7 @@ export interface UiMessage {
 type StreamEvent =
   | { t: "text"; v: string }
   | { t: "notice"; v: string }
-  | { t: "activity"; id: string; status: UiActivity["status"]; label: string }
+  | { t: "activity"; id: string; tool?: string; status: UiActivity["status"]; label: string }
   | { t: "file"; file: FileCardData }
   | { t: "done" };
 
@@ -131,6 +132,13 @@ async function readError(res: Response): Promise<string> {
   }
 }
 
+/** Actions that are wired to working capabilities (more appear as their engines are built). */
+const QUICK_ACTIONS = [
+  { label: "Analyze my Table 4", prompt: "Analyze my Table 4 in the project thoroughly: read it, extract the academic information, evaluate the CLOs, PLO mapping, SLT, assessment and topics, tell me the weaknesses with evidence and save the facts to the project memory." },
+  { label: "Improve Table 4", prompt: "Improve my Table 4: prepare a proposed improved version with an academic change summary (original, weakness, improvement, rationale, revised), keeping the original unchanged, and export it as a PDF." },
+  { label: "Check consistency", prompt: "Check my project documents for consistency with each other and with the Table 4 (CLOs, PLO mapping, SLT, assessment weights, topics) and list the findings by severity." },
+] as const;
+
 export function ChatPanel({
   agentId,
   conversationId: initialConversationId,
@@ -140,6 +148,9 @@ export function ChatPanel({
   initialModel = null,
   canConfigureAi = false,
   starters = [],
+  projectId = null,
+  welcome = null,
+  projectHasTable4 = false,
 }: {
   agentId: AgentId;
   conversationId: string | null;
@@ -150,6 +161,11 @@ export function ChatPanel({
   canConfigureAi?: boolean;
   /** Suggested prompts from the agent's SKILL.md. */
   starters?: string[];
+  /** JEBAT academic project this conversation belongs to. */
+  projectId?: string | null;
+  /** Deterministic onboarding text shown in an empty chat while the project has no Table 4. */
+  welcome?: { en: string; ms: string } | null;
+  projectHasTable4?: boolean;
   initialMessages: UiMessage[];
 }) {
   const agent = getAgent(agentId);
@@ -158,6 +174,15 @@ export function ChatPanel({
   const [input, setInput] = useState("");
   const [model, setModel] = useState<string | null>(initialModel ?? models[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
+  const [hasTable4, setHasTable4] = useState(projectHasTable4);
+  useEffect(() => {
+    const onState = (e: Event) => {
+      const d = (e as CustomEvent<ProjectStateDetail>).detail;
+      if (d.projectId === projectId) setHasTable4(d.hasTable4);
+    };
+    window.addEventListener(PROJECT_STATE_EVENT, onState);
+    return () => window.removeEventListener(PROJECT_STATE_EVENT, onState);
+  }, [projectId]);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const hydrated = useHydrated();
@@ -188,6 +213,7 @@ export function ChatPanel({
           message: text,
           conversationId: conversationId ?? undefined,
           courseId: conversationId ? undefined : (courseId ?? undefined),
+          projectId: conversationId ? undefined : (projectId ?? undefined),
           model: model ?? undefined,
         }),
         signal: controller.signal,
@@ -218,7 +244,8 @@ export function ChatPanel({
         if (ev.t === "text") update((m) => ({ ...m, content: m.content + ev.v }));
         else if (ev.t === "notice") update((m) => ({ ...m, content: `${m.content}${m.content ? "\n\n" : ""}_${ev.v}_` }));
         else if (ev.t === "file") update((m) => ({ ...m, files: [...(m.files ?? []), ev.file] }));
-        else if (ev.t === "activity")
+        else if (ev.t === "activity") {
+          if (ev.tool === "save_project_context" && ev.status === "done") window.dispatchEvent(new Event(PROJECT_REFRESH_EVENT));
           update((m) => {
             const list = m.activities ?? [];
             const next = list.some((a) => a.id === ev.id)
@@ -226,6 +253,7 @@ export function ChatPanel({
               : [...list, { id: ev.id, label: ev.label, status: ev.status }];
             return { ...m, activities: next };
           });
+        }
       };
       let buffer = "";
       for (;;) {
@@ -273,7 +301,16 @@ export function ChatPanel({
             </div>
             <h2 className="text-lg font-semibold">Ask {agent.codename}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{agent.summary}</p>
-            {starters.length > 0 && models.length > 0 && (
+            {welcome && !hasTable4 && (
+              <div className="mt-6 rounded-2xl border bg-card p-4 text-left text-sm" data-testid="jebat-welcome">
+                <p>{welcome.en}</p>
+                <p className="mt-3 text-muted-foreground">{welcome.ms}</p>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {projectId ? "Use the upload area in the Academic project panel." : "Create a project in the Academic project panel first, then upload your Table 4."}
+                </p>
+              </div>
+            )}
+            {starters.length > 0 && models.length > 0 && !(welcome && !hasTable4 && projectId) && (
               <ul className="mt-6 grid gap-2 text-left" aria-label="Suggested questions">
                 {starters.map((q) => (
                   <li key={q}>
@@ -359,6 +396,15 @@ export function ChatPanel({
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
+          )}
+          {projectId && hasTable4 && models.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick actions">
+              {QUICK_ACTIONS.map((q) => (
+                <button key={q.label} type="button" disabled={busy || !hydrated} onClick={() => void send(undefined, q.prompt)} className="rounded-full border bg-card px-2.5 py-1 text-xs hover:bg-muted disabled:opacity-50">
+                  {q.label}
+                </button>
+              ))}
+            </div>
           )}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <label htmlFor="chat-model" className="text-muted-foreground">Model</label>

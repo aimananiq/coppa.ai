@@ -4,7 +4,7 @@ import { ToolsUnsupportedError } from "@/lib/ai/types";
 import type { GeneratedFileCard } from "@/lib/document-generation/schema";
 import { log } from "@/lib/log";
 import { AGENTS, buildSystemPrompt, type AgentId } from "./registry";
-import { loadSkill } from "./skills/loader.server";
+import { loadModules, loadSkill, selectModules, type ModuleCondition } from "./skills/loader.server";
 import { runTool, toolSpecs, type ToolContext } from "./tools/registry.server";
 import type { ToolName } from "./tools/schemas";
 
@@ -34,6 +34,8 @@ export interface TurnOptions {
   history: ChatTurn[];
   /** Context blocks shared with consulted agents (ruleset, institution, course, sources). */
   context: { rulesetSummary: string | null; institutionContext: string | null; delegatedBy?: AgentId };
+  /** Recent user messages (module selection) and project facts that gate modules. */
+  intent?: { userText: string; conditions: ModuleCondition[] };
   toolContext: Omit<ToolContext, "consult" | "agentId">;
   signal?: AbortSignal;
   /** Budgets (configurable; prevent runaway loops). */
@@ -54,9 +56,11 @@ export async function agentSystemPrompt(
   agentId: AgentId,
   context: TurnOptions["context"] & { consultedBy?: AgentId },
   tools: readonly ToolName[],
+  intent?: TurnOptions["intent"],
 ): Promise<string> {
   const skill = await loadSkill(agentId);
-  return buildSystemPrompt(agentId, { ...context, skillInstructions: skill?.instructions ?? null, tools });
+  const modules = intent ? selectModules(await loadModules(agentId), intent.userText, new Set(intent.conditions)) : [];
+  return buildSystemPrompt(agentId, { ...context, skillInstructions: skill?.instructions ?? null, moduleInstructions: modules.map((m) => `### Module: ${m.name}\n${m.instructions}`), tools });
 }
 
 /** Tools an agent may use: its SKILL.md list (or all) minus consult_specialist when already consulted. */
@@ -104,7 +108,7 @@ export async function* runAgentTurn(opts: TurnOptions): AsyncGenerator<EngineEve
   for (let round = 0; round <= maxRounds; round++) {
     // The last round never offers tools, so the model must answer.
     const offer = toolsEnabled && round < maxRounds ? allowed : [];
-    const system = await agentSystemPrompt(opts.agentId, opts.context, offer);
+    const system = await agentSystemPrompt(opts.agentId, opts.context, offer, opts.intent);
     let pending: Extract<import("@/lib/ai/types").ChatStreamEvent, { type: "tool_calls" }> | null = null;
     try {
       for await (const ev of opts.provider.streamChat({ system, messages: turns, tools: offer.length ? toolSpecs(offer) : undefined, signal: opts.signal })) {

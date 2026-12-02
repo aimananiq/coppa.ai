@@ -63,20 +63,25 @@ export async function deleteMyAccount(_prev: ActionResult | null, fd: FormData):
   redirect("/login?deleted=1");
 }
 
-/** Remove the caller's generated files from storage (rows cascade with the user). */
+/** Remove the caller's generated files and uploaded project documents from storage (rows cascade with the user). */
 async function eraseGeneratedFiles(userId: string): Promise<boolean> {
   const service = createServiceClient();
-  const { data: rows, error } = await service.from("generated_files").select("storage_path").eq("created_by", userId);
-  if (error) {
-    log.error("account.delete_files_list_failed", { code: error.code });
+  const [generated, projectDocs] = await Promise.all([
+    service.from("generated_files").select("storage_path").eq("created_by", userId),
+    service.from("project_documents").select("storage_path").eq("uploaded_by", userId),
+  ]);
+  if (generated.error || projectDocs.error) {
+    log.error("account.delete_files_list_failed", { code: (generated.error ?? projectDocs.error)?.code });
     return false;
   }
-  const paths = (rows ?? []).map((r) => r.storage_path).filter((p) => p.split("/")[1] === userId);
-  for (let i = 0; i < paths.length; i += 100) {
-    const { error: rmError } = await service.storage.from("generated").remove(paths.slice(i, i + 100));
-    if (rmError) {
-      log.error("account.delete_files_failed", { message: rmError.message });
-      return false;
+  const own = (rows: Array<{ storage_path: string }> | null) => (rows ?? []).map((r) => r.storage_path).filter((p) => p.split("/")[1] === userId);
+  for (const [bucket, paths] of [["generated", own(generated.data)], ["project-docs", own(projectDocs.data)]] as const) {
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error: rmError } = await service.storage.from(bucket).remove(paths.slice(i, i + 100));
+      if (rmError) {
+        log.error("account.delete_files_failed", { bucket, message: rmError.message });
+        return false;
+      }
     }
   }
   return true;

@@ -42,6 +42,13 @@ GF-M1/M2/L1/L2 fixed, L3 accepted. Tests: unit 186, pgTAP 192, e2e 45 (×2). Det
 Open: Stage B list in that document. One pgTAP run printed FAIL without a failing assertion; not reproducible in 4
 reruns — watch in CI.
 
+### JEBAT enhancement — Stage 1 (2026-12-02)
+Academic projects, upload/processing/classification of Word/Excel/PDF/text files with structure preserved, versioned
+project memory, project tools, dynamic skill modules, JEBAT identity + onboarding, Project panel UI. Security review AP-H1…L3 fixed. Tests: unit 198,
+pgTAP 212, e2e 50 (×2). NOT built yet (Stage 2+): template-preserving Table 4 writer, Textbook Studio and generation
+job engine, dedicated generators for the other nine deliverables, coursefile workflow, version comparison/dependency
+tracking, OCR. Status table: docs/JEBAT-INTELLIGENCE.md.
+
 ### Blocked on owner decisions
 See docs/LAUNCH.md §1 (D1–D10). No deployment has been performed.
 

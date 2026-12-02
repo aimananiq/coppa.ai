@@ -30,6 +30,8 @@ export const RATE_LIMITS = {
   mfaReset: { limit: 10, windowSec: 3600 },
   aiKey: { limit: 10, windowSec: 3600 },
   fileExport: { limit: 30, windowSec: 600 },
+  projectUpload: { limit: 80, windowSec: 3600 },
+  projectCreate: { limit: 30, windowSec: 3600 },
   accountDelete: { limit: 5, windowSec: 3600 },
 } as const satisfies Record<string, RateLimitRule>;
 

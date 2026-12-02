@@ -146,3 +146,19 @@ one-level call to another agent. (4) Documents: pdfmake (pure JS, no Chromium in
 existing docx/ExcelJS exporters for DOCX/XLSX; every file is validated (signature, pages, extractable text) before it
 is stored in the private `generated` bucket and shown. **Consequences:** Rendering runs in-process, bounded by size
 caps (150k characters, long-word breaking); moving it to the worker is a follow-up if load requires it.
+
+## ADR-023 Academic projects, structure-preserving document intelligence and dynamic skill modules (2026-12-02) — Accepted
+**Context:** JEBAT must work from the user's existing Table 4 and supporting documents across sessions, without
+flattening Excel grids or Word tables, and without loading every instruction into every request.
+**Decision:** (1) `academic_projects` + `project_documents` + append-only `academic_project_context_versions`, private
+to the creator (RLS), with a private `project-docs` bucket. The validated structured context (Zod) is the source of
+truth; agents read/write it through tools (optimistic version check, audited). (2) Uploads are checked by content
+(magic bytes, zip central-directory size guard), stored under id-only paths and processed by a BullMQ worker in a
+heap-capped, time-limited thread into JSON (docx blocks incl. tables; xlsx sheets with cell grids, formulas, merged
+ranges, hidden/protected flags; pdf pages; text). Status shown in the UI is the persisted status. Scanned PDFs and
+legacy .doc/.xls are reported as unsupported/limited (no OCR/conversion infrastructure). (3) Classification is a
+deterministic keyword scorer; uploads default to `unverified` and are never treated as official standards. (4) Skill
+modules (`modules/<name>/SKILL.md`, triggers + project-state conditions) are selected per request from the last two
+user messages (max 3). (5) The project state (document list, canonical Table 4, context summary) is injected into the
+prompt each turn. **Consequences:** document text reaches the configured AI provider through `read_project_document`
+(data-protection decision D5); extracted content is untrusted and framed as such.

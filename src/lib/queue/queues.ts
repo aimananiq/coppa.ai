@@ -1,7 +1,7 @@
 import "server-only";
 import { Queue } from "bullmq";
 import { getRedis } from "./connection";
-import { QUEUE_NAMES, exportJobSchema, knowledgeJobSchema, mailJobSchema, type ExportJobData, type KnowledgeJobData, type MailJobData } from "./jobs";
+import { QUEUE_NAMES, exportJobSchema, knowledgeJobSchema, mailJobSchema, projectDocJobSchema, type ExportJobData, type KnowledgeJobData, type MailJobData, type ProjectDocJobData } from "./jobs";
 
 let exportQueue: Queue<ExportJobData> | null = null;
 
@@ -48,4 +48,15 @@ export async function enqueueMail(data: MailJobData): Promise<void> {
     defaultJobOptions: { attempts: 5, backoff: { type: "exponential", delay: 5000 }, removeOnComplete: 1000, removeOnFail: 5000 },
   });
   await mailQueue.add("send", parsed);
+}
+
+let projectDocQueue: Queue<ProjectDocJobData> | null = null;
+
+export async function enqueueProjectDocument(data: ProjectDocJobData, jobId: string): Promise<void> {
+  const parsed = projectDocJobSchema.parse(data);
+  projectDocQueue ??= new Queue<ProjectDocJobData>(QUEUE_NAMES.projectDocs, {
+    connection: getRedis(),
+    defaultJobOptions: { attempts: 2, backoff: { type: "exponential", delay: 3000 }, removeOnComplete: 1000, removeOnFail: 5000 },
+  });
+  await projectDocQueue.add("process", parsed, { jobId });
 }

@@ -58,6 +58,7 @@ test("workspace pages have no serious accessibility violations (light and dark)"
       "/workspace/documents",
       docUrl,
       "/workspace/agents/jarvis",
+      "/workspace/agents/jebat",
       "/workspace/files",
       "/workspace/settings",
       "/workspace/settings/rulesets",

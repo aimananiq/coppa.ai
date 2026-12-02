@@ -131,6 +131,16 @@ test("your data: export JSON and delete account (records stay as Former member)"
   const storedPath = await pathOf();
   if (svc) expect(storedPath).toBeTruthy();
 
+  // …and so must uploaded academic-project documents.
+  const proj = await lp.request.post("/api/projects", { data: { title: "Erasure project" } });
+  expect(proj.status()).toBe(201);
+  const pid = ((await proj.json()) as { project: { id: string } }).project.id;
+  const up = await lp.request.post(`/api/projects/${pid}/documents`, { multipart: { file: { name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("Erasure test document") } } });
+  expect(up.status()).toBe(202);
+  const docId = ((await up.json()) as { id: string }).id;
+  const docPath = (await svc?.from("project_documents").select("storage_path").eq("id", docId).maybeSingle())?.data?.storage_path ?? null;
+  if (svc) expect(docPath).toBeTruthy();
+
   await lp.goto("/account/privacy");
   const del = lp.getByRole("form", { name: "Delete account" });
   await del.getByLabel("Password").fill(PASSWORD);
@@ -147,6 +157,9 @@ test("your data: export JSON and delete account (records stay as Former member)"
     const { data: left } = await svc.storage.from("generated").list(folder);
     expect(left ?? []).toEqual([]); // object erased
     expect(await pathOf()).toBeNull(); // row gone with the user
+    const projFolder = (docPath as string).split("/").slice(0, 2).join("/");
+    const { data: projLeft } = await svc.storage.from("project-docs").list(projFolder);
+    expect(projLeft ?? []).toEqual([]); // project documents erased too
   }
   await lp.getByLabel("Email").fill(lecturer);
   await lp.getByLabel("Password").fill(PASSWORD);

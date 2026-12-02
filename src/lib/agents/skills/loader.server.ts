@@ -1,5 +1,5 @@
 import "server-only";
-import { readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
@@ -74,4 +74,84 @@ export async function loadSkill(id: AgentId): Promise<AgentSkill | null> {
 export async function loadAllSkills(): Promise<Record<AgentId, AgentSkill | null>> {
   const entries = await Promise.all(AGENT_IDS.map(async (id) => [id, await loadSkill(id)] as const));
   return Object.fromEntries(entries) as Record<AgentId, AgentSkill | null>;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Skill modules: src/lib/agents/skills/<id>/modules/<name>/SKILL.md — loaded only when the request needs them.
+// ---------------------------------------------------------------------------------------------------------------------
+export const MODULE_CONDITIONS = ["has_documents", "has_table4"] as const;
+export type ModuleCondition = (typeof MODULE_CONDITIONS)[number];
+
+const moduleFrontMatter = z.object({
+  name: z.string().regex(/^[a-z0-9-]{3,40}$/),
+  description: z.string().min(10).max(300),
+  /** Lower-case phrases (English and Bahasa Melayu); any match in the recent user messages selects the module. */
+  triggers: z.array(z.string().min(2).max(40)).min(1).max(60),
+  /** Project conditions that must ALL hold (empty = no condition). */
+  when: z.array(z.enum(MODULE_CONDITIONS)).default([]),
+});
+
+export interface SkillModule {
+  name: string;
+  description: string;
+  triggers: string[];
+  when: ModuleCondition[];
+  instructions: string;
+}
+
+export function parseModule(source: string, label = "module"): SkillModule {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(source);
+  if (!m) throw new Error(`${label}: missing YAML front matter`);
+  const fm = moduleFrontMatter.safeParse(parseYaml(m[1]!));
+  if (!fm.success) throw new Error(`${label}: ${fm.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  const body = m[2]!.trim();
+  if (body.length < 200 || body.length > 20_000) throw new Error(`${label}: instructions must be 200–20 000 characters`);
+  return { ...fm.data, triggers: fm.data.triggers.map((t) => t.toLowerCase()), instructions: body };
+}
+
+const moduleCache = new Map<string, { mtimeMs: number; module: SkillModule }>();
+
+/** Load every valid module of an agent (invalid ones are logged and skipped; last good version is kept). */
+export async function loadModules(id: AgentId): Promise<SkillModule[]> {
+  const dir = path.join(skillsDirectory(), id, "modules");
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return [];
+  }
+  const out: SkillModule[] = [];
+  for (const name of names.sort()) {
+    const file = path.join(dir, name, "SKILL.md");
+    try {
+      const { mtimeMs } = await stat(file);
+      const cached = moduleCache.get(file);
+      if (cached && cached.mtimeMs === mtimeMs) {
+        out.push(cached.module);
+        continue;
+      }
+      const parsed = parseModule(await readFile(file, "utf8"), `${id}/modules/${name}`);
+      moduleCache.set(file, { mtimeMs, module: parsed });
+      out.push(parsed);
+    } catch (err) {
+      const cached = moduleCache.get(file);
+      if (cached) out.push(cached.module);
+      if (!(err instanceof Error && "code" in err && (err as NodeJS.ErrnoException).code === "ENOENT")) {
+        log.error("skills.module_load_failed", { agent: id, module: name, err: err instanceof Error ? err : undefined });
+      }
+    }
+  }
+  return out;
+}
+
+/** Pick at most `limit` modules whose conditions hold and whose triggers appear in the recent user text. */
+export function selectModules(modules: SkillModule[], userText: string, conditions: ReadonlySet<ModuleCondition>, limit = 3): SkillModule[] {
+  const text = userText.toLowerCase();
+  return modules
+    .filter((m) => m.when.every((c) => conditions.has(c)))
+    .map((m) => ({ m, hits: m.triggers.filter((t) => text.includes(t)).length }))
+    .filter((x) => x.hits > 0)
+    .sort((a, b) => b.hits - a.hits || a.m.name.localeCompare(b.m.name))
+    .slice(0, limit)
+    .map((x) => x.m);
 }
