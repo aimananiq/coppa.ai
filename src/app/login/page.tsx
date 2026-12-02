@@ -13,6 +13,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const t = await getT();
   return (
     <AuthShell title={t("auth.signIn.title")} description={t("auth.signIn.desc")}>
+      {params.deleted === "1" && (
+        <p role="status" className="text-sm text-primary">
+          Your account has been deleted.
+        </p>
+      )}
       {callbackError && (
         <p role="alert" className="text-sm text-destructive">
           {t("auth.callbackError")}

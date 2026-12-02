@@ -38,7 +38,7 @@ test("owner enrols TOTP, requires 2FA for admins, and must pass the challenge at
   // Invite an admin, who is forced to the security page.
   await page.goto("/workspace/settings");
   const invite = page.getByRole("form", { name: "Invite member" });
-  await invite.getByLabel("Email").fill(admin);
+  await invite.getByLabel("Email", { exact: true }).fill(admin);
   await invite.getByLabel("Role").selectOption("admin");
   await invite.getByRole("button", { name: "Create invitation" }).click();
   const link = new URL(await page.getByLabel("Invitation link").inputValue()).pathname;

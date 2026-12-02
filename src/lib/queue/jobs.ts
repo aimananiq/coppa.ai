@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const QUEUE_NAMES = { exports: "coppa-exports", knowledge: "coppa-knowledge" } as const;
+export const QUEUE_NAMES = { exports: "coppa-exports", knowledge: "coppa-knowledge", mail: "coppa-mail" } as const;
 
 export const exportJobSchema = z.object({
   jobRowId: z.uuid(),
@@ -26,3 +26,11 @@ export function knowledgeJobId(sourceId: string, stateStamp: string): string {
   return `${sourceId}-${new Date(stateStamp).getTime()}`;
 }
 export type KnowledgeJobData = z.infer<typeof knowledgeJobSchema>;
+
+export const mailJobSchema = z.object({
+  to: z.email(),
+  subject: z.string().min(1).max(300),
+  text: z.string().max(20000),
+  html: z.string().max(60000),
+});
+export type MailJobData = z.infer<typeof mailJobSchema>;

@@ -11,8 +11,8 @@
 
 `pnpm verify` = lint + typecheck + unit. Phase completion requires all layers green.
 
-## Current totals (end of Phase 5)
-Unit 135 · pgTAP 144 · E2E 36 (incl. axe on 14 pages × 2 themes, CSP violation scan, TOTP 2FA with real codes,
+## Current totals (end of Phase 6)
+Unit 142 · pgTAP 160 · E2E 40 (incl. Phase 6 email assertions via the local Mailpit API — `waitForMail()`) (incl. axe on 14 pages × 2 themes, CSP violation scan, TOTP 2FA with real codes,
 API rate limiting) · routing eval 46 cases. E2E global setup clears local `rl:*` keys. Run e2e with
 `HEALTH_CHECK_TOKEN=<any>` to exercise the deep health check; `E2E_PORT=3000` runs against `pnpm dev:all`. Every security-review finding has a regression test
 (security.test.sql, templates.test.sql, phase3.test.sql, markdown.test.ts, knowledge.test.ts).

@@ -29,3 +29,21 @@ describe("CSP builder", () => {
     expect(csp).not.toContain("upgrade-insecure-requests");
   });
 });
+
+describe("toPublicSupabaseUrl", () => {
+  afterEach(() => {
+    delete process.env.SUPABASE_INTERNAL_URL;
+  });
+  it("rewrites internal-origin URLs to the public origin, leaves others alone", async () => {
+    const { toPublicSupabaseUrl } = await import("@/lib/env");
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:55321";
+    expect(toPublicSupabaseUrl("http://host.docker.internal:55321/storage/v1/object/sign/x?token=t")).toBe(
+      "http://host.docker.internal:55321/storage/v1/object/sign/x?token=t",
+    );
+    process.env.SUPABASE_INTERNAL_URL = "http://host.docker.internal:55321";
+    expect(toPublicSupabaseUrl("http://host.docker.internal:55321/storage/v1/object/sign/x?token=t")).toBe(
+      "http://127.0.0.1:55321/storage/v1/object/sign/x?token=t",
+    );
+    expect(toPublicSupabaseUrl("https://elsewhere.example/a")).toBe("https://elsewhere.example/a");
+  });
+});

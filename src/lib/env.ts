@@ -18,6 +18,11 @@ const serverSchema = publicSchema.extend({
   COPPA_AI_MODEL: z.string().min(3).default("claude-opus-5-5"),
   COPPA_AI_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
   REDIS_URL: z.url().default("redis://localhost:6379"),
+  /** 32 random bytes, base64 — encrypts institution API keys at rest. */
+  COPPA_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64-encoded")
+    .optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;
@@ -61,6 +66,27 @@ export function publicEnv(): PublicEnv {
 
 export function serverEnv(): ServerEnv {
   return parseServerEnv(process.env);
+}
+
+/**
+ * Supabase URL for SERVER-SIDE calls. Defaults to the public URL; set SUPABASE_INTERNAL_URL when the server
+ * reaches Supabase on a different address (private network, or a container reaching the host).
+ * All server clients must use this so session cookie names stay consistent.
+ */
+export function supabaseServerUrl(): string {
+  return process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+}
+
+/** Rewrite a URL produced server-side (e.g. a signed Storage URL) so browsers can reach it. */
+export function toPublicSupabaseUrl(url: string): string {
+  const internal = process.env.SUPABASE_INTERNAL_URL;
+  const pub = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!internal || !pub || internal === pub) return url;
+  const u = new URL(url);
+  const i = new URL(internal);
+  if (u.origin !== i.origin) return url;
+  const p = new URL(pub);
+  return new URL(u.pathname + u.search, p.origin).toString();
 }
 
 /** True when Supabase public config is present (used to show a setup notice instead of failing). */

@@ -4,7 +4,9 @@ import { summariseRuleset } from "@/lib/academic/ruleset";
 import { formatCourseContext } from "@/lib/agents/course-context";
 import { loadCourseContext } from "@/lib/agents/course-context.server";
 import { buildSystemPrompt, getAgent } from "@/lib/agents/registry";
-import { getLlmProvider, ProviderUnavailableError } from "@/lib/ai";
+import { providerFor, ProviderUnavailableError } from "@/lib/ai";
+import { loadAiConfig, modelsForRole } from "@/lib/ai/config.server";
+import { chooseModel, parseModelKey } from "@/lib/ai/models";
 import { audit } from "@/lib/audit/log";
 import { getActiveMembership, getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { DOCUMENT_TYPES, documentTypeLabel } from "@/lib/documents/types";
@@ -21,7 +23,14 @@ import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const bodySchema = z.object({ instructions: z.string().trim().max(4000).optional() });
+const bodySchema = z.object({
+  instructions: z.string().trim().max(4000).optional(),
+  model: z
+    .string()
+    .max(170)
+    .refine((v) => parseModelKey(v) !== null, "Invalid model")
+    .optional(),
+});
 const MAX_CURRENT_CHARS = 60_000;
 
 function blocksToText(doc: PmNode): string {
@@ -66,9 +75,20 @@ export async function POST(request: Request, ctx: RouteContext<"/api/documents/[
   const mayEdit = can(membership.role, "documents.edit_any") || (doc.created_by === user.id && can(membership.role, "documents.create"));
   if (!mayEdit) return jsonError(403, "forbidden", "You cannot edit this document.");
 
+  const loaded = await loadAiConfig(supabase, membership.institutionId);
+  const aiConfig = { ...loaded, models: modelsForRole(loaded, membership.role) };
+  if (aiConfig.models.length === 0) {
+    return jsonError(503, "ai_unavailable", aiConfig.problem ?? "AI provider is not configured. An owner or admin can add an API key in Settings → AI.");
+  }
+  const model = chooseModel(aiConfig.models, parsed.data.model, aiConfig.defaultModel);
+  const option = aiConfig.models.find((m) => m.key === model) ?? null;
+  if (model && option && !option.structuredOutputs) {
+    return jsonError(400, "model_unsupported", `${option.displayName} cannot produce structured drafts. Choose another model.`);
+  }
   let provider;
   try {
-    provider = getLlmProvider();
+    if (!model) throw new ProviderUnavailableError(aiConfig.problem ?? "AI provider is not configured. An owner or admin can add an API key in Settings → AI.");
+    provider = providerFor(aiConfig, model);
   } catch (err) {
     if (err instanceof ProviderUnavailableError) return jsonError(503, "ai_unavailable", err.message);
     throw err;

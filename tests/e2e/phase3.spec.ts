@@ -9,7 +9,7 @@ const leader = uniqueEmail("p3leader");
 async function inviteAndJoin(page: Page, browser: Browser, email: string, role: string, name: string) {
   await page.goto("/workspace/settings");
   const invite = page.getByRole("form", { name: "Invite member" });
-  await invite.getByLabel("Email").fill(email);
+  await invite.getByLabel("Email", { exact: true }).fill(email);
   await invite.getByLabel("Role").selectOption(role);
   await invite.getByRole("button", { name: "Create invitation" }).click();
   const link = new URL(await page.getByLabel("Invitation link").inputValue()).pathname;

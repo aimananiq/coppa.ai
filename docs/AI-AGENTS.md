@@ -3,6 +3,14 @@
 > These are the **product's** agents. Development subagents live in `.claude/agents/` and are documented in
 > CLAUDE.md.
 
+## Keys and models (Settings → AI)
+Owners/admins connect one or more providers — Anthropic, OpenAI, Google Gemini, OpenRouter, Mistral, Groq, DeepSeek,
+xAI — each with its own encrypted key. Every chat model each key can use (live model lists; non-chat, retired models
+excluded; deprecated marked) appears in one Model menu, grouped by provider, in every chat and in Draft with AI
+(structured-output models only). Members pick per chat unless an owner restricts them to the default. Effort and
+server-side fallbacks apply to Claude models that support them; other providers get only universal parameters.
+See ADR-019, ADR-020.
+
 ## Provider
 - Interface: `LlmProvider.streamChat({ system, messages, signal })` → `text | refusal | done` events.
 - Implementation: `AnthropicProvider` (`@anthropic-ai/sdk`, `client.beta.messages.stream`).

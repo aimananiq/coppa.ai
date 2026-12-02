@@ -4,7 +4,7 @@ import { z } from "zod";
 export const blockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("heading"), level: z.union([z.literal(1), z.literal(2), z.literal(3)]), text: z.string() }),
   z.object({ type: z.literal("paragraph"), text: z.string() }),
-  z.object({ type: z.literal("bulletList"), items: z.array(z.string()) }),
+  z.object({ type: z.literal("bulletList"), items: z.array(z.string()), ordered: z.boolean().optional() }),
   z.object({
     type: z.literal("table"),
     caption: z.string().optional(),

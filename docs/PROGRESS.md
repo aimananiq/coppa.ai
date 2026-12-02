@@ -1,5 +1,50 @@
 # Progress — COPPA.ai
 
+## Phase 6 — Launch preparation (provider-neutral) · ✅ Complete locally (2026-12-01, branch `phase-6`)
+
+### Delivered
+- Email (SMTP, queued, Mailpit locally): invitations, security alerts (2FA on/off/reset, policy), review requested /
+  decided — verified end to end in Mailpit.
+- Admin-assisted 2FA reset for lost devices (aal2 admin, authority over all of the target's institutions, audited, emailed).
+- Privacy: personal data export (JSON) and self-service account deletion that keeps institutional records.
+- Containers verified: production `web` + `worker` images run against local Supabase (`SUPABASE_INTERNAL_URL`);
+  found and fixed signed download URLs pointing at the internal address.
+- `docs/LAUNCH.md`: owner decisions (hosting, region, SMTP, AI DPA, monitoring, billing, legal, SME) and go-live steps.
+- Security review: 1 medium, 4 low — fixed with regression tests.
+
+### Verification evidence (final run)
+| Check | Result |
+|---|---|
+| Lint / types | 0 errors |
+| Unit | **142/142** |
+| Database (pgTAP) | **160/160** (10 files) |
+| E2E (`E2E_WORKER=1`, `HEALTH_CHECK_TOKEN`) | **40/40**, two consecutive runs |
+| E2E against production containers (:3300) | public, workspace, CSP, review/knowledge flows passed |
+| `pnpm audit --prod` | no known vulnerabilities |
+
+### Added on request: bring-your-own AI key + all models
+Settings → AI (encrypted key, live model catalogue, defaults, members' model choice), model picker in every chat
+and in Draft with AI. First end-to-end coverage of successful AI replies and drafts via a mock Anthropic API.
+Security review: 2 medium, 3 low — fixed. Totals now: unit 156, pgTAP 171, e2e 42 (two consecutive runs).
+
+### Added on request: multiple AI providers
+Anthropic, OpenAI, Google Gemini, OpenRouter, Mistral, Groq, DeepSeek and xAI keys in Settings → AI; every model
+from every connected provider in one grouped Model menu (chat and Draft with AI). E2E covers four providers via the
+mock API (chat replies, JSON drafting, key rejection, removal). Not yet exercised against the real provider APIs —
+needs real keys (each provider's model listing and chat endpoint follow their published OpenAI-compatible APIs).
+
+### Academic agent enhancement — Stage A (2026-12-01)
+Runtime SKILL.md + loader for all 7 agents; typed tool registry and tool loop (Anthropic + OpenAI-compatible);
+deterministic academic tools; real PDF/DOCX/XLSX engine with validation, private storage, library and authorised
+downloads; export any answer; real cross-agent consultation; chat UI (activity, file cards, starters, live history).
+Fixed: duplicated message / endless "Thinking…" with reasoning-only models; History not updating. Security review
+GF-M1/M2/L1/L2 fixed, L3 accepted. Tests: unit 186, pgTAP 192, e2e 45 (×2). Details: ACADEMIC-AGENT-ENHANCEMENT.md.
+Open: Stage B list in that document. One pgTAP run printed FAIL without a failing assertion; not reproducible in 4
+reruns — watch in CI.
+
+### Blocked on owner decisions
+See docs/LAUNCH.md §1 (D1–D10). No deployment has been performed.
+
 ## Phase 5 — Localhost readiness & hardening · ✅ Complete for local use (2026-12-01, branch `phase-5`)
 
 ### Delivered

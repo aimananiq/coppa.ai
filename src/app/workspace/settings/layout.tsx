@@ -9,6 +9,7 @@ export default async function SettingsLayout({ children }: LayoutProps<"/workspa
         <h1 className="text-2xl font-semibold tracking-tight">{t("settings.title")}</h1>
         <nav aria-label={t("nav.settings")} className="flex flex-wrap gap-1">
           <NavLink href="/workspace/settings" exact>{t("settings.members")}</NavLink>
+          <NavLink href="/workspace/settings/ai">{t("settings.ai")}</NavLink>
           <NavLink href="/workspace/settings/rulesets">{t("settings.rulesets")}</NavLink>
           <NavLink href="/workspace/settings/templates">{t("settings.templates")}</NavLink>
           <NavLink href="/workspace/settings/knowledge">{t("settings.knowledge")}</NavLink>

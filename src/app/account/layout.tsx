@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/app/logo";
+import { NavLink } from "@/components/app/nav-link";
 import { requireUser } from "@/lib/auth/dal";
 
 /** Account pages live outside the workspace gate so they stay reachable when policy requires setup. */
@@ -16,7 +17,11 @@ export default async function AccountLayout({ children }: LayoutProps<"/account"
           <ArrowLeft className="size-4" aria-hidden /> Back to workspace
         </Link>
       </div>
-      <h1 className="text-2xl font-semibold tracking-tight">Account security</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Your account</h1>
+      <nav aria-label="Account" className="flex flex-wrap gap-1">
+        <NavLink href="/account/security">Security</NavLink>
+        <NavLink href="/account/privacy">Your data</NavLink>
+      </nav>
       {children}
     </main>
   );

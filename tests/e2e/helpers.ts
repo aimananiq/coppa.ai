@@ -45,3 +45,23 @@ export function totp(base32Secret: string, at = Date.now()): string {
   const n = ((h[o]! & 0x7f) << 24) | (h[o + 1]! << 16) | (h[o + 2]! << 8) | h[o + 3]!;
   return String(n % 1_000_000).padStart(6, "0");
 }
+
+const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55324";
+
+/** Wait for an email to `to` whose subject contains `subject` in local Mailpit; returns its plain text. */
+export async function waitForMail(to: string, subject: string, timeoutMs = 15_000): Promise<string> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
+    if (res.ok) {
+      const body = (await res.json()) as { messages: Array<{ ID: string; Subject: string }> };
+      const hit = body.messages.find((m) => m.Subject.includes(subject));
+      if (hit) {
+        const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${hit.ID}`)).json()) as { Text: string };
+        return msg.Text;
+      }
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`No email to ${to} with subject containing "${subject}"`);
+}

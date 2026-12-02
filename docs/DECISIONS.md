@@ -91,3 +91,58 @@ require 2FA for owners/admins; `has_role()` withholds owner/admin rights from aa
 only an aal2 owner can change it. The setup page lives at `/account/security`, outside the workspace gate.
 **Consequences:** Server-action redirects render inside the POST (no proxy pass), so checks must live in the DAL —
 found by e2e. Recovery codes are not implemented (Supabase TOTP has none); owners should enrol two authenticators.
+
+## ADR-017 Email over standard SMTP via the job queue (2026-12-01) — Accepted
+**Decision:** nodemailer SMTP (provider-neutral; Mailpit locally), queued on BullMQ with retries and an inline
+fallback; notifications never block or fail the user's action. Templates are plain text + escaped HTML; links use
+`NEXT_PUBLIC_APP_URL`. **Consequences:** Choosing a provider is configuration only (LAUNCH.md D4).
+
+## ADR-018 Account deletion keeps institutional records (2026-12-01) — Accepted
+**Decision:** Deleting a user removes login, profile, memberships and private conversations; references in
+institutional records become NULL ("Former member"). Guards allow only nulling references to deleted users.
+The sole owner cannot be deleted (DB trigger, with row lock). **Consequences:** Records remain auditable for
+accreditation while personal identity is erased; export (`/api/account/export`) serves access requests.
+
+## ADR-019 Bring-your-own AI key per institution; live model catalogue (2026-12-01) — Accepted
+**Context:** Institutions should use and pay for their own Anthropic account, and pick any model.
+**Decision:** Owners/admins save a key in Settings → AI; it is verified via the Models API, encrypted with
+AES-256-GCM (server-only `COPPA_ENCRYPTION_KEY`, AAD = institution id, rotation via `…_PREVIOUS` + `pnpm ai:reseal`)
+and readable only by the server (service role, after membership checks). The model list is the key's live Models
+API result (retired excluded); each request sends only parameters the model declares (effort levels, max tokens,
+structured outputs; server fallbacks only where supported). Members choose a model per chat unless an owner turns
+that off. The operator's `ANTHROPIC_API_KEY` serves institutions without a key only in development or with
+`COPPA_ALLOW_ENV_AI_KEY=true` (+ optional `COPPA_ENV_MODELS` allowlist). In production keys may only be sent to
+`https://api.anthropic.com` (or loopback for tests). **Consequences:** No hard-coded model list to maintain;
+losing `COPPA_ENCRYPTION_KEY` means owners re-enter keys.
+
+## ADR-020 Multiple AI providers; one model picker (2026-12-01) — Accepted
+**Context:** Institutions want to choose models from several vendors, not only Anthropic.
+**Decision:** Eight providers: Anthropic (official Anthropic SDK) and OpenAI, Google Gemini, OpenRouter, Mistral,
+Groq, DeepSeek, xAI through their OpenAI-compatible APIs with the official `openai` SDK (one adapter,
+`src/lib/ai/openai-compatible.ts`). Base URLs are fixed in `src/lib/ai/providers.ts` — no user-supplied endpoints —
+and may be overridden only to loopback in production (test doubles). One encrypted key per (institution, provider)
+(AAD binds institution and provider). Models are referenced as `<provider>:<model id>`; each provider's live model
+list (non-chat models filtered out) feeds one grouped Model menu in every chat and in Draft with AI. Non-Anthropic
+structured drafting uses JSON mode plus the schema in the prompt, then Zod validation. **Consequences:** Adding an
+OpenAI-compatible provider is a registry entry; Anthropic-only features (effort, server fallbacks) apply only to
+Claude models; data leaves to whichever provider the user picks (PDPA/DPA: owner decision D5).
+
+## ADR-021 Erase a user's generated files with the service role on account deletion (2026-12-01) — Accepted
+**Context:** Generated files are private to their creator, but RLS (and Postgres applying SELECT policies to
+DELETE … WHERE) hides files in institutions the user has left, so a user-scoped delete cannot erase them (GF-M2).
+**Decision:** After re-authentication and the sole-owner check, account deletion lists `generated_files` rows with
+`created_by = caller` using the service client and removes only paths under `<institution>/<caller>/` from the
+`generated` bucket, before deleting the auth user. **Consequences:** One more reviewed service-client use (CLAUDE.md
+rule 4); covered by the phase6 e2e test that checks the object is gone.
+
+## ADR-022 Tool-using academic agents, runtime skills and an in-process document engine (2026-12-01) — Accepted
+**Context:** Agents must calculate, validate, look up records and produce real files instead of describing them.
+**Decision:** (1) Runtime skills: `src/lib/agents/skills/<id>/SKILL.md` (YAML front matter validated with Zod; body
+injected into the system prompt; cached by mtime, a broken edit keeps the last good version). (2) A provider-neutral
+tool loop (`engine.server.ts`) over Anthropic tool use and OpenAI-compatible function calling, with Zod-validated
+inputs, the agent's SKILL.md tool allowlist, budgets (8 rounds, 6 calls per round, 3 files and 2 consultations per
+reply) and a tool-less retry for models that reject tools. (3) `consult_specialist` makes a real, tool-less,
+one-level call to another agent. (4) Documents: pdfmake (pure JS, no Chromium in production images) for PDF, the
+existing docx/ExcelJS exporters for DOCX/XLSX; every file is validated (signature, pages, extractable text) before it
+is stored in the private `generated` bucket and shown. **Consequences:** Rendering runs in-process, bounded by size
+caps (150k characters, long-word breaking); moving it to the worker is a follow-up if load requires it.

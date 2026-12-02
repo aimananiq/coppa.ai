@@ -1,0 +1,46 @@
+import { z } from "zod";
+import { getActiveMembership, getCurrentUser, mfaPending } from "@/lib/auth/dal";
+import { jsonError } from "@/lib/http/errors";
+import { createClient } from "@/lib/supabase/server";
+import { CONTENT_TYPES, safeFileName, type GeneratedFormat } from "@/lib/document-generation/schema";
+import { GENERATED_BUCKET } from "@/lib/document-generation/service.server";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Authorised download of a generated file. RLS limits the row and the storage object to their creator (while a
+ * member of the institution); bytes are streamed through the app so no reusable public link exists.
+ */
+export async function GET(request: Request, ctx: RouteContext<"/api/files/[fileId]">) {
+  const { fileId } = await ctx.params;
+  if (!z.uuid().safeParse(fileId).success) return jsonError(404, "not_found", "File not found.");
+  const user = await getCurrentUser();
+  if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
+  const membership = await getActiveMembership();
+  if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
+
+  const supabase = await createClient();
+  const { data: file } = await supabase
+    .from("generated_files")
+    .select("id, title, format, storage_path, size_bytes")
+    .eq("id", fileId)
+    .eq("institution_id", membership.institutionId)
+    .maybeSingle();
+  if (!file) return jsonError(404, "not_found", "File not found.");
+  const { data: blob, error } = await supabase.storage.from(GENERATED_BUCKET).download(file.storage_path);
+  if (error || !blob) return jsonError(404, "not_found", "File content is missing.");
+
+  const format = file.format as GeneratedFormat;
+  const inline = new URL(request.url).searchParams.get("inline") === "1" && format === "pdf";
+  const name = safeFileName(file.title, format);
+  return new Response(blob.stream(), {
+    headers: {
+      "Content-Type": CONTENT_TYPES[format],
+      "Content-Length": String(blob.size),
+      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

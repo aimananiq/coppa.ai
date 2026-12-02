@@ -16,6 +16,9 @@ import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
 import { checkDocument } from "@/lib/templates/checks";
 import { templateDefinitionSchema } from "@/lib/templates/schema";
+import { loadAiConfig, modelsForRole } from "@/lib/ai/config.server";
+import { toModelChoices } from "@/lib/ai/model-choices";
+import { chooseModel } from "@/lib/ai/models";
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
@@ -57,6 +60,8 @@ export default async function DocumentPage({ params }: PageProps<"/workspace/doc
     createdAt: r.created_at,
   }));
 
+  const loadedAi = await loadAiConfig(supabase, membership.institutionId);
+  const aiConfig = { ...loadedAi, models: modelsForRole(loadedAi, membership.role) };
   const definition = doc.template ? templateDefinitionSchema.safeParse(doc.template.definition) : null;
   const findings =
     definition?.success && current?.content
@@ -121,7 +126,14 @@ export default async function DocumentPage({ params }: PageProps<"/workspace/doc
           isAuthorOrSubmitter={doc.created_by === user.id || doc.submitted_by === user.id || editedByMe}
           history={history}
         />
-        {canEdit && can(membership.role, "agents.use") && <AiDraftPanel documentId={doc.id} agentName={getAgent(specialist).codename} />}
+        {canEdit && can(membership.role, "agents.use") && (
+          <AiDraftPanel
+            documentId={doc.id}
+            agentName={getAgent(specialist).codename}
+            models={toModelChoices(aiConfig.models.filter((m) => m.structuredOutputs))}
+            initialModel={chooseModel(aiConfig.models.filter((m) => m.structuredOutputs), null, aiConfig.defaultModel)}
+          />
+        )}
         <div className="rounded-xl border bg-card p-4">
           <p className="font-medium">Discuss with {getAgent(specialist).codename}</p>
           <p className="mt-1 text-muted-foreground">{getAgent(specialist).title}{doc.course ? `, with ${doc.course.code} as context` : ""}.</p>

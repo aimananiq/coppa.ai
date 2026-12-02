@@ -14,7 +14,7 @@ pnpm dev:all        # Next.js dev server (http://localhost:3000) + worker, prefi
 |---|---|
 | App | http://localhost:3000 |
 | Supabase Studio | http://127.0.0.1:55323 |
-| Mailpit (auth emails) | http://127.0.0.1:55324 |
+| Mailpit (all emails: auth, invitations, alerts, reviews) | http://127.0.0.1:55324 |
 | Demo logins (after seed) | owner@ / qa@ / leader@ / lecturer@demo.local · password `coppa-demo-2026` |
 | Deep health | `curl 'http://localhost:3000/api/health?deep=1'` (open in dev; needs `HEALTH_CHECK_TOKEN` in production) |
 | Backups | `pnpm db:backup` → `./backups/schema-*.sql`, `data-*.sql` (git-ignored; may contain personal data) |
@@ -22,6 +22,14 @@ pnpm dev:all        # Next.js dev server (http://localhost:3000) + worker, prefi
 
 Local auth has email confirmation disabled (`supabase/config.toml`), so sign-up logs you in directly. TOTP 2FA is
 enabled locally. Add `ANTHROPIC_API_KEY` to `.env.local` for live agents.
+
+### Production containers locally
+```bash
+WEB_PORT=3300 docker compose --env-file .env.local --profile app up -d --build   # web on :3300 + worker
+E2E_PORT=3300 E2E_WORKER=1 pnpm exec playwright test tests/e2e/workspace.spec.ts   # optional check
+docker compose --profile app stop web worker
+```
+Containers reach local Supabase/Mailpit via `host.docker.internal` (`SUPABASE_INTERNAL_URL`).
 
 ### Troubleshooting
 - *Docker is not running* → start Docker Desktop or `colima start`.

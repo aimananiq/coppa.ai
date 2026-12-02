@@ -1,4 +1,5 @@
 "use client";
+import { ModelOptions, type ModelChoice } from "@/components/ai/model-options";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
@@ -16,9 +17,20 @@ interface DraftResponse {
 }
 
 /** Ask the document's specialist agent for a structured draft, preview it, then apply as a new version. */
-export function AiDraftPanel({ documentId, agentName }: { documentId: string; agentName: string }) {
+export function AiDraftPanel({
+  documentId,
+  agentName,
+  models = [],
+  initialModel = null,
+}: {
+  documentId: string;
+  agentName: string;
+  models?: ModelChoice[];
+  initialModel?: string | null;
+}) {
   const router = useRouter();
   const [instructions, setInstructions] = useState("");
+  const [model, setModel] = useState<string | null>(initialModel ?? models[0]?.id ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftResponse | null>(null);
@@ -32,7 +44,7 @@ export function AiDraftPanel({ documentId, agentName }: { documentId: string; ag
       const res = await fetch(`/api/documents/${documentId}/draft`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ instructions: instructions.trim() || undefined }),
+        body: JSON.stringify({ instructions: instructions.trim() || undefined, model: model ?? undefined }),
       });
       const body = (await res.json()) as DraftResponse & { error?: { message: string } };
       if (!res.ok) setError(body.error?.message ?? `Request failed (${res.status})`);
@@ -79,6 +91,14 @@ export function AiDraftPanel({ documentId, agentName }: { documentId: string; ag
           className="min-h-20 text-sm"
         />
       </div>
+      {models.length > 0 && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="draft-model">Model</Label>
+          <select id="draft-model" value={model ?? ""} onChange={(e) => setModel(e.target.value)} className="h-8 rounded-lg border bg-background px-2 text-sm">
+            <ModelOptions models={models} />
+          </select>
+        </div>
+      )}
       <Button type="button" onClick={generate} disabled={loading}>
         {loading ? "Drafting… (this can take a minute)" : "Generate draft"}
       </Button>

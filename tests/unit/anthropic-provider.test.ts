@@ -108,3 +108,43 @@ describe("AnthropicProvider.generateStructured", () => {
     expect(await provider.generateStructured({ system: "S", prompt: "P", schema })).toMatchObject({ ok: false, reason: "invalid_output" });
   });
 });
+
+describe("AnthropicProvider tool loop", () => {
+  beforeEach(() => {
+    calls.length = 0;
+    deltas = ["Let me calculate."];
+  });
+
+  it("returns tool calls with the raw blocks (thinking signature kept) and sends tools", async () => {
+    const raw = [
+      { type: "thinking", thinking: "plan", signature: "sig-123" },
+      { type: "text", text: "Let me calculate." },
+      { type: "tool_use", id: "tu_1", name: "calculate_slt", input: { credits: 3 } },
+    ];
+    final = { stop_reason: "tool_use", model: "claude-opus-5-5", content: raw, usage: { input_tokens: 5, output_tokens: 7 } };
+    const provider = new AnthropicProvider({ apiKey: "test", model: "claude-opus-5-5", effort: null });
+    const events = (await collect(
+      provider.streamChat({ system: "SYS", messages: [{ role: "user", content: "SLT?" }], tools: [{ name: "calculate_slt", description: "d", inputSchema: { type: "object" } }] }),
+    )) as Array<Record<string, unknown>>;
+    expect(calls[0]!.params.tools).toEqual([{ name: "calculate_slt", description: "d", input_schema: { type: "object" } }]);
+    const tc = events.find((e) => e.type === "tool_calls") as { calls: unknown[]; assistant: { providerData: unknown } };
+    expect(tc.calls).toEqual([{ id: "tu_1", name: "calculate_slt", input: { credits: 3 } }]);
+    expect(tc.assistant.providerData).toBe(raw);
+  });
+
+  it("maps the loop back to Anthropic messages: raw assistant blocks, merged tool_result turn", async () => {
+    const { toAnthropicMessages } = await import("@/lib/ai/anthropic");
+    const raw = [{ type: "thinking", thinking: "p", signature: "s" }, { type: "tool_use", id: "a", name: "x", input: {} }, { type: "tool_use", id: "b", name: "y", input: {} }];
+    const msgs = toAnthropicMessages([
+      { role: "user", content: "q" },
+      { role: "assistant", content: "", toolCalls: [], providerData: raw },
+      { role: "tool", toolCallId: "a", name: "x", content: "1" },
+      { role: "tool", toolCallId: "b", name: "y", content: "boom", isError: true },
+    ]);
+    expect(msgs).toEqual([
+      { role: "user", content: "q" },
+      { role: "assistant", content: raw },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "a", content: "1" }, { type: "tool_result", tool_use_id: "b", content: "boom", is_error: true }] },
+    ]);
+  });
+});

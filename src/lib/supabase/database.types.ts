@@ -129,14 +129,14 @@ isOneToOne: false
                   ]
                 },"conversations": {
                   Row: {
-                    "agent_id": string,"course_id": string | null,"created_at": string,"id": string,"institution_id": string,"title": string,"updated_at": string,"user_id": string
+                    "agent_id": string,"course_id": string | null,"created_at": string,"id": string,"institution_id": string,"model": string | null,"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id": string,"title"?: string,"updated_at"?: string,"user_id": string
+                    "agent_id": string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id": string,"model"?: string | null,"title"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "agent_id"?: string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "agent_id"?: string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"institution_id"?: string,"model"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -259,14 +259,14 @@ isOneToOne: false
                   ]
                 },"document_versions": {
                   Row: {
-                    "content": NonNullable<Json>,"created_at": string,"created_by": string,"document_id": string,"id": string,"institution_id": string,"ruleset_id": string | null,"template_id": string | null,"version": number
+                    "content": NonNullable<Json>,"created_at": string,"created_by": string | null,"document_id": string,"id": string,"institution_id": string,"ruleset_id": string | null,"template_id": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "content": NonNullable<Json>,"created_at"?: string,"created_by": string,"document_id": string,"id"?: string,"institution_id": string,"ruleset_id"?: string | null,"template_id"?: string | null,"version": number
+                    "content": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"document_id": string,"id"?: string,"institution_id": string,"ruleset_id"?: string | null,"template_id"?: string | null,"version": number
                   }
                   Update: {
-                    "content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string,"document_id"?: string,"id"?: string,"institution_id"?: string,"ruleset_id"?: string | null,"template_id"?: string | null,"version"?: number
+                    "content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"document_id"?: string,"id"?: string,"institution_id"?: string,"ruleset_id"?: string | null,"template_id"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -297,14 +297,14 @@ isOneToOne: false
                   ]
                 },"documents": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"approved_version": number | null,"course_id": string | null,"created_at": string,"created_by": string,"current_version": number,"doc_type": string,"id": string,"institution_id": string,"status": Database["public"]['Enums']["record_status"],"submitted_at": string | null,"submitted_by": string | null,"template_id": string | null,"title": string,"updated_at": string
+                    "approved_at": string | null,"approved_by": string | null,"approved_version": number | null,"course_id": string | null,"created_at": string,"created_by": string | null,"current_version": number,"doc_type": string,"id": string,"institution_id": string,"status": Database["public"]['Enums']["record_status"],"submitted_at": string | null,"submitted_by": string | null,"template_id": string | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"course_id"?: string | null,"created_at"?: string,"created_by": string,"current_version"?: number,"doc_type": string,"id"?: string,"institution_id": string,"status"?: Database["public"]['Enums']["record_status"],"submitted_at"?: string | null,"submitted_by"?: string | null,"template_id"?: string | null,"title": string,"updated_at"?: string
+                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"course_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"current_version"?: number,"doc_type": string,"id"?: string,"institution_id": string,"status"?: Database["public"]['Enums']["record_status"],"submitted_at"?: string | null,"submitted_by"?: string | null,"template_id"?: string | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"course_id"?: string | null,"created_at"?: string,"created_by"?: string,"current_version"?: number,"doc_type"?: string,"id"?: string,"institution_id"?: string,"status"?: Database["public"]['Enums']["record_status"],"submitted_at"?: string | null,"submitted_by"?: string | null,"template_id"?: string | null,"title"?: string,"updated_at"?: string
+                    "approved_at"?: string | null,"approved_by"?: string | null,"approved_version"?: number | null,"course_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"current_version"?: number,"doc_type"?: string,"id"?: string,"institution_id"?: string,"status"?: Database["public"]['Enums']["record_status"],"submitted_at"?: string | null,"submitted_by"?: string | null,"template_id"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -327,16 +327,102 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"institutions": {
+                },"generated_files": {
                   Row: {
-                    "active_ruleset_id": string | null,"created_at": string,"created_by": string,"id": string,"name": string,"require_mfa_admins": boolean,"slug": string,"updated_at": string
+                    "agent_id": string | null,"conversation_id": string | null,"created_at": string,"created_by": string,"document_type": string | null,"format": string,"id": string,"institution_id": string,"language": string | null,"page_count": number | null,"sha256": string,"size_bytes": number,"source": string,"storage_path": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"require_mfa_admins"?: boolean,"slug": string,"updated_at"?: string
+                    "agent_id"?: string | null,"conversation_id"?: string | null,"created_at"?: string,"created_by": string,"document_type"?: string | null,"format": string,"id"?: string,"institution_id": string,"language"?: string | null,"page_count"?: number | null,"sha256": string,"size_bytes": number,"source"?: string,"storage_path": string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"require_mfa_admins"?: boolean,"slug"?: string,"updated_at"?: string
+                    "agent_id"?: string | null,"conversation_id"?: string | null,"created_at"?: string,"created_by"?: string,"document_type"?: string | null,"format"?: string,"id"?: string,"institution_id"?: string,"language"?: string | null,"page_count"?: number | null,"sha256"?: string,"size_bytes"?: number,"source"?: string,"storage_path"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "generated_files_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "generated_files_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"institution_ai_providers": {
+                  Row: {
+                    "institution_id": string,"key_last4": string | null,"models": NonNullable<Json>,"models_refreshed_at": string | null,"provider": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "institution_id": string,"key_last4"?: string | null,"models"?: NonNullable<Json>,"models_refreshed_at"?: string | null,"provider": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "institution_id"?: string,"key_last4"?: string | null,"models"?: NonNullable<Json>,"models_refreshed_at"?: string | null,"provider"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "institution_ai_providers_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"institution_ai_secrets": {
+                  Row: {
+                    "encrypted_key": string,"institution_id": string,"provider": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "encrypted_key": string,"institution_id": string,"provider": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "encrypted_key"?: string,"institution_id"?: string,"provider"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "institution_ai_secrets_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"institution_ai_settings": {
+                  Row: {
+                    "default_model": string | null,"effort": string | null,"institution_id": string,"member_model_choice": boolean,"provider": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "default_model"?: string | null,"effort"?: string | null,"institution_id": string,"member_model_choice"?: boolean,"provider"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "default_model"?: string | null,"effort"?: string | null,"institution_id"?: string,"member_model_choice"?: boolean,"provider"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "institution_ai_settings_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: true
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"institutions": {
+                  Row: {
+                    "active_ruleset_id": string | null,"created_at": string,"created_by": string | null,"id": string,"name": string,"require_mfa_admins": boolean,"slug": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"require_mfa_admins"?: boolean,"slug": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "active_ruleset_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"require_mfa_admins"?: boolean,"slug"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -349,14 +435,14 @@ isOneToOne: false
                   ]
                 },"invitations": {
                   Row: {
-                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"institution_id": string,"invited_by": string,"role": Database["public"]['Enums']["app_role"],"token_hash": string
+                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"institution_id": string,"invited_by": string | null,"role": Database["public"]['Enums']["app_role"],"token_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"institution_id": string,"invited_by": string,"role"?: Database["public"]['Enums']["app_role"],"token_hash": string
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"institution_id": string,"invited_by"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"token_hash": string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"institution_id"?: string,"invited_by"?: string,"role"?: Database["public"]['Enums']["app_role"],"token_hash"?: string
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"institution_id"?: string,"invited_by"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"token_hash"?: string
                   }
                   Relationships: [
                     {
@@ -415,14 +501,14 @@ isOneToOne: false
                   ]
                 },"knowledge_sources": {
                   Row: {
-                    "chunk_count": number,"created_at": string,"error": string | null,"file_name": string,"id": string,"institution_id": string,"mime_type": string,"size_bytes": number,"status": string,"storage_path": string,"title": string,"updated_at": string,"uploaded_by": string
+                    "chunk_count": number,"created_at": string,"error": string | null,"file_name": string,"id": string,"institution_id": string,"mime_type": string,"size_bytes": number,"status": string,"storage_path": string,"title": string,"updated_at": string,"uploaded_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "chunk_count"?: number,"created_at"?: string,"error"?: string | null,"file_name": string,"id"?: string,"institution_id": string,"mime_type": string,"size_bytes": number,"status"?: string,"storage_path": string,"title": string,"updated_at"?: string,"uploaded_by": string
+                    "chunk_count"?: number,"created_at"?: string,"error"?: string | null,"file_name": string,"id"?: string,"institution_id": string,"mime_type": string,"size_bytes": number,"status"?: string,"storage_path": string,"title": string,"updated_at"?: string,"uploaded_by"?: string | null
                   }
                   Update: {
-                    "chunk_count"?: number,"created_at"?: string,"error"?: string | null,"file_name"?: string,"id"?: string,"institution_id"?: string,"mime_type"?: string,"size_bytes"?: number,"status"?: string,"storage_path"?: string,"title"?: string,"updated_at"?: string,"uploaded_by"?: string
+                    "chunk_count"?: number,"created_at"?: string,"error"?: string | null,"file_name"?: string,"id"?: string,"institution_id"?: string,"mime_type"?: string,"size_bytes"?: number,"status"?: string,"storage_path"?: string,"title"?: string,"updated_at"?: string,"uploaded_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -577,6 +663,9 @@ isOneToOne: false
 "can_edit_document":
 { Args: { "p_doc": string }; Returns: boolean
                            },
+"can_reset_mfa":
+{ Args: { "p_target": string }; Returns: boolean
+                           },
 "comment_document":
 { Args: { "p_comment": string,"p_doc": string }; Returns: undefined
                            },
@@ -595,8 +684,14 @@ isOneToOne: false
 "is_member":
 { Args: { "target_institution": string }; Returns: boolean
                            },
+"mfa_satisfied":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "replace_course_mappings":
 { Args: { "p_course": string,"p_pairs": Json }; Returns: number
+                           },
+"require_mfa_satisfied":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "review_document":
 { Args: { "p_comment"?: string,"p_decision": string,"p_doc": string,"p_version": number }; Returns: undefined
@@ -614,6 +709,9 @@ isOneToOne: false
                            },
 "try_uuid":
 { Args: { "value": string }; Returns: string
+                           },
+"user_gone":
+{ Args: { "p_user": string }; Returns: boolean
                            },
 "verify_ruleset":
 { Args: { "p_ruleset": string }; Returns: undefined

@@ -8,6 +8,7 @@ export const en = {
   "nav.dashboard": "Dashboard",
   "nav.curriculum": "Curriculum",
   "nav.documents": "Documents",
+  "nav.files": "Generated files",
   "nav.settings": "Settings",
   "nav.agents": "Agents",
   "nav.newInstitution": "New institution",
@@ -22,6 +23,7 @@ export const en = {
   "settings.knowledge": "Knowledge",
   "settings.audit": "Audit log",
   "settings.security": "Security",
+  "settings.ai": "AI",
   "landing.eyebrow": "AI Academic Compliance System",
   "landing.title": "Curriculum documents, drafted with rigour.",
   "landing.lead":
@@ -84,6 +86,7 @@ export const ms = {
   "nav.dashboard": "Papan pemuka",
   "nav.curriculum": "Kurikulum",
   "nav.documents": "Dokumen",
+  "nav.files": "Fail dijana",
   "nav.settings": "Tetapan",
   "nav.agents": "Ejen",
   "nav.newInstitution": "Institusi baharu",
@@ -98,6 +101,7 @@ export const ms = {
   "settings.knowledge": "Pangkalan pengetahuan",
   "settings.audit": "Log audit",
   "settings.security": "Keselamatan",
+  "settings.ai": "AI",
   "landing.eyebrow": "Sistem Pematuhan Akademik AI",
   "landing.title": "Dokumen kurikulum, digubal dengan teliti.",
   "landing.lead":

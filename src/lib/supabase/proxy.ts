@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeRedirectPath } from "@/lib/http/safe-redirect";
+import { supabaseServerUrl } from "@/lib/env";
 
 const PROTECTED_PREFIXES = ["/workspace"];
 /** Reachable while a two-factor challenge is pending. */
@@ -15,7 +16,7 @@ const AUTH_PAGES = ["/login", "/signup"];
 export async function updateSession(request: NextRequest, requestHeaders: Headers = new Headers(request.headers)) {
   const next = () => NextResponse.next({ request: { headers: requestHeaders } });
   let response = next();
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = supabaseServerUrl() || undefined;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
     return response; // Not configured: pages render a setup notice.

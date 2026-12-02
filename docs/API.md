@@ -7,7 +7,9 @@ Public. `200 { status: "ok", service, checks: { supabaseConfigured, aiConfigured
 
 ## POST `/api/agents/:agentId/chat`
 Stream a reply from a runtime agent. `agentId ∈ jarvis|jebat|kasturi|lekir|bendahara|lekiu|tuah`.
-- Body: `{ message: string (1–8000), conversationId?: uuid, courseId?: uuid }` — `courseId` applies when starting a
+- Body: `{ message: string (1–8000), conversationId?: uuid, courseId?: uuid, model?: "<provider>:<model id>" }` —
+  `model` must be one of the models this role may use (Settings → AI; legacy bare ids mean Anthropic); it is
+  remembered on the conversation. Header `X-Model` reports it. — `courseId` applies when starting a
   conversation (must belong to the active institution; 404 course_not_found otherwise) and is stored on it.
 - 200: `text/plain` stream. Headers: `X-Conversation-Id`, `X-Agent-Id` (responding agent — may differ from
   `:agentId` when JARVIS delegates), `X-Agent-Name`, `X-Sources` (base64url JSON `[{label, sourceId, title}]` of
@@ -85,6 +87,7 @@ All Phase 1 actions return `{ ok: true, message? } | { ok: false, error }`, chec
 | `approveDocument` / `requestChanges` | documentId, comment (required for changes) | RPC `review_document`; reviewer roles; not author/submitter |
 | `addReviewComment` | documentId, comment | RPC `comment_document`; any member |
 | `deleteKnowledgeSource` / `retryKnowledgeSource` | id | `knowledge.manage` |
+| `saveAiKey` / `refreshAiModels` / `saveAiPreferences` / `removeAiKey` | provider, apiKey / provider / defaultModel, effort, memberModelChoice / provider | `institution.manage` (owner/admin); key verified via Models API, encrypted, never returned |
 | `createCqiReport` | offeringId | `documents.create`; QA-review document pre-filled with attainment facts |
 | `deleteOffering` | offeringId | `documents.approve` roles |
 | `setLocale` | locale (`en`/`ms`) | Sets `coppa_locale` cookie |

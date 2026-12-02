@@ -10,10 +10,12 @@ import type { Database } from "@/lib/supabase/database.types";
 import { getRedis } from "@/lib/queue/connection";
 import { QUEUE_NAMES, exportJobSchema, exportStoragePath, type ExportJobData, type KnowledgeJobData } from "@/lib/queue/jobs";
 import { processKnowledge } from "./knowledge";
+import { deliver } from "@/lib/mail/transport";
+import { mailJobSchema, type MailJobData } from "@/lib/queue/jobs";
 import { log } from "@/lib/log";
 import { EXPORT_CONTENT_TYPES, renderExport, toExportDocument } from "@/lib/export/build";
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const url = process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const secret = process.env.SUPABASE_SECRET_KEY;
 if (!url || !secret) {
   log.error("worker.config_missing", { required: ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY"] });
@@ -81,10 +83,16 @@ const knowledgeWorker = new Worker<KnowledgeJobData>(QUEUE_NAMES.knowledge, (job
 knowledgeWorker.on("failed", (job, err) => log.error("worker.knowledge_failed", { jobId: job?.id, err }));
 knowledgeWorker.on("completed", (job, result) => log.info("worker.knowledge_ready", { jobId: job.id, chunks: result.chunks }));
 
+const mailWorker = new Worker<MailJobData>(QUEUE_NAMES.mail, async (job) => void (await deliver(mailJobSchema.parse(job.data))), {
+  connection: getRedis(),
+  concurrency: 4,
+});
+mailWorker.on("failed", (job, err) => log.error("worker.mail_failed", { jobId: job?.id, attempt: job?.attemptsMade, err }));
+
 async function shutdown() {
-  await Promise.all([worker.close(), knowledgeWorker.close()]);
+  await Promise.all([worker.close(), knowledgeWorker.close(), mailWorker.close()]);
   process.exit(0);
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
-log.info("worker.started", { queues: [QUEUE_NAMES.exports, QUEUE_NAMES.knowledge] });
+log.info("worker.started", { queues: [QUEUE_NAMES.exports, QUEUE_NAMES.knowledge, QUEUE_NAMES.mail] });

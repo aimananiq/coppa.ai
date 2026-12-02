@@ -8,7 +8,7 @@ import { createInvitation, type InviteResult } from "@/lib/actions/members";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ROLE_LABELS, type Role } from "@/lib/rbac/roles";
 
-export function InviteForm({ assignableRoles }: { assignableRoles: Role[] }) {
+export function InviteForm({ assignableRoles, mailEnabled }: { assignableRoles: Role[]; mailEnabled: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState<InviteResult | null, FormData>(createInvitation, null);
   const [copied, setCopied] = useState(false);
@@ -45,11 +45,16 @@ export function InviteForm({ assignableRoles }: { assignableRoles: Role[] }) {
           </select>
         </div>
         <Button type="submit" disabled={pending || !hydrated}>{pending ? "Creating…" : "Create invitation"}</Button>
+        {mailEnabled && (
+          <label className="flex items-center gap-2 text-sm sm:col-span-3">
+            <input type="checkbox" name="sendEmail" defaultChecked /> Also send the invitation by email
+          </label>
+        )}
       </form>
       {state && !state.ok && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       {state?.ok && state.link && (
         <div role="status" className="grid gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
-          <p>{state.message} Share this link with them — it is shown only once and expires in 14 days.</p>
+          <p>{state.message} The link below is shown only once and expires in 14 days.</p>
           <div className="flex gap-2">
             <Input readOnly value={state.link} aria-label="Invitation link" onFocus={(e) => e.currentTarget.select()} />
             <Button

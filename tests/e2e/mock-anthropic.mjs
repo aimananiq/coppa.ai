@@ -1,0 +1,231 @@
+#!/usr/bin/env node
+/**
+ * Minimal Anthropic API stand-in for end-to-end tests (no real key or network needed).
+ * Implements: GET /v1/models, POST /v1/messages (SSE streaming and non-streaming JSON/structured output).
+ * A key is valid when it starts with "sk-ant-mock-valid". GET /__last returns the last /v1/messages body.
+ * Also stands in for OpenAI-compatible providers at /compat/<provider>/v1 (GET /models, POST /chat/completions,
+ * OpenRouter's GET /key); a compatible key is valid when it contains "mock-valid".
+ */
+import { createServer } from "node:http";
+
+const PORT = Number(process.env.MOCK_ANTHROPIC_PORT ?? 4010);
+const levels = (...l) => Object.fromEntries(["low", "medium", "high", "xhigh", "max"].map((k) => [k, { supported: l.includes(k) }]));
+const MODELS = [
+  { id: "claude-opus-5-5", display_name: "Claude Opus 5.5", created_at: "2026-10-01T00:00:00Z", max_tokens: 128000, effort: levels("low", "medium", "high", "xhigh", "max"), so: true },
+  { id: "claude-sonnet-5-5", display_name: "Claude Sonnet 5.5", created_at: "2026-09-01T00:00:00Z", max_tokens: 128000, effort: levels("low", "medium", "high", "xhigh", "max"), so: true },
+  { id: "claude-haiku-5-5", display_name: "Claude Haiku 5.5", created_at: "2026-08-01T00:00:00Z", max_tokens: 64000, effort: levels("low", "medium", "high"), so: true },
+  { id: "claude-fable-5-2", display_name: "Claude Fable 5.2", created_at: "2026-11-01T00:00:00Z", max_tokens: 128000, effort: levels("low", "medium", "high", "xhigh", "max"), so: true },
+  { id: "claude-haiku-4-5", display_name: "Claude Haiku 4.5", created_at: "2025-10-01T00:00:00Z", max_tokens: 64000, effort: null, so: false },
+  { id: "claude-sonnet-4-5", display_name: "Claude Sonnet 4.5", created_at: "2025-09-01T00:00:00Z", max_tokens: 64000, effort: null, so: true, lifecycle: "deprecated" },
+  { id: "claude-3-old", display_name: "Retired model", created_at: "2024-01-01T00:00:00Z", max_tokens: 4096, effort: null, so: false, lifecycle: "retired" },
+].map((m) => ({
+  type: "model",
+  id: m.id,
+  display_name: m.display_name,
+  created_at: m.created_at,
+  lifecycle: m.lifecycle ?? "active",
+  deprecated_at: null,
+  max_input_tokens: 1000000,
+  max_tokens: m.max_tokens,
+  capabilities: {
+    effort: m.effort ? { supported: true, ...m.effort } : { supported: false },
+    structured_outputs: { supported: m.so },
+    thinking: { supported: true, types: { adaptive: { supported: true } } },
+  },
+}));
+
+let last = null;
+const history = [];
+const remember = (entry, userText) => {
+  last = entry;
+  history.push({ ...entry, userText: String(userText ?? "") });
+  if (history.length > 500) history.shift();
+};
+
+const TABLE4_DOC = {
+  format: "pdf",
+  title: "Table 4 — Principles of Marketing (DBA 4123)",
+  documentType: "Table 4",
+  language: "en",
+  orientation: "landscape",
+  blocks: [
+    { type: "heading", level: 1, text: "Part A — Course identification" },
+    { type: "table", header: ["Field", "Entry"], rows: [["Course code", "DBA 4123"], ["Credit value", "3 [TO VERIFY: programme structure]"]] },
+    { type: "heading", level: 1, text: "Part B — Course learning outcomes" },
+    { type: "bulletList", items: ["CLO1: Explain core marketing concepts (C2)", "CLO2: Apply the marketing mix to a case (C3)"] },
+  ],
+};
+
+/**
+ * Deterministic "model" for tool loops: asked for a PDF → call generate_document; asked about SLT → calculate_slt;
+ * once a tool result is present → answer in text, quoting the result.
+ */
+function plan(userText, toolResult, toolsOffered) {
+  if (toolResult !== null) {
+    let parsed = null;
+    try { parsed = JSON.parse(toolResult); } catch { /* text result */ }
+    if (parsed?.fileName) return { text: `Your file **${parsed.fileName}** is ready (${parsed.pages} pages).` };
+    if (parsed && "expectedTotalHours" in parsed) return { text: `SLT total is ${parsed.activitiesTotalHours} hours; expected ${parsed.expectedTotalHours ?? "[TO VERIFY]"}.` };
+    return { text: `Tool result received: ${String(toolResult).slice(0, 80)}` };
+  }
+  if (toolsOffered && /\bpdf\b/i.test(userText)) return { tool: { name: "generate_document", input: TABLE4_DOC } };
+  if (toolsOffered && /\bslt\b/i.test(userText)) return { tool: { name: "calculate_slt", input: { credits: 3, activities: [{ name: "Lectures", hours: 28 }, { name: "Self study", hours: 92 }] } } };
+  return null;
+}
+const json = (res, status, body) => {
+  res.writeHead(status, { "content-type": "application/json", "request-id": "req_mock" });
+  res.end(JSON.stringify(body));
+};
+const authError = (res) => json(res, 401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } });
+
+const DRAFT = {
+  sections: [
+    { heading: "Course details", paragraphs: ["Mock course details."], bullets: [], table: null },
+    { heading: "Assessment plan", paragraphs: [], bullets: [], table: { header: ["Assessment", "Weight (%)", "CLOs assessed", "Week / timing"], rows: [["Quiz", "40", "CLO1", "W4"], ["Final", "60", "CLO1", "W15"]] } },
+    { heading: "Notes", paragraphs: ["Mock notes."], bullets: [], table: null },
+  ],
+  toVerify: ["Final exam weighting per faculty policy"],
+};
+
+const COMPAT_MODELS = {
+  openai: [
+    { id: "gpt-5.5", created: 1790000000, owned_by: "openai" },
+    { id: "gpt-5.5-mini", created: 1789000000, owned_by: "openai" },
+    { id: "text-embedding-3-large", created: 1700000000, owned_by: "openai" },
+    { id: "whisper-1", created: 1690000000, owned_by: "openai" },
+  ],
+  google: [
+    { id: "models/gemini-3-pro", display_name: "Gemini 3 Pro", owned_by: "google" },
+    { id: "models/gemini-3-flash", display_name: "Gemini 3 Flash", owned_by: "google" },
+    { id: "models/text-embedding-005", owned_by: "google" },
+  ],
+  openrouter: [
+    { id: "meta-llama/llama-4-maverick", name: "Meta: Llama 4 Maverick", created: 1780000000, architecture: { output_modalities: ["text"] } },
+    { id: "qwen/qwen3-max", name: "Qwen: Qwen3 Max", created: 1785000000, architecture: { output_modalities: ["text"] }, supported_parameters: ["tools", "max_tokens"] },
+    { id: "black-forest-labs/flux", name: "FLUX", created: 1785000000, architecture: { output_modalities: ["image"] } },
+  ],
+};
+
+function compat(req, res, url) {
+  const [, , provider, , ...rest] = url.pathname.split("/"); // /compat/<provider>/v1/<rest>
+  const path = rest.join("/");
+  const key = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+  if (!key.includes("mock-valid")) return json(res, 401, { error: { message: "Incorrect API key provided", type: "invalid_request_error", code: "invalid_api_key" } });
+  if (req.method === "GET" && path === "key") return json(res, 200, { data: { label: "mock", usage: 0 } });
+  if (req.method === "GET" && path === "models") {
+    return json(res, 200, { object: "list", data: (COMPAT_MODELS[provider] ?? [{ id: `${provider}-chat-1`, created: 1780000000 }]).map((m) => ({ object: "model", ...m })) });
+  }
+  if (req.method === "POST" && path === "chat/completions") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      const body = JSON.parse(raw);
+      const userText = [...body.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+      remember({ provider, model: body.model, stream: !!body.stream, response_format: body.response_format?.type ?? null, stream_options: body.stream_options ?? null, max_tokens: body.max_tokens ?? null, tools: (body.tools ?? []).map((t) => t.function.name), system: body.messages[0]?.content ?? "" }, userText);
+      const lastMsg = body.messages.at(-1);
+      const toolResult = lastMsg?.role === "tool" ? String(lastMsg.content) : null;
+      if (body.tools && String(userText).includes("#notools")) {
+        return json(res, 404, { error: { message: "No endpoints found that support tool use.", code: 404 } });
+      }
+      const step = body.stream ? plan(String(userText), toolResult, (body.tools ?? []).length > 0) : null;
+      const base = { id: "chatcmpl-mock", object: "chat.completion", created: 1790000000, model: body.model };
+      if (!body.stream) {
+        const content = body.response_format ? JSON.stringify(DRAFT) : `Mock reply from ${provider}:${body.model}`;
+        return json(res, 200, { ...base, choices: [{ index: 0, message: { role: "assistant", content, refusal: null }, finish_reason: "stop" }], usage: { prompt_tokens: 11, completion_tokens: 22, total_tokens: 33 } });
+      }
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      const send = (obj) => res.write(`data: ${JSON.stringify({ ...base, object: "chat.completion.chunk", ...obj })}\n\n`);
+      send({ choices: [{ index: 0, delta: { role: "assistant", content: "" }, finish_reason: null }] });
+      if (String(userText).includes("#reasoningonly")) {
+        send({ choices: [{ index: 0, delta: { reasoning: "thinking only…" }, finish_reason: null }] });
+        send({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
+        res.write("data: [DONE]\n\n");
+        return res.end();
+      }
+      if (step?.tool) {
+        const args = JSON.stringify(step.tool.input);
+        send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: `call_${Date.now()}`, type: "function", function: { name: step.tool.name, arguments: "" } }] }, finish_reason: null }] });
+        for (const part of args.match(/.{1,40}/g)) send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: part } }] }, finish_reason: null }] });
+        send({ choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
+        res.write("data: [DONE]\n\n");
+        return res.end();
+      }
+      const reply = step?.text ?? `**Mock reply** from ${provider}:${body.model} — you said: ${String(userText).slice(0, 60)}`;
+      for (const part of reply.match(/.{1,12}/g)) send({ choices: [{ index: 0, delta: { content: part }, finish_reason: null }] });
+      send({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] });
+      if (body.stream_options?.include_usage) send({ choices: [], usage: { prompt_tokens: 11, completion_tokens: 22, total_tokens: 33 } });
+      res.write("data: [DONE]\n\n");
+      res.end();
+    });
+    return;
+  }
+  json(res, 404, { error: { message: "not found" } });
+}
+
+createServer((req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  if (url.pathname === "/health") return json(res, 200, { ok: true });
+  if (url.pathname === "/__last") {
+    // ?q=<text in the user's message> avoids races between test files running in parallel.
+    const q = url.searchParams.get("q");
+    if (!q) return json(res, 200, last ?? {});
+    return json(res, 200, [...history].reverse().find((h) => h.userText.includes(q)) ?? {});
+  }
+  if (url.pathname.startsWith("/compat/")) return compat(req, res, url);
+  // Current SDKs send `Authorization: Bearer <key>`; older ones send `x-api-key`.
+  const key = req.headers["x-api-key"] ?? String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+  if (!String(key).startsWith("sk-ant-mock-valid")) return authError(res);
+
+  if (req.method === "GET" && url.pathname === "/v1/models") {
+    return json(res, 200, { data: MODELS, has_more: false, first_id: MODELS[0].id, last_id: MODELS.at(-1).id });
+  }
+  if (req.method === "POST" && url.pathname === "/v1/messages") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      const body = JSON.parse(raw);
+      const userText = [...body.messages].reverse().find((m) => m.role === "user" && typeof m.content === "string")?.content;
+      remember({ model: body.model, max_tokens: body.max_tokens, output_config: body.output_config ?? null, fallbacks: body.fallbacks ?? null, betas: req.headers["anthropic-beta"] ?? null, stream: !!body.stream, tools: (body.tools ?? []).map((t) => t.name), system: Array.isArray(body.system) ? body.system.map((b) => b.text).join("\n") : body.system ?? "" }, userText);
+      const text = typeof userText === "string" ? userText : "";
+      const lastMsg = body.messages.at(-1);
+      const toolResult = Array.isArray(lastMsg?.content) && lastMsg.content[0]?.type === "tool_result" ? String(lastMsg.content[0].content) : null;
+      const step = body.stream ? plan(text, toolResult, (body.tools ?? []).length > 0) : null;
+      const message = {
+        id: "msg_mock",
+        type: "message",
+        role: "assistant",
+        model: body.model,
+        content: [],
+        stop_reason: null,
+        stop_sequence: null,
+        usage: { input_tokens: 12, output_tokens: 0 },
+      };
+      if (!body.stream) {
+        const out = body.output_config?.format ? JSON.stringify(DRAFT) : `Mock reply from ${body.model}`;
+        return json(res, 200, { ...message, content: [{ type: "text", text: out }], stop_reason: "end_turn", usage: { input_tokens: 12, output_tokens: 20 } });
+      }
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", "request-id": "req_mock" });
+      const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...data })}\n\n`);
+      if (step?.tool) {
+        send("message_start", { message });
+        send("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_${Date.now()}`, name: step.tool.name, input: {} } });
+        const json = JSON.stringify(step.tool.input);
+        for (const part of json.match(/.{1,40}/g)) send("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: part } });
+        send("content_block_stop", { index: 0 });
+        send("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { output_tokens: 30 } });
+        send("message_stop", {});
+        return res.end();
+      }
+      const reply = step?.text ?? `**Mock reply** from ${body.model} — you said: ${text.slice(0, 60)}`;
+      send("message_start", { message });
+      send("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
+      for (const part of reply.match(/.{1,12}/g)) send("content_block_delta", { index: 0, delta: { type: "text_delta", text: part } });
+      send("content_block_stop", { index: 0 });
+      send("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 18 } });
+      send("message_stop", {});
+      res.end();
+    });
+    return;
+  }
+  json(res, 404, { type: "error", error: { type: "not_found_error", message: "not found" } });
+}).listen(PORT, "127.0.0.1", () => console.log(`mock-anthropic listening on ${PORT}`));

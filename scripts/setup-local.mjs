@@ -10,6 +10,7 @@
  */
 import { execSync, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 
 const run = (cmd, opts = {}) => execSync(cmd, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", ...opts });
 const step = (msg) => console.log(`\n▸ ${msg}`);
@@ -49,6 +50,10 @@ const wanted = {
   SUPABASE_SECRET_KEY: env.SECRET_KEY,
   NEXT_PUBLIC_APP_URL: "http://localhost:3000",
   REDIS_URL: "redis://localhost:6379",
+  // Local Supabase's Mailpit: every email lands in the inbox at http://127.0.0.1:55324
+  SMTP_HOST: "127.0.0.1",
+  SMTP_PORT: "55325",
+  MAIL_FROM: "COPPA.ai <no-reply@coppa.local>",
 };
 const lines = existsSync(".env.local") ? readFileSync(".env.local", "utf8").split("\n") : ["# Local development — managed by `pnpm setup:local`. Not committed."];
 for (const [key, value] of Object.entries(wanted)) {
@@ -60,6 +65,8 @@ for (const [key, value] of Object.entries(wanted)) {
     lines.push(`${key}=${value}`);
   }
 }
+// Encrypts institution API keys at rest. Generated once and NEVER replaced (that would orphan saved keys).
+if (!lines.some((l) => /^COPPA_ENCRYPTION_KEY=.+/.test(l))) lines.push(`COPPA_ENCRYPTION_KEY=${randomBytes(32).toString("base64")}`);
 if (!lines.some((l) => /^#?\s*ANTHROPIC_API_KEY=/.test(l))) lines.push("# ANTHROPIC_API_KEY=   # add your key to enable live agent replies");
 writeFileSync(".env.local", lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n").trimEnd() + "\n", { mode: 0o600 });
 chmodSync(".env.local", 0o600); // holds the service-role key: owner-only, even if the file already existed

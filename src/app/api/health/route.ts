@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { Redis } from "ioredis";
 import { NextResponse } from "next/server";
-import { isSupabaseConfigured } from "@/lib/env";
+import { isSupabaseConfigured, supabaseServerUrl } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
   const [database, redis] = await Promise.all([
     timed(async () => {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const url = supabaseServerUrl();
       const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
       if (!url || !key) throw new Error("not configured");
       const res = await fetch(`${url}/auth/v1/health`, { headers: { apikey: key }, signal: AbortSignal.timeout(2000) });

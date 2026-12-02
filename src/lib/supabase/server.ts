@@ -2,14 +2,14 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
-import { publicEnv, serverEnv, ConfigurationError } from "@/lib/env";
+import { publicEnv, serverEnv, supabaseServerUrl, ConfigurationError } from "@/lib/env";
 import type { Database } from "./database.types";
 
 /** Request-scoped Supabase client acting as the signed-in user (RLS enforced). */
 export async function createClient() {
   const env = publicEnv();
   const cookieStore = await cookies();
-  return createServerClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+  return createServerClient<Database>(supabaseServerUrl(), env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -38,7 +38,7 @@ export function createServiceClient() {
   if (!env.SUPABASE_SECRET_KEY) {
     throw new ConfigurationError("SUPABASE_SECRET_KEY is not set");
   }
-  return createSupabaseClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+  return createSupabaseClient<Database>(supabaseServerUrl(), env.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

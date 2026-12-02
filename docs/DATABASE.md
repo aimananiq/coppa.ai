@@ -33,6 +33,9 @@ approved, archived) · `ruleset_status` (draft_unverified, verified, retired) ·
 | knowledge_sources | Uploaded knowledge files (title, mime, size ≤10 MB, storage path, status queued→processing→ready/failed, chunk_count) | storage path must be `<institution>/knowledge/…` (CHECK); `unique (id, institution_id)` |
 | course_offerings | One import per course + session (students count, source file name, importer) | unique (course, session); same-tenant FK |
 | clo_results | Per-CLO aggregates: assessed, score_sum, `histogram int[101]` — **no student data** | PK (offering, clo); same-tenant FKs |
+| institution_ai_settings | Institution AI preferences: default_model (`<provider>:<model>`), effort, member_model_choice | members read; owner/admin write |
+| institution_ai_providers | Per provider: key_last4, cached model list, refreshed time | members read; owner/admin write |
+| institution_ai_secrets | AES-256-GCM ciphertext per (institution, provider) (format-checked) | SELECT/write owner/admin only; server reads via service role |
 | invitations | Pending/accepted invites; stores **sha256 of the token only** | lower-case email; one pending invite per (institution, email); 14-day expiry |
 | audit_logs | Append-only audit trail | identity PK |
 

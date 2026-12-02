@@ -1,6 +1,6 @@
 # Local infrastructure + containerised app.
 #   docker compose up -d redis            # just Redis for `pnpm dev` + `pnpm worker`
-#   docker compose --profile app up -d     # full stack (requires .env.local)
+#   docker compose --env-file .env.local --profile app up -d --build   # full stack (WEB_PORT=3300 to avoid :3000)
 # Supabase itself runs via the Supabase CLI (`pnpm db:start`).
 services:
   redis:
@@ -24,7 +24,11 @@ services:
     env_file: .env.local
     environment:
       REDIS_URL: redis://redis:6379
-    ports: ["3000:3000"]
+      # Server-side calls reach the host's local Supabase/Mailpit; browsers keep NEXT_PUBLIC_SUPABASE_URL.
+      SUPABASE_INTERNAL_URL: ${SUPABASE_INTERNAL_URL:-http://host.docker.internal:55321}
+      SMTP_HOST: ${CONTAINER_SMTP_HOST:-host.docker.internal}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["${WEB_PORT:-3000}:3000"]
     depends_on:
       redis: { condition: service_healthy }
 
@@ -34,6 +38,9 @@ services:
     env_file: .env.local
     environment:
       REDIS_URL: redis://redis:6379
+      SUPABASE_INTERNAL_URL: ${SUPABASE_INTERNAL_URL:-http://host.docker.internal:55321}
+      SMTP_HOST: ${CONTAINER_SMTP_HOST:-host.docker.internal}
+    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       redis: { condition: service_healthy }
 

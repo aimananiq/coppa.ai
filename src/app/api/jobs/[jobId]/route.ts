@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { jsonError } from "@/lib/http/errors";
 import { createClient } from "@/lib/supabase/server";
+import { toPublicSupabaseUrl } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/jobs/[jobId
   const path = (job.result as { path?: unknown } | null)?.path;
   if (job.status === "succeeded" && typeof path === "string") {
     const { data } = await supabase.storage.from("documents").createSignedUrl(path, 300);
-    downloadUrl = data?.signedUrl ?? null;
+    downloadUrl = data?.signedUrl ? toPublicSupabaseUrl(data.signedUrl) : null;
   }
   return Response.json({ id: job.id, type: job.type, status: job.status, error: job.error, downloadUrl, updatedAt: job.updated_at });
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, FileText, LayoutDashboard, LogOut, Plus, Settings } from "lucide-react";
+import { BookOpen, FileText, FolderDown, LayoutDashboard, LogOut, Plus, Settings } from "lucide-react";
 import { Logo } from "@/components/app/logo";
 import { InstitutionSwitcher } from "@/components/app/institution-switcher";
 import { NavLink } from "@/components/app/nav-link";
@@ -50,6 +50,9 @@ export function Sidebar({
         <NavLink href="/workspace/documents">
           <FileText className="size-4" aria-hidden /> {t("nav.documents")}
         </NavLink>
+        <NavLink href="/workspace/files">
+          <FolderDown className="size-4" aria-hidden /> {t("nav.files")}
+        </NavLink>
         <NavLink href="/workspace/settings">
           <Settings className="size-4" aria-hidden /> {t("nav.settings")}
         </NavLink>
@@ -71,7 +74,7 @@ export function Sidebar({
       </div>
 
       <div className="mt-auto grid gap-2 border-t pt-4 text-sm">
-        <p className="truncate font-medium">{user.fullName ?? user.email}</p>
+        <Link href="/account/security" className="truncate font-medium hover:underline">{user.fullName ?? user.email}</Link>
         <div className="flex flex-wrap gap-1">
           <ThemeToggle labels={themeLabels(t)} />
           <LocaleSwitch locale={locale} />

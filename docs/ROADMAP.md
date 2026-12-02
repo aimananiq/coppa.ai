@@ -44,7 +44,10 @@ Shipped: local tooling, rate limiting, nonce CSP, TOTP 2FA (DB-enforced), struct
 CI audit. Remaining for launch (needs decisions/approval): hosting + region, SMTP, monitoring/tracing, backups/PITR
 on hosted Supabase, billing, DPA, authenticated load tests, production deploy.
 
-## Phase 6 — Launch (next; requires human decisions)
+## Phase 6 — Launch preparation ✅ (2026-12-01)
+Email, 2FA recovery, PDPA export/deletion, container verification, LAUNCH.md.
+
+## Phase 7 — Go-live (next; requires the decisions in docs/LAUNCH.md)
 Original Phase 5 plan:
 - Rate limiting, CSP, MFA for admins, observability (tracing, error reporting), backups/PITR, load tests,
   billing/plans, DPA & data-residency confirmation, security review sign-off. Production deploy with approval.

@@ -32,6 +32,7 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("workspace pages have no serious accessibility violations (light and dark)", async ({ page }) => {
+  test.setTimeout(120_000); // ~18 full-page scans
   await signUpWithInstitution(page, { email: uniqueEmail("a11y"), name: "Ada Access", institution: `A11y Uni ${Date.now()}` });
   // Create some content so pages are not empty.
   await page.goto("/workspace/programmes");
@@ -57,6 +58,7 @@ test("workspace pages have no serious accessibility violations (light and dark)"
       "/workspace/documents",
       docUrl,
       "/workspace/agents/jarvis",
+      "/workspace/files",
       "/workspace/settings",
       "/workspace/settings/rulesets",
       "/workspace/settings/templates",

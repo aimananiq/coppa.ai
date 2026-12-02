@@ -65,7 +65,7 @@ test("invitations: owner invites a viewer; wrong account is refused; invitee joi
   await page.getByRole("link", { name: "Settings" }).click();
 
   const invite = page.getByRole("form", { name: "Invite member" });
-  await invite.getByLabel("Email").fill(viewerEmail.toUpperCase());
+  await invite.getByLabel("Email", { exact: true }).fill(viewerEmail.toUpperCase());
   await invite.getByLabel("Role").selectOption("viewer");
   await invite.getByRole("button", { name: "Create invitation" }).click();
   inviteLink = await page.getByLabel("Invitation link").inputValue();

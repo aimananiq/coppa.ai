@@ -3,10 +3,11 @@ import { ActionForm } from "@/components/app/action-form";
 import { InviteForm } from "@/components/settings/invite-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { changeMemberRole, removeMember, revokeInvitation } from "@/lib/actions/members";
+import { changeMemberRole, removeMember, resetMemberMfa, revokeInvitation } from "@/lib/actions/members";
 import { requireMembership, requireUser } from "@/lib/auth/dal";
 import { can, canAssignRole, ROLE_LABELS, ROLES } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
+import { mailEnabled } from "@/lib/mail/transport";
 
 export const metadata: Metadata = { title: "Members" };
 const dateFmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
@@ -72,6 +73,19 @@ export default async function MembersPage() {
                       <ActionForm action={removeMember} submitLabel="Remove" size="sm" variant="ghost" pendingLabel="Removing…">
                         <input type="hidden" name="membershipId" value={m.id} />
                       </ActionForm>
+                      <details className="text-sm">
+                        <summary className="cursor-pointer text-muted-foreground">Reset 2FA</summary>
+                        <ActionForm
+                          action={resetMemberMfa}
+                          submitLabel="Reset two-factor"
+                          size="sm"
+                          variant="outline"
+                          confirmMessage="I have verified this person's identity outside COPPA.ai."
+                          className="mt-2"
+                        >
+                          <input type="hidden" name="membershipId" value={m.id} />
+                        </ActionForm>
+                      </details>
                     </div>
                   ) : (
                     <Badge variant="secondary">{ROLE_LABELS[m.role]}</Badge>
@@ -93,7 +107,7 @@ export default async function MembersPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <InviteForm assignableRoles={assignable} />
+            <InviteForm assignableRoles={assignable} mailEnabled={mailEnabled()} />
             {invitations && invitations.length > 0 && (
               <div className="grid gap-2">
                 <h3 className="text-sm font-semibold">Pending invitations</h3>

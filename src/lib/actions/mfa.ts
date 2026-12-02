@@ -8,8 +8,15 @@ import { safeRedirectPath } from "@/lib/http/safe-redirect";
 import { rateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { publicEnv } from "@/lib/env";
+import { publicEnv, supabaseServerUrl } from "@/lib/env";
 import type { ActionResult } from "./context";
+import { sendMail } from "@/lib/mail/send";
+import { templates } from "@/lib/mail/templates";
+
+async function securityAlert(email: string | null, event: string, actor?: string) {
+  if (!email) return;
+  await sendMail(templates.securityEvent(email, { event, when: new Date().toUTCString(), actor, appUrl: publicEnv().NEXT_PUBLIC_APP_URL }));
+}
 
 const code = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app.");
 
@@ -27,7 +34,7 @@ export async function startEnrollment(_prev: EnrollResult | null, fd: FormData):
   if (!limited.ok) return { ok: false, error: "Too many attempts. Try again later." };
   // Verify the password with a throwaway client so the current session (and its cookies) is untouched.
   const env = publicEnv();
-  const probe = createSupabaseClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+  const probe = createSupabaseClient(supabaseServerUrl(), env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { error: reauthError } = await probe.auth.signInWithPassword({ email: user.email, password });
@@ -57,6 +64,7 @@ export async function confirmEnrollment(_prev: ActionResult | null, fd: FormData
   if (error) return { ok: false, error: "That code is not valid. Check your device's clock and try again." };
   const membership = await getActiveMembership();
   if (membership) await audit({ institutionId: membership.institutionId, actorId: user.id, action: "mfa.enroll", entityType: "user", entityId: user.id });
+  await securityAlert(user.email, "Two-factor authentication was turned on");
   revalidatePath("/workspace", "layout");
   return { ok: true, message: "Two-factor authentication is on." };
 }
@@ -92,6 +100,7 @@ export async function removeFactor(_prev: ActionResult | null, fd: FormData): Pr
   const { error } = await supabase.auth.mfa.unenroll({ factorId: factorId.data });
   if (error) return { ok: false, error: "Could not remove this authenticator (verify with your current code first)." };
   if (membership) await audit({ institutionId: membership.institutionId, actorId: user.id, action: "mfa.remove", entityType: "user", entityId: user.id });
+  await securityAlert(user.email, "An authenticator was removed from your account");
   revalidatePath("/account/security");
   return { ok: true, message: "Authenticator removed." };
 }
@@ -111,6 +120,7 @@ export async function setMfaPolicy(_prev: ActionResult | null, fd: FormData): Pr
     return { ok: false, error: error?.code === "42501" ? "Turn on two-factor authentication for your own account first." : "Could not update the policy." };
   }
   await audit({ institutionId: membership.institutionId, actorId: user.id, action: "mfa.policy", entityType: "institution", entityId: membership.institutionId, details: { required } });
+  await securityAlert(user.email, `Two-factor requirement for owners and admins was turned ${required ? "on" : "off"} for ${membership.institutionName}`);
   revalidatePath("/workspace", "layout");
   return { ok: true, message: required ? "Two-factor authentication is now required for owners and admins." : "Policy turned off." };
 }

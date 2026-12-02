@@ -1,7 +1,7 @@
 import "server-only";
 import { Queue } from "bullmq";
 import { getRedis } from "./connection";
-import { QUEUE_NAMES, exportJobSchema, knowledgeJobSchema, type ExportJobData, type KnowledgeJobData } from "./jobs";
+import { QUEUE_NAMES, exportJobSchema, knowledgeJobSchema, mailJobSchema, type ExportJobData, type KnowledgeJobData, type MailJobData } from "./jobs";
 
 let exportQueue: Queue<ExportJobData> | null = null;
 
@@ -30,4 +30,22 @@ export async function enqueueKnowledge(data: KnowledgeJobData, jobId: string): P
   });
   // BullMQ ignores re-adds of an existing job id, so callers derive the id from the source's state.
   await knowledgeQueue.add("ingest", parsed, { jobId });
+}
+
+let mailQueue: Queue<MailJobData> | null = null;
+
+/** Fails fast when Redis is not ready so callers can fall back to inline sending. */
+export async function enqueueMail(data: MailJobData): Promise<void> {
+  const parsed = mailJobSchema.parse(data);
+  const redis = getRedis();
+  if (redis.status !== "ready") {
+    if (redis.status === "wait") await Promise.race([redis.connect(), new Promise((_, r) => setTimeout(() => r(new Error("redis connect timeout")), 1000))]);
+    // Status changed during the await above; re-read it (TypeScript narrowed the earlier check).
+    if ((redis.status as string) !== "ready") throw new Error("queue unavailable");
+  }
+  mailQueue ??= new Queue<MailJobData>(QUEUE_NAMES.mail, {
+    connection: redis,
+    defaultJobOptions: { attempts: 5, backoff: { type: "exponential", delay: 5000 }, removeOnComplete: 1000, removeOnFail: 5000 },
+  });
+  await mailQueue.add("send", parsed);
 }

@@ -1,12 +1,15 @@
 import { z } from "zod";
-import { buildSystemPrompt, getAgent, isAgentId, type AgentId } from "@/lib/agents/registry";
+import { getAgent, isAgentId, type AgentId } from "@/lib/agents/registry";
+import { runAgentTurn, type EngineEvent, type TurnMeta } from "@/lib/agents/engine.server";
 import { routeRequest } from "@/lib/agents/router";
 import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { formatCourseContext } from "@/lib/agents/course-context";
 import { loadCourseContext } from "@/lib/agents/course-context.server";
 import { retrieveSources } from "@/lib/knowledge/retrieve.server";
-import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
+import { providerFor, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
+import { loadAiConfig, modelsForRole } from "@/lib/ai/config.server";
+import { chooseModel, parseModelKey } from "@/lib/ai/models";
 import { audit } from "@/lib/audit/log";
 import { getActiveMembership, getCurrentUser, mfaPending } from "@/lib/auth/dal";
 import { can } from "@/lib/rbac/roles";
@@ -21,6 +24,12 @@ export const maxDuration = 300;
 const bodySchema = z.object({
   conversationId: z.uuid().optional(),
   courseId: z.uuid().optional(),
+  /** Model for this conversation (must be one of the institution's available models). */
+  model: z
+    .string()
+    .max(170)
+    .refine((v) => parseModelKey(v) !== null, "Invalid model")
+    .optional(),
   message: z.string().trim().min(1).max(8000),
 });
 
@@ -44,15 +53,22 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
   if (!parsed.success) return fromZod(parsed.error);
   const { message } = parsed.data;
 
-  let provider;
-  try {
-    provider = getLlmProvider();
-  } catch (err) {
-    if (err instanceof ProviderUnavailableError) return jsonError(503, "ai_unavailable", err.message);
-    throw err;
-  }
-
   const supabase = await createClient();
+  const loaded = await loadAiConfig(supabase, membership.institutionId);
+  // Members may be limited to the default model (Settings → AI); validate against what this role may use.
+  const aiConfig = { ...loaded, models: modelsForRole(loaded, membership.role) };
+  if (aiConfig.models.length === 0) {
+    return jsonError(
+      503,
+      "ai_unavailable",
+      aiConfig.problem ?? "AI provider is not configured. An owner or admin can add an API key in Settings → AI.",
+    );
+  }
+  const requestedKey = parsed.data.model ? parseModelKey(parsed.data.model) : null;
+  if (requestedKey && !aiConfig.models.some((m) => m.provider === requestedKey.provider && m.id === requestedKey.id)) {
+    return jsonError(400, "unknown_model", "That model is not available for your institution.");
+  }
+  let storedModel: string | null = null;
 
   // Resolve or create the conversation (RLS restricts to the caller's own conversations).
   let conversationId = parsed.data.conversationId;
@@ -60,13 +76,14 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
   if (conversationId) {
     const { data: conv } = await supabase
       .from("conversations")
-      .select("id, agent_id, institution_id, course_id")
+      .select("id, agent_id, institution_id, course_id, model")
       .eq("id", conversationId)
       .single();
     if (!conv || conv.agent_id !== requestedAgent || conv.institution_id !== membership.institutionId) {
       return jsonError(404, "conversation_not_found", "Conversation not found.");
     }
     courseId = conv.course_id;
+    storedModel = conv.model;
   } else {
     if (parsed.data.courseId) {
       const { data: course } = await supabase
@@ -85,12 +102,27 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
         user_id: user.id,
         agent_id: requestedAgent,
         course_id: courseId,
+        model: chooseModel(aiConfig.models, parsed.data.model, aiConfig.defaultModel),
         title: message.slice(0, 80),
       })
       .select("id")
       .single();
     if (error || !conv) return jsonError(500, "conversation_create_failed", "Could not start a conversation.");
     conversationId = conv.id;
+  }
+
+  // Model: explicit choice for this message → conversation's model → institution default → newest available.
+  const model = chooseModel(aiConfig.models, parsed.data.model ?? storedModel, aiConfig.defaultModel);
+  if (!model) return jsonError(503, "ai_unavailable", "No AI model is available for your institution.");
+  if (parsed.data.conversationId && parsed.data.model && model !== storedModel) {
+    await supabase.from("conversations").update({ model }).eq("id", conversationId!);
+  }
+  let provider;
+  try {
+    provider = providerFor(aiConfig, model);
+  } catch (err) {
+    if (err instanceof ProviderUnavailableError) return jsonError(503, "ai_unavailable", err.message);
+    throw err;
   }
 
   const { data: history } = await supabase
@@ -125,7 +157,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
     courseId ? loadCourseContext(supabase, membership.institutionId, courseId) : Promise.resolve(null),
     retrieveSources(supabase, membership.institutionId, message),
   ]);
-  const system = buildSystemPrompt(effectiveAgent, {
+  const context = {
     rulesetSummary: summariseRuleset(active.ruleset),
     institutionContext: [
       `Institution: ${membership.institutionName}. User role: ${membership.role}.`,
@@ -135,41 +167,69 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
       .filter(Boolean)
       .join("\n"),
     delegatedBy: effectiveAgent !== requestedAgent ? requestedAgent : undefined,
-  });
+  };
 
   const encoder = new TextEncoder();
   const convId = conversationId;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
+      const send = (ev: EngineEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(ev)}\n`));
       let full = "";
-      let meta: Record<string, string | number | null> = {};
+      let meta: TurnMeta | null = null;
+      const activities: string[] = [];
       try {
-        for await (const event of provider.streamChat({ system, messages: turns, signal: request.signal })) {
-          if (event.type === "text") {
-            full += event.text;
-            controller.enqueue(encoder.encode(event.text));
-          } else if (event.type === "refusal") {
-            const notice = "\n\n_The AI declined to complete this request. Please rephrase or contact your administrator._";
-            full += notice;
-            controller.enqueue(encoder.encode(notice));
-          } else {
-            meta = { model: event.model, stopReason: event.stopReason, inputTokens: event.inputTokens, outputTokens: event.outputTokens };
-          }
+        for await (const ev of runAgentTurn({
+          provider,
+          agentId: effectiveAgent,
+          history: turns,
+          context,
+          signal: request.signal,
+          toolContext: {
+            supabase,
+            institutionId: membership.institutionId,
+            institutionName: membership.institutionName,
+            userId: user.id,
+            userName: user.fullName ?? user.email,
+            role: membership.role,
+            conversationId: convId,
+          },
+        })) {
+          if (ev.t === "text") full += ev.v;
+          else if (ev.t === "notice") full += `${full ? "\n\n" : ""}_${ev.v}_`;
+          else if (ev.t === "activity" && ev.status !== "running") activities.push(ev.label);
+          else if (ev.t === "done") meta = ev.meta;
+          send(ev);
         }
       } catch (err) {
-        const notice = "\n\n_[Generation interrupted — please try again.]_";
-        full += notice;
-        controller.enqueue(encoder.encode(notice));
-        log.error("chat.provider_error", { err, agent: effectiveAgent });
+        const notice = "[Generation interrupted — please try again or choose another model.]";
+        full += `${full ? "\n\n" : ""}_${notice}_`;
+        send({ t: "notice", v: notice });
+        log.error("chat.provider_error", { err, agent: effectiveAgent, model });
       } finally {
-        if (full.trim()) {
+        const files = meta?.files ?? [];
+        if (full.trim() || files.length > 0) {
           await supabase.from("messages").insert({
             conversation_id: convId,
             institution_id: membership.institutionId,
             role: "assistant",
             agent_id: effectiveAgent,
-            content: full,
-            metadata: { ...meta, rulesetId: active.id, courseId, sources: sources.refs.map((r) => ({ ...r })), routedFrom: routing ? requestedAgent : null, routingReason: routing?.reason ?? null },
+            content: full.trim() || "_Generated the attached file(s)._",
+            metadata: {
+              model: meta?.model ?? model,
+              stopReason: meta?.stopReason ?? null,
+              inputTokens: meta?.inputTokens ?? 0,
+              outputTokens: meta?.outputTokens ?? 0,
+              toolRounds: meta?.toolRounds ?? 0,
+              toolsUsed: meta?.toolsUsed ?? [],
+              consulted: meta?.consulted ?? [],
+              activities,
+              files: files.map((f) => ({ ...f })),
+              rulesetId: active.id,
+              courseId,
+              sources: sources.refs.map((r) => ({ ...r })),
+              routedFrom: routing ? requestedAgent : null,
+              routingReason: routing?.reason ?? null,
+            },
           });
           await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
         }
@@ -179,7 +239,16 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
           action: "agent.chat",
           entityType: "conversation",
           entityId: convId,
-          details: { agent: effectiveAgent, requestedAgent, ...meta },
+          details: {
+            agent: effectiveAgent,
+            requestedAgent,
+            model: meta?.model ?? model,
+            inputTokens: meta?.inputTokens ?? 0,
+            outputTokens: meta?.outputTokens ?? 0,
+            toolsUsed: meta?.toolsUsed ?? [],
+            consulted: meta?.consulted ?? [],
+            files: files.length,
+          },
         });
         controller.close();
       }
@@ -188,11 +257,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
 
   return new Response(stream, {
     headers: {
-      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Type": "application/x-ndjson; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Conversation-Id": convId,
       "X-Agent-Id": effectiveAgent,
       "X-Agent-Name": getAgent(effectiveAgent).codename,
+      "X-Model": model,
       "X-Sources": Buffer.from(JSON.stringify(sources.refs), "utf8").toString("base64url"),
     },
   });

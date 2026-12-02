@@ -27,7 +27,10 @@ Zod 4 · BullMQ + ioredis · Tiptap 3 · ExcelJS · docx · Vitest 5 · Playwrig
 2. Modular architecture: domain logic in `src/lib/<domain>`, pure and unit-tested where possible.
 3. Strict TypeScript; validate every external input (forms, JSON bodies, query strings, job payloads, env) with Zod.
 4. Tenant isolation: every tenant table has `institution_id` + RLS. Query with the user-scoped client
-   (`src/lib/supabase/server.ts#createClient`). The service client bypasses RLS — worker/system use only.
+   (`src/lib/supabase/server.ts#createClient`). The service client bypasses RLS — worker/system use only,
+   plus these reviewed server-side exceptions, each AFTER an explicit authorisation check: admin 2FA reset,
+   account deletion/export of the caller's own audit rows and erasure of the caller's own generated files
+   (ADR-021), and reading an institution's encrypted AI key (`src/lib/ai/config.server.ts`). Any new use needs an ADR and a security review.
    Any RLS change requires a pgTAP test in `supabase/tests/database/`.
 5. RBAC lives in `src/lib/rbac/roles.ts` and **must mirror** the RLS policies in `supabase/migrations/`.
 6. Never hardcode credentials or API keys. New env vars go in `src/lib/env.ts` and `.env.example`.
@@ -49,9 +52,14 @@ Zod 4 · BullMQ + ioredis · Tiptap 3 · ExcelJS · docx · Vitest 5 · Playwrig
 - Server-only modules import `"server-only"`. Client components are leaf components marked `"use client"`.
 - Route handlers return `{ error: { code, message } }` via `src/lib/http/errors.ts`.
 - Next.js 16 APIs differ from older versions: read `node_modules/next/dist/docs/` before using an unfamiliar API.
-- AI calls go through `getLlmProvider()` only; default model `claude-opus-5-5`, configurable via env.
+- AI calls go through `loadAiConfig()` + `providerFor()` (institution key from Settings → AI, else the env key
+  in development). Models come live from the Models API; request params follow each model's capabilities.
 - Runtime academic agents (JARVIS, JEBAT, …) live in `src/lib/agents/` — they are product features and are
-  unrelated to the Claude Code development subagents in `.claude/agents/`.
+  unrelated to the Claude Code development subagents in `.claude/agents/`. Each has a runtime skill at
+  `src/lib/agents/skills/<id>/SKILL.md` (loaded by `skills/loader.server.ts` into its system prompt; never put
+  regulator values in it). Agents act through the typed tool registry `src/lib/agents/tools/` and the loop in
+  `src/lib/agents/engine.server.ts`; files are produced only by `src/lib/document-generation/` (see
+  docs/AGENT-SKILL-REGISTRY.md, docs/PDF-GENERATION.md).
 
 ## Living documents (keep current)
 `docs/PRODUCT-REQUIREMENTS.md`, `BLUEPRINT.md`, `ARCHITECTURE.md`, `DATABASE.md`, `API.md`, `AI-AGENTS.md`,

@@ -1,7 +1,10 @@
 "use client";
+import { ModelOptions, type ModelChoice } from "@/components/ai/model-options";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { motion } from "motion/react";
-import { SendHorizontal, Square } from "lucide-react";
+import { Check, Copy, FileSpreadsheet, FileText, FileType2, Loader2, SendHorizontal, Square, Wrench } from "lucide-react";
+import { FileCard, type FileCardData } from "@/components/files/file-card";
+import { CONVERSATION_CREATED, type ConversationCreatedDetail } from "./conversation-history";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,12 +18,95 @@ export interface UiSource {
   title: string;
 }
 
+export interface UiActivity {
+  id: string;
+  label: string;
+  status: "running" | "done" | "error";
+}
+
 export interface UiMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   agentId?: AgentId;
   sources?: UiSource[];
+  files?: FileCardData[];
+  activities?: UiActivity[];
+  /** Stream finished (export buttons only appear on complete answers). */
+  complete?: boolean;
+}
+
+type StreamEvent =
+  | { t: "text"; v: string }
+  | { t: "notice"; v: string }
+  | { t: "activity"; id: string; status: UiActivity["status"]; label: string }
+  | { t: "file"; file: FileCardData }
+  | { t: "done" };
+
+/** Export a finished answer to a real file in the user's library (no model call). */
+function ExportButtons({ message, agentId, conversationId }: { message: UiMessage; agentId: AgentId; conversationId: string | null }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [files, setFiles] = useState<FileCardData[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const hasTable = /^\s*\|.+\|\s*$/m.test(message.content);
+
+  async function exportAs(format: "pdf" | "docx" | "xlsx") {
+    setBusy(format);
+    setError(null);
+    try {
+      const res = await fetch("/api/files/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format, content: message.content, agentId, conversationId: conversationId ?? undefined }),
+      });
+      if (!res.ok) {
+        setError(await readError(res));
+        return;
+      }
+      const { file } = (await res.json()) as { file: FileCardData };
+      setFiles((prev) => [...prev, file]);
+    } catch {
+      setError("Export failed. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const btn = "inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50";
+  return (
+    <div className="mt-2 grid gap-2 border-t pt-2">
+      <div className="flex flex-wrap gap-1.5" aria-label="Answer actions">
+        <button
+          type="button"
+          className={btn}
+          onClick={() => {
+            void navigator.clipboard.writeText(message.content).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            });
+          }}
+        >
+          {copied ? <Check className="size-3" aria-hidden /> : <Copy className="size-3" aria-hidden />} {copied ? "Copied" : "Copy"}
+        </button>
+        <button type="button" className={btn} disabled={busy !== null} onClick={() => exportAs("pdf")}>
+          {busy === "pdf" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <FileText className="size-3" aria-hidden />} PDF
+        </button>
+        <button type="button" className={btn} disabled={busy !== null} onClick={() => exportAs("docx")}>
+          {busy === "docx" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <FileType2 className="size-3" aria-hidden />} Word
+        </button>
+        {hasTable && (
+          <button type="button" className={btn} disabled={busy !== null} onClick={() => exportAs("xlsx")}>
+            {busy === "xlsx" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <FileSpreadsheet className="size-3" aria-hidden />} Excel
+          </button>
+        )}
+      </div>
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {files.map((f) => (
+        <FileCard key={f.id} file={f} />
+      ))}
+    </div>
+  );
 }
 
 function decodeSources(header: string | null): UiSource[] {
@@ -50,16 +136,27 @@ export function ChatPanel({
   conversationId: initialConversationId,
   courseId,
   initialMessages,
+  models = [],
+  initialModel = null,
+  canConfigureAi = false,
+  starters = [],
 }: {
   agentId: AgentId;
   conversationId: string | null;
   courseId?: string | null;
+  /** All models available to the institution (from Settings → AI). */
+  models?: ModelChoice[];
+  initialModel?: string | null;
+  canConfigureAi?: boolean;
+  /** Suggested prompts from the agent's SKILL.md. */
+  starters?: string[];
   initialMessages: UiMessage[];
 }) {
   const agent = getAgent(agentId);
-  const [messages, setMessages] = useState<UiMessage[]>(initialMessages);
+  const [messages, setMessages] = useState<UiMessage[]>(initialMessages.map((m) => ({ ...m, complete: true })));
   const [conversationId, setConversationId] = useState(initialConversationId);
   const [input, setInput] = useState("");
+  const [model, setModel] = useState<string | null>(initialModel ?? models[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -70,9 +167,9 @@ export function ChatPanel({
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
-  async function send(event?: FormEvent) {
+  async function send(event?: FormEvent, override?: string) {
     event?.preventDefault();
-    const text = input.trim();
+    const text = (override ?? input).trim();
     if (!text || busy) return;
     setError(null);
     setBusy(true);
@@ -87,7 +184,12 @@ export function ChatPanel({
       const res = await fetch(`/api/agents/${agentId}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, conversationId: conversationId ?? undefined, courseId: conversationId ? undefined : (courseId ?? undefined) }),
+        body: JSON.stringify({
+          message: text,
+          conversationId: conversationId ?? undefined,
+          courseId: conversationId ? undefined : (courseId ?? undefined),
+          model: model ?? undefined,
+        }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -100,6 +202,9 @@ export function ChatPanel({
       if (newId && newId !== conversationId) {
         setConversationId(newId);
         window.history.replaceState(null, "", `/workspace/agents/${agentId}?c=${newId}`);
+        window.dispatchEvent(
+          new CustomEvent<ConversationCreatedDetail>(CONVERSATION_CREATED, { detail: { id: newId, title: text.slice(0, 80), courseCode: null, agentId } }),
+        );
       }
       const responder = res.headers.get("X-Agent-Id");
       const replyAgent = isAgentId(responder) ? responder : agentId;
@@ -108,16 +213,43 @@ export function ChatPanel({
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
+      const update = (fn: (m: UiMessage) => UiMessage) => setMessages((prev) => prev.map((m) => (m.id === replyId ? fn(m) : m)));
+      const apply = (ev: StreamEvent) => {
+        if (ev.t === "text") update((m) => ({ ...m, content: m.content + ev.v }));
+        else if (ev.t === "notice") update((m) => ({ ...m, content: `${m.content}${m.content ? "\n\n" : ""}_${ev.v}_` }));
+        else if (ev.t === "file") update((m) => ({ ...m, files: [...(m.files ?? []), ev.file] }));
+        else if (ev.t === "activity")
+          update((m) => {
+            const list = m.activities ?? [];
+            const next = list.some((a) => a.id === ev.id)
+              ? list.map((a) => (a.id === ev.id ? { id: ev.id, label: ev.label, status: ev.status } : a))
+              : [...list, { id: ev.id, label: ev.label, status: ev.status }];
+            return { ...m, activities: next };
+          });
+      };
+      let buffer = "";
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        setMessages((prev) => prev.map((m) => (m.id === replyId ? { ...m, content: m.content + chunk } : m)));
+        buffer += decoder.decode(value, { stream: true });
+        let nl: number;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl).trim();
+          buffer = buffer.slice(nl + 1);
+          if (!line) continue;
+          try {
+            apply(JSON.parse(line) as StreamEvent);
+          } catch {
+            // ignore malformed line
+          }
+        }
       }
+      update((m) => ({ ...m, complete: true }));
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
         setError("Connection lost. Please try again.");
       }
+      setMessages((prev) => prev.map((m) => (m.id === replyId ? { ...m, complete: true, content: m.content || "_No answer received._" } : m)));
     } finally {
       setBusy(false);
       abortRef.current = null;
@@ -141,6 +273,22 @@ export function ChatPanel({
             </div>
             <h2 className="text-lg font-semibold">Ask {agent.codename}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{agent.summary}</p>
+            {starters.length > 0 && models.length > 0 && (
+              <ul className="mt-6 grid gap-2 text-left" aria-label="Suggested questions">
+                {starters.map((q) => (
+                  <li key={q}>
+                    <button
+                      type="button"
+                      disabled={!hydrated || busy}
+                      onClick={() => void send(undefined, q)}
+                      className="w-full rounded-xl border bg-card px-3 py-2 text-left text-sm hover:bg-muted"
+                    >
+                      {q}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ) : (
           <ul className="mx-auto grid max-w-3xl gap-5">
@@ -164,17 +312,37 @@ export function ChatPanel({
                     {m.role === "assistant" && (
                       <p className="mb-1 text-xs font-semibold text-muted-foreground">{speaker.codename}</p>
                     )}
-                    {!m.content ? (
-                      <span className="animate-pulse text-muted-foreground">Thinking…</span>
+                    {m.role === "assistant" && m.activities && m.activities.length > 0 && (
+                      <ul className="mb-2 grid gap-1" aria-label="Tool activity">
+                        {m.activities.map((a) => (
+                          <li key={a.id} className={cn("flex items-center gap-1.5 text-xs", a.status === "error" ? "text-destructive" : "text-muted-foreground")}>
+                            {a.status === "running" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Wrench className="size-3" aria-hidden />}
+                            {a.label}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {!m.content && !m.files?.length ? (
+                      <span className="animate-pulse text-muted-foreground">{m.activities?.some((a) => a.status === "running") ? "Working…" : "Thinking…"}</span>
                     ) : m.role === "assistant" ? (
                       <Markdown>{m.content}</Markdown>
                     ) : (
                       m.content
                     )}
+                    {m.role === "assistant" && m.files && m.files.length > 0 && (
+                      <div className="mt-3 grid gap-2">
+                        {m.files.map((f) => (
+                          <FileCard key={f.id} file={f} />
+                        ))}
+                      </div>
+                    )}
                     {m.role === "assistant" && m.sources && m.sources.length > 0 && (
                       <p className="mt-2 border-t pt-2 text-xs text-muted-foreground">
                         Sources: {m.sources.map((s) => `[${s.label}] ${s.title}`).join(" · ")}
                       </p>
+                    )}
+                    {m.role === "assistant" && m.complete && m.content.trim().length > 40 && (
+                      <ExportButtons message={m} agentId={m.agentId ?? agentId} conversationId={conversationId} />
                     )}
                   </div>
                 </motion.li>
@@ -192,6 +360,29 @@ export function ChatPanel({
               {error}
             </p>
           )}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <label htmlFor="chat-model" className="text-muted-foreground">Model</label>
+            {models.length > 0 ? (
+              <select
+                id="chat-model"
+                value={model ?? ""}
+                onChange={(e) => setModel(e.target.value)}
+                disabled={busy}
+                className="h-7 max-w-full rounded-md border bg-background px-2 text-xs"
+              >
+                <ModelOptions models={models} />
+              </select>
+            ) : (
+              <span className="text-muted-foreground">
+                No models available.{" "}
+                {canConfigureAi ? (
+                  <a href="/workspace/settings/ai" className="text-primary underline">Add an API key in Settings → AI</a>
+                ) : (
+                  "Ask an owner or admin to add an API key in Settings → AI."
+                )}
+              </span>
+            )}
+          </div>
           <div className="flex items-end gap-2">
             <label htmlFor="chat-input" className="sr-only">
               Message {agent.codename}
