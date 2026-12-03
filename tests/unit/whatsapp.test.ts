@@ -68,6 +68,25 @@ describe("WAHA webhook parsing", () => {
     expect(result!.remoteJid).toBe("17674713190569@lid");
   });
 
+  it("parses raw Baileys messages.upsert events (NOWEB engine)", () => {
+    const result = parseWebhookPayload({
+      event: "messages.upsert",
+      session: "coursefile",
+      data: {
+        key: { remoteJid: "60134739063@s.whatsapp.net", fromMe: false, id: "3EB0BAILEYSID" },
+        message: { conversation: "hi" },
+        pushName: "Ahmad",
+        messageTimestamp: 1796297470,
+      },
+    });
+    expect(result).not.toBeNull();
+    expect(result!.phone).toBe("60134739063");
+    expect(result!.text).toBe("hi");
+    expect(result!.pushName).toBe("Ahmad");
+    expect(result!.messageId).toBe("3EB0BAILEYSID");
+    expect(result!.event).toBe("messages.upsert");
+  });
+
   it("parses document messages with media", () => {
     const result = parseWebhookPayload(makePayload({
       body: "Here is my Table 4",

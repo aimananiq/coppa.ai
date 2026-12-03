@@ -49,35 +49,42 @@ export interface InboundMessage {
  * Parse a WAHA webhook payload into a normalised inbound message.
  * Returns null for events we don't handle (acks, fromMe echoes, etc.).
  *
- * WAHA webhook shape:
- * { event: "message", session: "...", payload: { id, from, fromMe, to, body, hasMedia, media, timestamp, _data } }
+ * WAHA sends two possible formats depending on engine:
+ * 1. Normalised: { event: "message", session, payload: { id, from, fromMe, body, hasMedia, media, _data } }
+ * 2. Raw Baileys (NOWEB engine): { event: "messages.upsert", session, payload: { ... }, data: { key, message, pushName } }
  */
 export function parseWebhookPayload(body: unknown): InboundMessage | null {
   if (!body || typeof body !== "object") return null;
   const root = body as Record<string, unknown>;
+  const event = root.event as string | undefined;
 
-  // WAHA uses "message" event for inbound messages.
-  if (root.event !== "message") return null;
+  // Handle WAHA normalised "message" event.
+  if (event === "message") {
+    return parseWahaNormalisedEvent(root);
+  }
 
+  // Handle raw Baileys "messages.upsert" event (NOWEB engine).
+  if (event === "messages.upsert") {
+    return parseBaileysUpsertEvent(root);
+  }
+
+  return null;
+}
+
+/** Parse WAHA normalised webhook: { event:"message", payload: { from, body, hasMedia, ... } } */
+function parseWahaNormalisedEvent(root: Record<string, unknown>): InboundMessage | null {
   const payload = root.payload as Record<string, unknown> | undefined;
   if (!payload) return null;
 
-  // Ignore messages sent by us.
   if (payload.fromMe === true) return null;
 
   const from = payload.from as string | undefined;
   if (!from) return null;
-
-  // Reject group messages (@g.us).
   if (from.endsWith("@g.us")) return null;
 
-  // Extract phone number from chatId — strip @c.us, @s.whatsapp.net, @lid.
   const phone = from.replace("@c.us", "").replace("@s.whatsapp.net", "").replace("@lid", "");
-
-  // Body text.
   const bodyText = typeof payload.body === "string" ? payload.body.trim() : null;
 
-  // Extract document/media info.
   let document: DocumentInfo | null = null;
   if (payload.hasMedia === true) {
     const media = payload.media as Record<string, unknown> | undefined;
@@ -95,10 +102,8 @@ export function parseWebhookPayload(body: unknown): InboundMessage | null {
     ? bodyText
     : document ? `[Uploaded document: ${document.fileName ?? "file"}]`
     : null;
-
   if (!finalText) return null;
 
-  // Extract pushName from _data if available.
   const _data = payload._data as Record<string, unknown> | undefined;
   const pushName = typeof _data?.pushName === "string" ? _data.pushName
     : typeof payload.participant === "string" ? payload.participant
@@ -113,6 +118,69 @@ export function parseWebhookPayload(body: unknown): InboundMessage | null {
     pushName,
     messageId: (payload.id as string) ?? "",
     timestamp: typeof payload.timestamp === "number" ? payload.timestamp : Math.floor(Date.now() / 1000),
+    document,
+  };
+}
+
+/** Parse raw Baileys messages.upsert: { event:"messages.upsert", data: { key: { remoteJid, fromMe, id }, message, pushName } } */
+function parseBaileysUpsertEvent(root: Record<string, unknown>): InboundMessage | null {
+  // WAHA NOWEB wraps Baileys events — data can be in root.data or root.payload
+  const data = (root.data ?? root.payload) as Record<string, unknown> | undefined;
+  if (!data) return null;
+
+  const key = data.key as Record<string, unknown> | undefined;
+  if (!key) return null;
+
+  if (key.fromMe === true || key.fromMe === "true") return null;
+
+  const remoteJid = key.remoteJid as string | undefined;
+  if (!remoteJid) return null;
+  if (remoteJid.endsWith("@g.us")) return null;
+
+  const phone = remoteJid.replace("@s.whatsapp.net", "").replace("@c.us", "").replace("@lid", "");
+
+  const message = data.message as Record<string, unknown> | undefined;
+  if (!message) return null;
+
+  const text =
+    (message.conversation as string) ??
+    (message.extendedTextMessage as Record<string, unknown> | undefined)?.text ??
+    null;
+
+  // Extract document info if present.
+  const docMsg = (message.documentMessage ?? message.documentWithCaptionMessage) as Record<string, unknown> | undefined;
+  let document: DocumentInfo | null = null;
+  if (docMsg) {
+    const inner = (docMsg.message as Record<string, unknown> | undefined)?.documentMessage as Record<string, unknown> | undefined;
+    const doc = inner ?? docMsg;
+    const mimetype = (doc.mimetype as string) ?? "";
+    const url = (doc.url as string) ?? (doc.directPath as string) ?? "";
+    const fileName = (doc.fileName as string) ?? null;
+    if (url && SUPPORTED_DOC_MIMES.has(mimetype)) {
+      document = { url, mimetype, fileName };
+    }
+  }
+
+  const caption = docMsg
+    ? ((docMsg.message as Record<string, unknown> | undefined)?.documentMessage as Record<string, unknown> | undefined)?.caption ??
+      (docMsg as Record<string, unknown>).caption ?? null
+    : null;
+
+  const finalText = (typeof text === "string" && text.trim()) ? text.trim()
+    : (typeof caption === "string" && caption.trim()) ? caption.trim()
+    : document ? `[Uploaded document: ${document.fileName ?? "file"}]`
+    : null;
+  if (!finalText) return null;
+
+  return {
+    event: root.event as string,
+    instance: (root.session as string) ?? (root.instance as string) ?? "",
+    phone,
+    remoteJid,
+    text: finalText,
+    pushName: typeof data.pushName === "string" ? data.pushName : null,
+    messageId: (key.id as string) ?? "",
+    timestamp: typeof data.messageTimestamp === "number" ? data.messageTimestamp : Math.floor(Date.now() / 1000),
     document,
   };
 }
