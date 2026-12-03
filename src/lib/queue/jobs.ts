@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const QUEUE_NAMES = { exports: "coppa-exports", knowledge: "coppa-knowledge", mail: "coppa-mail", projectDocs: "coppa-project-docs", generation: "coppa-generation" } as const;
+export const QUEUE_NAMES = { exports: "coppa-exports", knowledge: "coppa-knowledge", mail: "coppa-mail", projectDocs: "coppa-project-docs", generation: "coppa-generation", whatsapp: "coppa-whatsapp" } as const;
 
 export const exportJobSchema = z.object({
   jobRowId: z.uuid(),
@@ -51,3 +51,12 @@ export const generationJobSchema = z.object({
   chapterId: z.uuid().optional(),
 });
 export type GenerationJobData = z.infer<typeof generationJobSchema>;
+
+export const whatsappJobSchema = z.object({
+  phone: z.string().regex(/^\d{7,15}$/),
+  text: z.string().min(1).max(8000),
+  pushName: z.string().nullable(),
+  messageId: z.string(),
+  institutionId: z.uuid(),
+});
+export type WhatsAppJobData = z.infer<typeof whatsappJobSchema>;

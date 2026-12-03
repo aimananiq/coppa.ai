@@ -1,7 +1,7 @@
 import "server-only";
 import { Queue } from "bullmq";
 import { getRedis, queuePrefix } from "./connection";
-import { QUEUE_NAMES, exportJobSchema, knowledgeJobSchema, mailJobSchema, projectDocJobSchema, generationJobSchema, type GenerationJobData, type ExportJobData, type KnowledgeJobData, type MailJobData, type ProjectDocJobData } from "./jobs";
+import { QUEUE_NAMES, exportJobSchema, knowledgeJobSchema, mailJobSchema, projectDocJobSchema, generationJobSchema, whatsappJobSchema, type GenerationJobData, type ExportJobData, type KnowledgeJobData, type MailJobData, type ProjectDocJobData, type WhatsAppJobData } from "./jobs";
 
 let exportQueue: Queue<ExportJobData> | null = null;
 
@@ -80,4 +80,15 @@ export async function enqueueGeneration(data: GenerationJobData): Promise<void> 
     await existing.remove().catch(() => undefined);
   }
   await generationQueue.add(parsed.action, parsed, { jobId });
+}
+
+let whatsappQueue: Queue<WhatsAppJobData> | null = null;
+
+export async function enqueueWhatsApp(data: WhatsAppJobData): Promise<void> {
+  const parsed = whatsappJobSchema.parse(data);
+  whatsappQueue ??= new Queue<WhatsAppJobData>(QUEUE_NAMES.whatsapp, {
+    connection: getRedis(), prefix: queuePrefix(),
+    defaultJobOptions: { attempts: 3, backoff: { type: "exponential", delay: 3000 }, removeOnComplete: 1000, removeOnFail: 5000 },
+  });
+  await whatsappQueue.add("message", parsed, { jobId: parsed.messageId || undefined });
 }
