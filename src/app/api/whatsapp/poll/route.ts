@@ -26,6 +26,25 @@ export async function GET(request: Request) {
   const config = getEvolutionConfig();
   if (!config) return new Response(JSON.stringify({ error: "no config" }), { status: 503 });
 
+  // Set webhook config: ?setwebhook=1
+  if (url.searchParams.get("setwebhook") === "1") {
+    const whRes = await fetch(`${config.apiUrl}/webhook/set/${config.instance}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", apikey: config.apiKey },
+      body: JSON.stringify({
+        enabled: true,
+        url: "http://cs6i2qxhuh0f1zedatkhxlvt:3000/api/whatsapp/webhook",
+        webhookByEvents: true,
+        webhookBase64: true,
+        events: ["MESSAGES_UPSERT"],
+      }),
+    });
+    const whBody = await whRes.text();
+    return new Response(JSON.stringify({ status: whRes.status, response: whBody }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   // Test media download: ?testmedia=MESSAGEID&jid=REMOTEJID
   const testMediaId = url.searchParams.get("testmedia");
   if (testMediaId) {
