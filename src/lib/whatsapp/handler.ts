@@ -159,10 +159,10 @@ export async function handleWhatsAppMessage(
           await sendText(config, phone, `Generating: ${task.label}...`);
           log.info("whatsapp.agent_start", { agent: task.agentId, label: task.label });
 
-          // Build system prompt — tell agent to output JSON only.
+          // Build system prompt — tell agent to output JSON only, no TO VERIFY tags.
           const sys = buildSystemPrompt(task.agentId, {
             rulesetSummary: summariseRuleset(active.ruleset),
-            institutionContext: institutionContext + "\nOutput ONLY valid JSON. No markdown, no explanation, no code blocks.",
+            institutionContext: institutionContext + "\nOutput ONLY valid JSON. No markdown, no explanation, no code blocks. Do NOT use [TO VERIFY] tags — fill every field with actual data from the document or a reasonable inference. Never leave any field empty or with placeholder text.",
           });
 
           const jsonPrompt = getJsonPromptForDocType(task.docType);
