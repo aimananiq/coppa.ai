@@ -154,7 +154,7 @@ const SUPPORTED_DOC_MIMES = new Set([
 
 export async function downloadMedia(config: EvolutionConfig, messageId: string, remoteJid?: string): Promise<{ data: Uint8Array; mimetype: string } | null> {
   const url = `${config.apiUrl}/chat/getBase64FromMediaMessage/${config.instance}`;
-  const key: Record<string, unknown> = { id: messageId };
+  const key: Record<string, unknown> = { id: messageId, fromMe: false };
   if (remoteJid) key.remoteJid = remoteJid;
   log.info("evolution.download_attempt", { messageId: messageId.slice(0, 15), remoteJid: remoteJid?.slice(-15) });
   const res = await fetch(url, {

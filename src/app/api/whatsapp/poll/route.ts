@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     const jid = url.searchParams.get("jid") ?? undefined;
     // Raw test: call Evolution API directly and return the response
     const dlUrl = `${config.apiUrl}/chat/getBase64FromMediaMessage/${config.instance}`;
-    const key: Record<string, unknown> = { id: testMediaId };
+    const key: Record<string, unknown> = { id: testMediaId, fromMe: false };
     if (jid) key.remoteJid = jid;
     const dlRes = await fetch(dlUrl, {
       method: "POST",
