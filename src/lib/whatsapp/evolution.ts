@@ -267,8 +267,8 @@ export async function markAsRead(config: EvolutionConfig, phone: string, message
 
 // Track last send time per phone to enforce cooldown.
 const lastSendTime = new Map<string, number>();
-const MIN_COOLDOWN_MS = 3000; // Minimum 3 seconds between messages to same number
-const MAX_COOLDOWN_MS = 8000; // Maximum 8 seconds
+const MIN_COOLDOWN_MS = 1000; // Minimum 1 second between messages to same number
+const MAX_COOLDOWN_MS = 3000; // Maximum 3 seconds
 
 export async function sendText(config: EvolutionConfig, phone: string, text: string): Promise<void> {
   const chunks = splitMessage(text);
@@ -282,11 +282,11 @@ export async function sendText(config: EvolutionConfig, phone: string, text: str
     }
 
     // Typing indicator: simulate typing for 1-3 seconds.
-    const typingDuration = Math.min(chunk.length * 30, 3000); // ~30ms per char, max 3s
-    await sendTypingIndicator(config, phone, Math.max(typingDuration, 1000));
+    const typingDuration = Math.min(chunk.length * 15, 1500); // ~15ms per char, max 1.5s
+    await sendTypingIndicator(config, phone, Math.max(typingDuration, 500));
 
     // Small random delay before sending (human-like).
-    await randomDelay(500, 2000);
+    await randomDelay(300, 800);
 
     const jid = toJid(phone);
     const url = `${config.apiUrl}/message/sendText/${config.instance}`;
@@ -306,7 +306,7 @@ export async function sendText(config: EvolutionConfig, phone: string, text: str
 
     // If multiple chunks, add delay between them.
     if (chunks.length > 1) {
-      await randomDelay(2000, 5000);
+      await randomDelay(800, 2000);
     }
   }
 
