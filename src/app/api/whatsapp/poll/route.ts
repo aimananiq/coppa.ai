@@ -15,7 +15,9 @@ const seenIds = new Set<string>();
  * Poll Evolution API for new inbound messages and process them.
  * Bypasses broken webhook delivery. Call this endpoint periodically.
  */
-export async function GET() {
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const debug = url.searchParams.get("debug") === "1";
   const env = serverEnv();
   if (!env.EVOLUTION_API_URL || !env.EVOLUTION_API_KEY || !env.EVOLUTION_INSTANCE || !env.WHATSAPP_DEFAULT_INSTITUTION_ID) {
     return new Response(JSON.stringify({ error: "not configured" }), { status: 503 });
@@ -37,6 +39,26 @@ export async function GET() {
 
   const data = await res.json() as Record<string, unknown>;
   const records = ((data.messages as Record<string, unknown>)?.records as Array<Record<string, unknown>>) ?? [];
+
+  // Debug mode: dump JID info without processing.
+  if (debug) {
+    const jids = records.slice(0, 10).map((msg) => {
+      const key = msg.key as Record<string, unknown> | undefined;
+      const message = msg.message as Record<string, unknown> | undefined;
+      const text = message?.conversation ?? (message?.extendedTextMessage as Record<string, unknown> | undefined)?.text ?? null;
+      return {
+        remoteJid: key?.remoteJid,
+        remoteJidAlt: key?.remoteJidAlt,
+        fromMe: key?.fromMe,
+        id: String(key?.id ?? "").slice(0, 15),
+        text: String(text ?? "").slice(0, 30),
+        pushName: msg.pushName,
+      };
+    });
+    return new Response(JSON.stringify({ total: records.length, messages: jids }, null, 2), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
 
   const supabase = createClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
