@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 
   // Debug mode: dump JID info without processing.
   if (debug) {
-    const jids = records.slice(0, 10).map((msg) => {
+    const jids = records.slice(0, 30).map((msg) => {
       const key = msg.key as Record<string, unknown> | undefined;
       const message = msg.message as Record<string, unknown> | undefined;
       const text = message?.conversation ?? (message?.extendedTextMessage as Record<string, unknown> | undefined)?.text ?? null;
