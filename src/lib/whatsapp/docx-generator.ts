@@ -72,7 +72,9 @@ export function flattenForTemplate(data: Record<string, unknown>): Record<string
  * Build JSON prompt for each document type. Keys MUST match template {placeholders} exactly.
  */
 export function getJsonPromptForDocType(docType: string): string {
-  const instruction = "You MUST respond with ONLY a valid JSON object. No explanation, no markdown, no code blocks. Just the JSON.";
+  const instruction = `You MUST respond with ONLY a valid JSON object. No explanation, no markdown, no code blocks. Just the JSON.
+
+CRITICAL: Every value MUST contain REAL DATA extracted from the uploaded document. Do NOT output literal words like "string", "paragraph", "statement", "name", "...", "PLO#", or type descriptions. Extract the ACTUAL course name, code, CLO statements, topics, etc. from the document content provided above. If a value is not in the document, make a reasonable inference based on the course content.`;
 
   switch (docType) {
     case "table4":

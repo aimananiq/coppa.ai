@@ -13,6 +13,28 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/files/[fileId]">) {
   const { fileId } = await ctx.params;
+
+  // WhatsApp-generated files use short hex IDs (not UUIDs). Check those first — no auth needed (public download links).
+  if (fileId && /^[a-f0-9]{12,20}$/.test(fileId)) {
+    const { createClient: createServiceClient } = await import("@supabase/supabase-js");
+    const svc = createServiceClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+    const { data: generated } = await svc
+      .from("generated_files" as never)
+      .select("file_name, content_type, data")
+      .eq("id" as never, fileId)
+      .single();
+    if (generated) {
+      const record = generated as unknown as { file_name: string; content_type: string; data: string };
+      return new Response(Buffer.from(record.data, "base64"), {
+        headers: {
+          "Content-Type": record.content_type,
+          "Content-Disposition": `attachment; filename="${record.file_name}"`,
+          "Cache-Control": "private, max-age=86400",
+        },
+      });
+    }
+  }
+
   if (!z.uuid().safeParse(fileId).success) return jsonError(404, "not_found", "File not found.");
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
@@ -28,24 +50,6 @@ export async function GET(request: Request, ctx: RouteContext<"/api/files/[fileI
     .eq("institution_id", membership.institutionId)
     .maybeSingle();
   if (!file) {
-    // Fallback: check generated_files table (WhatsApp document generation)
-    const { data: generated } = await supabase
-      .from("generated_files" as never)
-      .select("file_name, content_type, data")
-      .eq("id" as never, fileId)
-      .single();
-
-    if (generated) {
-      const record = generated as unknown as { file_name: string; content_type: string; data: string };
-      return new Response(Buffer.from(record.data, "base64"), {
-        headers: {
-          "Content-Type": record.content_type,
-          "Content-Disposition": `attachment; filename="${record.file_name}"`,
-          "Cache-Control": "private, max-age=86400",
-        },
-      });
-    }
-
     return jsonError(404, "not_found", "File not found.");
   }
   const { data: blob, error } = await supabase.storage.from(GENERATED_BUCKET).download(file.storage_path);
