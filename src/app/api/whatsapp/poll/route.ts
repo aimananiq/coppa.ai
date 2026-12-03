@@ -37,11 +37,7 @@ export async function GET(request: Request) {
     };
     // Try all known Evolution API webhook endpoints
     const attempts: Array<{ method: string; path: string; body: unknown }> = [
-      { method: "PUT", path: `/instance/update/${config.instance}`, body: { webhook: webhookBody } },
-      { method: "POST", path: `/webhook/set/${config.instance}`, body: webhookBody },
-      { method: "PUT", path: `/webhook/set/${config.instance}`, body: webhookBody },
-      { method: "POST", path: `/webhook/${config.instance}`, body: webhookBody },
-      { method: "PUT", path: `/webhook/${config.instance}`, body: webhookBody },
+      { method: "POST", path: `/webhook/set/${config.instance}`, body: { webhook: webhookBody } },
     ];
     const results: Array<{ path: string; status: number; body: string }> = [];
     for (const a of attempts) {
