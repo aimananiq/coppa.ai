@@ -28,32 +28,33 @@ export async function GET(request: Request) {
 
   // Set webhook config: ?setwebhook=1
   if (url.searchParams.get("setwebhook") === "1") {
-    // Try multiple Evolution API endpoints for setting webhook
-    const webhookConfig = {
-      webhook: {
-        enabled: true,
-        url: "http://cs6i2qxhuh0f1zedatkhxlvt:3000/api/whatsapp/webhook",
-        webhookByEvents: true,
-        webhookBase64: true,
-        events: ["MESSAGES_UPSERT"],
-      },
+    const webhookBody = {
+      enabled: true,
+      url: "http://cs6i2qxhuh0f1zedatkhxlvt:3000/api/whatsapp/webhook",
+      webhookByEvents: true,
+      webhookBase64: true,
+      events: ["MESSAGES_UPSERT"],
     };
-    // v2: PUT /instance/update/{instance}
-    let whRes = await fetch(`${config.apiUrl}/instance/update/${config.instance}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify(webhookConfig),
-    });
-    if (whRes.status === 404) {
-      // Try POST /webhook/instance/{instance}
-      whRes = await fetch(`${config.apiUrl}/webhook/instance/${config.instance}`, {
-        method: "POST",
+    // Try all known Evolution API webhook endpoints
+    const attempts: Array<{ method: string; path: string; body: unknown }> = [
+      { method: "PUT", path: `/instance/update/${config.instance}`, body: { webhook: webhookBody } },
+      { method: "POST", path: `/webhook/set/${config.instance}`, body: webhookBody },
+      { method: "PUT", path: `/webhook/set/${config.instance}`, body: webhookBody },
+      { method: "POST", path: `/webhook/${config.instance}`, body: webhookBody },
+      { method: "PUT", path: `/webhook/${config.instance}`, body: webhookBody },
+    ];
+    const results: Array<{ path: string; status: number; body: string }> = [];
+    for (const a of attempts) {
+      const r = await fetch(`${config.apiUrl}${a.path}`, {
+        method: a.method,
         headers: { "Content-Type": "application/json", apikey: config.apiKey },
-        body: JSON.stringify(webhookConfig.webhook),
+        body: JSON.stringify(a.body),
       });
+      const body = await r.text();
+      results.push({ path: `${a.method} ${a.path}`, status: r.status, body: body.slice(0, 200) });
+      if (r.ok) break;
     }
-    const whBody = await whRes.text();
-    return new Response(JSON.stringify({ status: whRes.status, response: whBody }), {
+    return new Response(JSON.stringify({ results }, null, 2), {
       headers: { "Content-Type": "application/json" },
     });
   }
