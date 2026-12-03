@@ -176,12 +176,8 @@ export async function handleWhatsAppMessage(
 
       const { join } = await import("node:path");
       const { existsSync } = await import("node:fs");
-      // Try multiple paths: cwd-relative (Docker), then dirname-relative (dev).
-      let templateDir = join(process.cwd(), "src/lib/whatsapp/templates");
-      if (!existsSync(templateDir)) {
-        const handlerDir = new URL(".", import.meta.url).pathname;
-        templateDir = join(handlerDir, "templates");
-      }
+      // Templates dir is copied into Docker image at this path.
+      const templateDir = join(process.cwd(), "src/lib/whatsapp/templates");
       log.info("whatsapp.template_dir", { templateDir, exists: existsSync(templateDir) });
       const links: string[] = [];
 

@@ -17,9 +17,7 @@ const cache = new Map<string, string>();
 function resolveStandardsDir(): string {
   const cwdPath = join(process.cwd(), "src/lib/whatsapp/standards");
   if (existsSync(cwdPath)) return cwdPath;
-  const dirPath = join(new URL(".", import.meta.url).pathname, "standards");
-  if (existsSync(dirPath)) return dirPath;
-  return cwdPath;
+  return cwdPath; // fallback — standards dir must be copied into Docker image
 }
 
 export function loadFewShotExample(name: StandardFile): string {
