@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   output: "standalone",
   poweredByHeader: false,
-  serverExternalPackages: ["bullmq", "ioredis", "exceljs", "unpdf", "mammoth", "pdfmake"],
+  serverExternalPackages: ["bullmq", "ioredis", "exceljs", "unpdf", "mammoth", "pdfmake", "docxtemplater", "pizzip"],
   // Runtime agent skills and the PDF fonts are read from disk at runtime: ship them with the standalone build.
   outputFileTracingIncludes: {
     "/api/**/*": ["./src/lib/agents/skills/**/SKILL.md", "./node_modules/pdfmake/fonts/**/*"],

@@ -27,6 +27,10 @@ RUN addgroup -S coppa && adduser -S coppa -G coppa
 COPY --from=build --chown=coppa:coppa /app/.next/standalone ./
 COPY --from=build --chown=coppa:coppa /app/.next/static ./.next/static
 COPY --from=build --chown=coppa:coppa /app/public ./public
+# DOCX templates for WhatsApp document generation
+COPY --from=build --chown=coppa:coppa /app/src/lib/whatsapp/templates ./src/lib/whatsapp/templates
+# LibreOffice for DOCX→PDF conversion + fonts
+RUN apk add --no-cache libreoffice font-noto font-noto-cjk
 USER coppa
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
