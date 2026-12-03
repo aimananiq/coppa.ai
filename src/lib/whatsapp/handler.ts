@@ -89,23 +89,41 @@ export async function handleWhatsAppMessage(
   if (input.document) {
     try {
       await sendText(config, replyTo, "Received your document. Analyzing...");
-      const media = await downloadMedia(config, input.messageId, input.remoteJid);
-      if (!media) {
+
+      // Try base64 from webhook payload first (webhookBase64=true), then fallback to downloadMedia.
+      let mediaData: Uint8Array | null = null;
+      let mediaMimetype = input.document.mimetype;
+
+      if (input.document.base64) {
+        log.info("whatsapp.media_from_webhook_base64", { bytes: input.document.base64.length });
+        // Strip data URI prefix if present (e.g., "data:application/pdf;base64,...")
+        const raw = input.document.base64.includes(",") ? input.document.base64.split(",")[1]! : input.document.base64;
+        mediaData = Uint8Array.from(Buffer.from(raw, "base64"));
+      } else {
+        log.info("whatsapp.media_fallback_download", { messageId: input.messageId.slice(0, 15) });
+        const media = await downloadMedia(config, input.messageId, input.remoteJid);
+        if (media) {
+          mediaData = media.data;
+          mediaMimetype = media.mimetype;
+        }
+      }
+
+      if (!mediaData) {
         await sendText(config, replyTo, "Could not download the document from WhatsApp. Please try sending it again.");
         return;
       }
-      if (media.data.byteLength <= MAX_DOC_BYTES) {
-        if (media.mimetype === "application/pdf") {
-          const { extractText: extractPdf, getDocumentProxy } = await import("unpdf");
-          const pdf = await getDocumentProxy(new Uint8Array(media.data));
-          const { text: pages } = await extractPdf(pdf, { mergePages: false });
-          documentText = (Array.isArray(pages) ? pages : [pages]).join("\n\n");
-        } else if (media.mimetype.includes("wordprocessingml") || media.mimetype === "application/msword") {
-          const mammoth = await import("mammoth");
-          documentText = (await mammoth.extractRawText({ buffer: Buffer.from(media.data) })).value;
-        }
-      } else if (media.data.byteLength > MAX_DOC_BYTES) {
+      if (mediaData.byteLength > MAX_DOC_BYTES) {
         await sendText(config, replyTo, "File too large (max 10 MB)."); return;
+      }
+
+      if (mediaMimetype === "application/pdf") {
+        const { extractText: extractPdf, getDocumentProxy } = await import("unpdf");
+        const pdf = await getDocumentProxy(new Uint8Array(mediaData));
+        const { text: pages } = await extractPdf(pdf, { mergePages: false });
+        documentText = (Array.isArray(pages) ? pages : [pages]).join("\n\n");
+      } else if (mediaMimetype.includes("wordprocessingml") || mediaMimetype === "application/msword") {
+        const mammoth = await import("mammoth");
+        documentText = (await mammoth.extractRawText({ buffer: Buffer.from(mediaData) })).value;
       }
     } catch (err) {
       log.error("whatsapp.document_extract_failed", { err, phone: phone.slice(-4) });

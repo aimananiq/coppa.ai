@@ -41,6 +41,8 @@ export interface DocumentInfo {
   url: string;
   mimetype: string;
   fileName: string | null;
+  /** Base64-encoded file content (from webhookBase64=true). */
+  base64?: string;
 }
 
 export interface InboundMessage {
@@ -111,7 +113,9 @@ export function parseWebhookPayload(body: unknown): InboundMessage | null {
     const url = (doc.url as string) ?? (doc.directPath as string) ?? "";
     const fileName = (doc.fileName as string) ?? null;
     if (url && SUPPORTED_DOC_MIMES.has(mimetype)) {
-      document = { url, mimetype, fileName };
+      // Extract base64 from webhook payload (when webhookBase64=true).
+      const base64 = (doc.base64 as string) ?? (data.base64 as string) ?? undefined;
+      document = { url, mimetype, fileName, base64 };
     }
   }
 
