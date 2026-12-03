@@ -79,8 +79,11 @@ export function parseWebhookPayload(body: unknown): InboundMessage | null {
   if (status && ["DELIVERY_ACK", "READ", "PLAYED", "SERVER_ACK"].includes(status)) return null;
 
   const remoteJid = key.remoteJid as string | undefined;
-  if (!remoteJid || !remoteJid.endsWith("@s.whatsapp.net")) return null;
-  const phone = remoteJid.replace("@s.whatsapp.net", "");
+  if (!remoteJid) return null;
+  // Accept both @s.whatsapp.net (personal) and @lid (business/linked ID) formats.
+  // Reject group messages (@g.us).
+  if (remoteJid.endsWith("@g.us")) return null;
+  const phone = remoteJid.replace("@s.whatsapp.net", "").replace("@lid", "");
 
   // Extract text from various message types.
   const message = data.message as Record<string, unknown> | undefined;
