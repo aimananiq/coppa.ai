@@ -25,10 +25,11 @@ export async function GET(request: Request, ctx: RouteContext<"/api/files/[fileI
       .single();
     if (generated) {
       const record = generated as unknown as { file_name: string; content_type: string; data: string };
+      const inlineView = new URL(request.url).searchParams.get("inline") === "1" && record.content_type === "application/pdf";
       return new Response(Buffer.from(record.data, "base64"), {
         headers: {
           "Content-Type": record.content_type,
-          "Content-Disposition": `attachment; filename="${record.file_name}"`,
+          "Content-Disposition": `${inlineView ? "inline" : "attachment"}; filename="${record.file_name}"`,
           "Cache-Control": "private, max-age=86400",
         },
       });

@@ -104,9 +104,26 @@ export async function handleWhatsAppMessage(
   // =========================================================================
   if (documentText && input.document) {
     try {
-      await sendText(config, phone, "Document received. Generating all 7 coursefile outputs as DOCX. This may take a few minutes.");
-
       const docContent = documentText.slice(0, 25000);
+
+      // Quick check: does the document have enough data to generate outputs?
+      const hasClOs = /CLO\s*1|HPK\s*1|HPP\s*1/i.test(docContent);
+      const hasTopics = /week\s*1|minggu\s*1|1\.0\s|topic/i.test(docContent) || docContent.split("\n").length > 20;
+      const hasCourseInfo = /course\s*(name|code|title)|kod\s*kursus|nama\s*kursus/i.test(docContent);
+
+      if (!hasClOs && !hasTopics) {
+        await sendText(config, phone,
+          "I can see your document but it seems to be missing some key information.\n\n" +
+          "For the best results, please upload a Table 4 that includes:\n" +
+          "- Course name and code\n" +
+          "- Course Learning Outcomes (CLOs)\n" +
+          "- Weekly topics\n" +
+          "- Assessment structure\n\n" +
+          "Could you upload a more complete Table 4, or provide the missing details in a message?");
+        return;
+      }
+
+      await sendText(config, phone, "Document received. Generating all 7 coursefile outputs. This may take a few minutes.");
       const appUrl = input.appUrl;
       const date = new Date().toISOString().slice(0, 10);
 
@@ -195,7 +212,8 @@ export async function handleWhatsAppMessage(
             log.error("whatsapp.file_insert_failed", { err: insertErr, fileId });
             links.push(`${task.label}: (save failed)`);
           } else {
-            links.push(`${task.label}:\n${appUrl}/api/files/${fileId}`);
+            const viewParam = isPdf ? "?inline=1" : "";
+            links.push(`${task.label}:\n${appUrl}/api/files/${fileId}${viewParam}`);
             log.info("whatsapp.file_stored", { fileId, fileName });
           }
 
