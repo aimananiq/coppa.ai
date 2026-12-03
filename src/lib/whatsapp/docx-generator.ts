@@ -240,6 +240,44 @@ Generate a complete 14-chapter textbook outline based on the Table 4 weekly topi
   }
 }
 
+/**
+ * Generate a DOCX with both text placeholders and embedded images.
+ * Image placeholders in the template must be text like "{%chart_name}".
+ */
+export async function generateDocxWithImages(
+  templatePath: string,
+  data: Record<string, unknown>,
+  images: Record<string, Buffer>,
+): Promise<Buffer> {
+  const Docxtemplater = (await import("docxtemplater")).default;
+  const PizZip = (await import("pizzip")).default;
+  const ImageModule = (await import("docxtemplater-image-module-free")).default;
+
+  const templateBuffer = readFileSync(templatePath);
+  const zip = new PizZip(templateBuffer);
+
+  const imageModule = new ImageModule({
+    centered: false,
+    getImage: (tagValue: string) => images[tagValue] ?? Buffer.alloc(0),
+    getSize: () => [500, 300],
+  });
+
+  const doc = new Docxtemplater(zip, {
+    paragraphLoop: true,
+    linebreaks: true,
+    delimiters: { start: "{", end: "}" },
+    modules: [imageModule],
+  });
+
+  const mergedData = { ...data };
+  for (const key of Object.keys(images)) {
+    mergedData[key] = key;
+  }
+
+  doc.render(mergedData);
+  return Buffer.from(doc.getZip().generate({ type: "nodebuffer" }));
+}
+
 export function parseLlmJson(response: string): Record<string, unknown> | null {
   let cleaned = response.trim();
   if (cleaned.startsWith("```json")) cleaned = cleaned.slice(7);
