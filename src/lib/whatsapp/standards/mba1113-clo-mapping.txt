@@ -1,0 +1,4 @@
+CLO1: Apply organisational behaviour theories to analyse workplace behaviour and organisational issues. (C4, Cognitive, PLO1)
+CLO2: Demonstrate ethical leadership and professional responsibility in organisational settings. (A4, Affective, PLO8)
+CLO3: Analyse leadership, motivation and organisational culture to improve organisational performance. (C5, Cognitive, PLO9)
+CLO4: Recommend evidence-based solutions to organisational behavioural challenges. (C5, Cognitive, PLO11)
