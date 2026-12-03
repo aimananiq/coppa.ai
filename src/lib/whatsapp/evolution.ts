@@ -47,6 +47,8 @@ export interface InboundMessage {
   event: string;
   instance: string;
   phone: string;
+  /** Original remoteJid — use this for sending replies (handles @lid format). */
+  remoteJid: string;
   text: string;
   pushName: string | null;
   messageId: string;
@@ -127,6 +129,7 @@ export function parseWebhookPayload(body: unknown): InboundMessage | null {
     event: payload.event as string,
     instance: (payload.instance as string) ?? "",
     phone,
+    remoteJid,
     text: finalText,
     pushName: typeof data.pushName === "string" ? data.pushName : null,
     messageId: (key.id as string) ?? "",
@@ -221,21 +224,28 @@ function randomDelay(minMs: number, maxMs: number): Promise<void> {
 
 /** Send typing indicator (composing presence) before a message. */
 async function sendTypingIndicator(config: EvolutionConfig, phone: string, durationMs: number): Promise<void> {
+  const jid = toJid(phone);
   try {
     await fetch(`${config.apiUrl}/chat/sendPresence/${config.instance}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify({ number: phone, presence: "composing" }),
+      body: JSON.stringify({ number: jid, presence: "composing" }),
     });
     await new Promise((resolve) => setTimeout(resolve, Math.min(durationMs, 5000)));
     await fetch(`${config.apiUrl}/chat/sendPresence/${config.instance}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify({ number: phone, presence: "paused" }),
+      body: JSON.stringify({ number: jid, presence: "paused" }),
     });
   } catch {
     // Non-critical — don't fail the message send.
   }
+}
+
+/** Ensure we have a full JID for Evolution API. */
+function toJid(phoneOrJid: string): string {
+  if (phoneOrJid.includes("@")) return phoneOrJid;
+  return `${phoneOrJid}@s.whatsapp.net`;
 }
 
 /** Mark a message as read. */
@@ -244,7 +254,7 @@ export async function markAsRead(config: EvolutionConfig, phone: string, message
     await fetch(`${config.apiUrl}/chat/markMessageAsRead/${config.instance}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify({ readMessages: [{ remoteJid: `${phone}@s.whatsapp.net`, id: messageId }] }),
+      body: JSON.stringify({ readMessages: [{ remoteJid: toJid(phone), id: messageId }] }),
     });
   } catch {
     // Non-critical.
@@ -274,11 +284,12 @@ export async function sendText(config: EvolutionConfig, phone: string, text: str
     // Small random delay before sending (human-like).
     await randomDelay(500, 2000);
 
+    const jid = toJid(phone);
     const url = `${config.apiUrl}/message/sendText/${config.instance}`;
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify({ number: phone, text: chunk }),
+      body: JSON.stringify({ number: jid, text: chunk }),
     });
 
     if (!res.ok) {
@@ -309,11 +320,12 @@ export async function sendDocument(
   fileName: string,
   caption?: string,
 ): Promise<void> {
+  const jid = toJid(phone);
   const url = `${config.apiUrl}/message/sendMedia/${config.instance}`;
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: config.apiKey },
-    body: JSON.stringify({ number: phone, mediatype: "document", media, fileName, caption }),
+    body: JSON.stringify({ number: jid, mediatype: "document", media, fileName, caption }),
   });
 
   if (!res.ok) {

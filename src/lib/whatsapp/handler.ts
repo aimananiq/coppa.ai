@@ -17,6 +17,8 @@ const MAX_DOC_BYTES = 10 * 1024 * 1024;
 
 interface HandleMessageInput {
   phone: string;
+  /** Original remoteJid for replying (handles @lid format). Falls back to phone if not provided. */
+  remoteJid?: string;
   text: string;
   pushName: string | null;
   messageId: string;
@@ -35,6 +37,8 @@ export async function handleWhatsAppMessage(
   input: HandleMessageInput,
 ): Promise<void> {
   const { phone, text, pushName, institutionId } = input;
+  // Use remoteJid for replying — handles @lid format. Falls back to phone.
+  const replyTo = input.remoteJid ?? phone;
 
   // 0. Dedup: skip if this exact messageId was processed in the last 5 minutes.
   const now = Date.now();
@@ -50,7 +54,7 @@ export async function handleWhatsAppMessage(
   }
 
   // 0.5. Mark message as read (human-like behavior — read before replying).
-  await markAsRead(config, phone, input.messageId);
+  await markAsRead(config, replyTo, input.messageId);
 
   // 1. Verify institution.
   const { data: institution } = await supabase.from("institutions").select("id, name").eq("id", institutionId).single();
@@ -83,7 +87,7 @@ export async function handleWhatsAppMessage(
   let documentText: string | null = null;
   if (input.document) {
     try {
-      await sendText(config, phone, "Received your document. Analyzing...");
+      await sendText(config, replyTo, "Received your document. Analyzing...");
       const media = await downloadMedia(config, input.messageId);
       if (media && media.data.byteLength <= MAX_DOC_BYTES) {
         if (media.mimetype === "application/pdf") {
@@ -96,11 +100,11 @@ export async function handleWhatsAppMessage(
           documentText = (await mammoth.extractRawText({ buffer: Buffer.from(media.data) })).value;
         }
       } else if (media && media.data.byteLength > MAX_DOC_BYTES) {
-        await sendText(config, phone, "File too large (max 10 MB)."); return;
+        await sendText(config, replyTo, "File too large (max 10 MB)."); return;
       }
     } catch (err) {
       log.error("whatsapp.document_extract_failed", { err, phone: phone.slice(-4) });
-      await sendText(config, phone, "Could not read the document. Please send a valid PDF or DOCX."); return;
+      await sendText(config, replyTo, "Could not read the document. Please send a valid PDF or DOCX."); return;
     }
   }
 
@@ -132,7 +136,7 @@ export async function handleWhatsAppMessage(
       const hasCourseInfo = /course\s*(name|code|title)|kod\s*kursus|nama\s*kursus/i.test(docContent);
 
       if (!hasClOs && !hasTopics) {
-        await sendText(config, phone,
+        await sendText(config, replyTo,
           "I can see your document but it seems to be missing some key information.\n\n" +
           "For the best results, please upload a Table 4 that includes:\n" +
           "- Course name and code\n" +
@@ -143,7 +147,7 @@ export async function handleWhatsAppMessage(
         return;
       }
 
-      await sendText(config, phone, "Document received. Generating all 7 coursefile outputs. This may take a few minutes.");
+      await sendText(config, replyTo, "Document received. Generating all 7 coursefile outputs. This may take a few minutes.");
       const appUrl = input.appUrl;
       const date = new Date().toISOString().slice(0, 10);
 
@@ -162,7 +166,7 @@ export async function handleWhatsAppMessage(
       let provider;
       try { provider = getLlmProvider(); } catch (err) {
         log.error("whatsapp.provider_unavailable", { err });
-        await sendText(config, phone, "AI service is not configured."); return;
+        await sendText(config, replyTo, "AI service is not configured."); return;
       }
 
       const { join } = await import("node:path");
@@ -178,7 +182,7 @@ export async function handleWhatsAppMessage(
 
       for (const task of docTypes) {
         try {
-          await sendText(config, phone, `Generating: ${task.label}...`);
+          await sendText(config, replyTo, `Generating: ${task.label}...`);
           log.info("whatsapp.agent_start", { agent: task.agentId, label: task.label });
 
           // Build system prompt — tell agent to output JSON only, no TO VERIFY tags.
@@ -285,7 +289,7 @@ export async function handleWhatsAppMessage(
         }
       }
 
-      await sendText(config, phone,
+      await sendText(config, replyTo,
         `COURSEFILE.AI - COMPLETE OUTPUT\nDocument: ${input.document.fileName ?? "uploaded file"}\nDate: ${date}\n\n` +
         links.join("\n\n") + `\n\nAll documents generated as DOCX following IUC/MQA standards.`);
 
@@ -295,7 +299,7 @@ export async function handleWhatsAppMessage(
     } catch (err) {
       log.error("whatsapp.document_generation_crashed", { err });
       try {
-        await sendText(config, phone, `Generation error: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}\n\nPlease try again.`);
+        await sendText(config, replyTo, `Generation error: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}\n\nPlease try again.`);
       } catch { /* ignore */ }
       return;
     }
@@ -342,7 +346,7 @@ export async function handleWhatsAppMessage(
   });
   await db.from("whatsapp_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
 
-  try { await sendText(config, phone, cleanReply); } catch (err) {
+  try { await sendText(config, replyTo, cleanReply); } catch (err) {
     log.error("whatsapp.send_failed", { err, phone: phone.slice(-4) }); throw err;
   }
 

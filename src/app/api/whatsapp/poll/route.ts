@@ -117,6 +117,7 @@ export async function GET() {
     try {
       await handleWhatsAppMessage(supabase, config, {
         phone,
+        remoteJid,
         text: finalText,
         pushName,
         messageId,

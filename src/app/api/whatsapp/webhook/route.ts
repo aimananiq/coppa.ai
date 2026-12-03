@@ -69,6 +69,7 @@ export async function POST(request: Request) {
   try {
     await handleWhatsAppMessage(supabase, config, {
       phone: message.phone,
+      remoteJid: message.remoteJid,
       text: message.text,
       pushName: message.pushName,
       messageId: message.messageId,
