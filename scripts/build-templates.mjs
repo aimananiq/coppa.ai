@@ -77,6 +77,16 @@ function hCell(text, widthPct) {
   });
 }
 
+/** Teal header cell (for cover info tables) */
+function tCell(text, widthPct) {
+  return new TableCell({
+    shading: { type: ShadingType.CLEAR, fill: TEAL },
+    borders: cellBorders,
+    width: widthPct ? { size: widthPct, type: WidthType.PERCENTAGE } : undefined,
+    children: [new Paragraph({ children: [new TextRun({ text, bold: true, color: WHITE, font: FONT, size: 20 })] })],
+  });
+}
+
 /** Normal data cell */
 function dCell(text, widthPct) {
   return new TableCell({
@@ -101,30 +111,56 @@ function buildTable(headers, rows, colWidths) {
   });
 }
 
+/** Build a table with teal header row (for cover info tables) */
+function buildTealTable(headers, rows, colWidths) {
+  const headerRow = new TableRow({
+    tableHeader: true,
+    children: headers.map((h, i) => tCell(h, colWidths?.[i])),
+  });
+  const dataRows = rows.map(r => new TableRow({
+    children: r.map((c, i) => dCell(c, colWidths?.[i])),
+  }));
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [headerRow, ...dataRows],
+  });
+}
+
+/** Large metric data cell (size 60 bold) */
+function metricCell(text, widthPct) {
+  return new TableCell({
+    borders: cellBorders,
+    width: widthPct ? { size: widthPct, type: WidthType.PERCENTAGE } : undefined,
+    children: [new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 80, after: 80 },
+      children: [new TextRun({ text, bold: true, font: FONT, size: 60, color: NAVY })],
+    })],
+  });
+}
+
 /** Cover page with IUC branding */
-function coverPage(line1, line2, line3) {
+function coverPage(line1, line2, line3, compact = false) {
+  const topSpace = compact ? 800 : 2400;
+  const afterTitle = compact ? 80 : 200;
+  const afterSub = compact ? 60 : 160;
   const children = [
-    new Paragraph({ spacing: { before: 2400 } }),
+    new Paragraph({ spacing: { before: topSpace } }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 200 },
+      spacing: { after: afterTitle },
       children: [new TextRun({ text: line1, bold: true, color: NAVY, font: FONT, size: 36 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 200 },
-      children: [new TextRun({ text: '', font: FONT, size: 12 })],
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 160 },
+      spacing: { after: afterSub },
       children: [new TextRun({ text: line2, bold: true, color: TEAL, font: FONT, size: 28 })],
     }),
   ];
   if (line3) {
     children.push(new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 160 },
+      spacing: { after: afterSub },
       children: [new TextRun({ text: line3, color: GOLD, font: FONT, size: 24 })],
     }));
   }
@@ -259,7 +295,7 @@ function buildTable4Review() {
 // ═══════════════════════════════════════════════════════════════════════════
 function buildLessonPlan() {
   const children = [
-    ...coverPage('INNOVATIVE UNIVERSITY COLLEGE', 'Course Outline, Lesson Plan and Assessment Brief'),
+    ...coverPage('INNOVATIVE UNIVERSITY COLLEGE', 'Course Outline, Lesson Plan and Assessment Brief', null, true),
 
     // 1. Course Information
     heading('1. Course Information'),
@@ -372,6 +408,14 @@ function buildJsuCloPlo() {
   const children = [
     ...coverPage('INNOVATIVE UNIVERSITY COLLEGE', 'JSU and CLO-PLO Analysis', '{courseCode} - {courseTitle}'),
 
+    // Cover info table (teal headers)
+    buildTealTable(['Field', 'Details'], [
+      ['Course Code', '{courseCode}'],
+      ['Course Title', '{courseTitle}'],
+      ['Semester', '{semester}'],
+      ['Lecturer', '{lecturer}'],
+    ]),
+
     // 1. Executive Summary
     heading('1. Executive Summary'),
     para('{executiveSummary}'),
@@ -399,6 +443,10 @@ function buildJsuCloPlo() {
         return [`{assess${n}_code}`, `{assess${n}_component}`, `{assess${n}_weight}`, `{assess${n}_basis}`, `{assess${n}_items}`, `{assess${n}_allocation}`];
       }),
     ),
+
+    // 3a. Assessment-to-CLO Weighted-Mark Matrix (chart placeholder)
+    heading('3a. Assessment-to-CLO Weighted-Mark Matrix'),
+    para('{chart_assessment_matrix}'),
 
     // 4. Coverage Analysis
     heading('4. CLO-PLO Coverage Analysis'),
@@ -502,11 +550,23 @@ function buildTeachingActivities() {
 // TEMPLATE 6: CQI Report
 // ═══════════════════════════════════════════════════════════════════════════
 function buildCqiReport() {
+  // Gap 3: helper to build a rubric-level findings table for one assessment
+  function rubricTable(prefix) {
+    return buildTable(
+      ['Criterion', 'Class Attainment', 'CQI Interpretation'],
+      Array.from({ length: 5 }, (_, i) => {
+        const n = i + 1;
+        return [`{${prefix}_${n}_criterion}`, `{${prefix}_${n}_attainment}`, `{${prefix}_${n}_interpretation}`];
+      }),
+      [40, 30, 30],
+    );
+  }
+
   const children = [
     ...coverPage('INNOVATIVE UNIVERSITY COLLEGE', 'Continuous Quality Improvement Report', '{courseCode} - {courseTitle}'),
 
-    // Info table
-    buildTable(['Field', 'Value'], [
+    // Gap 5: Cover info table with teal headers
+    buildTealTable(['Field', 'Value'], [
       ['Assessment Structure', '{assessmentStructure}'],
       ['Cohort Size', '{cohortSize}'],
       ['Reporting Basis', '{reportingBasis}'],
@@ -516,11 +576,30 @@ function buildCqiReport() {
 
     // 1. Executive Summary
     heading('1. Executive Summary'),
+    // Gap 2: 4-column metrics table with large bold numbers
     subHeading('Key Metrics'),
-    buildTable(
-      ['Class Mean', 'Pass Rate', 'CLOs Attained', 'Students'],
-      [['{classMean}', '{passRate}', '{closAttained}', '{studentCount}']],
-    ),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({
+          tableHeader: true,
+          children: [
+            hCell('Class Mean', 25),
+            hCell('Pass Rate', 25),
+            hCell('CLOs Attained', 25),
+            hCell('Students', 25),
+          ],
+        }),
+        new TableRow({
+          children: [
+            metricCell('{classMean}', 25),
+            metricCell('{passRate}', 25),
+            metricCell('{closAttained}', 25),
+            metricCell('{studentCount}', 25),
+          ],
+        }),
+      ],
+    }),
     subHeading('CQI Priorities'),
     para('{cqiPriorities}'),
 
@@ -533,6 +612,10 @@ function buildCqiReport() {
         return [`{cqi_clo${n}_id}`, `{cqi_clo${n}_statement}`, `{cqi_clo${n}_plo}`, `{cqi_clo${n}_coverage}`, `{cqi_clo${n}_interpretation}`];
       }),
     ),
+
+    // Gap 1a: CLO Weighted-Mark Distribution chart placeholder (after section 2)
+    heading('CLO Weighted-Mark Distribution'),
+    para('{chart_clo_distribution}'),
 
     // 3. Student Performance
     heading('3. Student Performance'),
@@ -557,9 +640,24 @@ function buildCqiReport() {
       }),
     ),
 
-    // 5. Rubric-Level Findings
+    // Gap 1b: CLO Attainment Chart placeholder (after section 4)
+    heading('CLO Attainment Chart'),
+    para('{chart_clo_attainment}'),
+
+    // 5. Rubric-Level Findings — Gap 3: per-assessment rubric tables
     heading('5. Rubric-Level Findings'),
-    para('{rubricFindings}'),
+
+    subHeading('5.1 Individual Assignment'),
+    rubricTable('rubric_a1'),
+
+    subHeading('5.2 Group Case Study'),
+    rubricTable('rubric_a2'),
+
+    subHeading('5.3 Presentation'),
+    rubricTable('rubric_a2p'),
+
+    subHeading('5.4 Final Assessment'),
+    rubricTable('rubric_a3'),
 
     // 6. CQI Action Plan (PDCA)
     heading('6. CQI Action Plan (PDCA)'),
