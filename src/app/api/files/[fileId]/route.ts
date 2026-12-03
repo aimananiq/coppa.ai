@@ -27,7 +27,27 @@ export async function GET(request: Request, ctx: RouteContext<"/api/files/[fileI
     .eq("id", fileId)
     .eq("institution_id", membership.institutionId)
     .maybeSingle();
-  if (!file) return jsonError(404, "not_found", "File not found.");
+  if (!file) {
+    // Fallback: check generated_files table (WhatsApp document generation)
+    const { data: generated } = await supabase
+      .from("generated_files" as never)
+      .select("file_name, content_type, data")
+      .eq("id" as never, fileId)
+      .single();
+
+    if (generated) {
+      const record = generated as unknown as { file_name: string; content_type: string; data: string };
+      return new Response(Buffer.from(record.data, "base64"), {
+        headers: {
+          "Content-Type": record.content_type,
+          "Content-Disposition": `attachment; filename="${record.file_name}"`,
+          "Cache-Control": "private, max-age=86400",
+        },
+      });
+    }
+
+    return jsonError(404, "not_found", "File not found.");
+  }
   const { data: blob, error } = await supabase.storage.from(GENERATED_BUCKET).download(file.storage_path);
   if (error || !blob) return jsonError(404, "not_found", "File content is missing.");
 
