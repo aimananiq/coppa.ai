@@ -42,6 +42,12 @@ export async function GET(request: Request) {
 
   // Debug mode: dump JID info without processing.
   if (debug) {
+    // If ?raw=1, dump first 3 raw records for structure inspection.
+    if (url.searchParams.get("raw") === "1") {
+      return new Response(JSON.stringify(records.slice(0, 3), null, 2), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     const jids = records.slice(0, 30).map((msg) => {
       const key = msg.key as Record<string, unknown> | undefined;
       const message = msg.message as Record<string, unknown> | undefined;
