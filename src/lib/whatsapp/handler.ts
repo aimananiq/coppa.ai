@@ -37,24 +37,26 @@ export async function handleWhatsAppMessage(
   if (!institution) { log.error("whatsapp.institution_not_found", { institutionId }); return; }
 
   // 2. Find or create contact.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
   let contact = await findContact(supabase, institutionId, phone);
   if (!contact) {
-    const { data, error } = await supabase.from("whatsapp_contacts")
+    const { data, error } = await db.from("whatsapp_contacts")
       .insert({ institution_id: institutionId, phone, display_name: pushName }).select("id").single();
     if (error || !data) { log.error("whatsapp.contact_create_failed", { phone: phone.slice(-4), err: error }); return; }
-    contact = { id: data.id, displayName: pushName };
+    contact = { id: (data as { id: string }).id, displayName: pushName };
   } else if (pushName && !contact.displayName) {
-    await supabase.from("whatsapp_contacts").update({ display_name: pushName, updated_at: new Date().toISOString() }).eq("id", contact.id);
+    await db.from("whatsapp_contacts").update({ display_name: pushName, updated_at: new Date().toISOString() }).eq("id", contact.id);
   }
 
   // 3. Find or create conversation.
   let conversationId = await findActiveConversation(supabase, contact!.id);
   if (!conversationId) {
-    const { data, error } = await supabase.from("whatsapp_conversations")
+    const { data, error } = await db.from("whatsapp_conversations")
       .insert({ institution_id: institutionId, contact_id: contact!.id, agent_id: "jarvis", title: text.slice(0, 80) })
       .select("id").single();
     if (error || !data) { log.error("whatsapp.conversation_create_failed", { err: error }); return; }
-    conversationId = data.id;
+    conversationId = (data as { id: string }).id;
   }
 
   // 4. Extract document text if attached.
@@ -85,7 +87,7 @@ export async function handleWhatsAppMessage(
   const fullMessage = documentText ? `${text}\n\n--- UPLOADED DOCUMENT CONTENT ---\n${documentText.slice(0, 30000)}` : text;
 
   // 5. Store user message.
-  await supabase.from("whatsapp_messages").insert({
+  await db.from("whatsapp_messages").insert({
     conversation_id: conversationId, institution_id: institutionId, role: "user", content: fullMessage,
     metadata: { phone: phone.slice(-4), messageId: input.messageId, hasDocument: !!input.document, documentName: input.document?.fileName ?? null },
   });
@@ -191,7 +193,7 @@ export async function handleWhatsAppMessage(
             log.info("whatsapp.file_stored", { fileId, fileName });
           }
 
-          await supabase.from("whatsapp_messages").insert({
+          await db.from("whatsapp_messages").insert({
             conversation_id: conversationId, institution_id: institutionId,
             role: "assistant", agent_id: task.agentId, content: JSON.stringify(jsonData).slice(0, 5000),
             metadata: { fileId, fileName, rulesetId: active.id },
@@ -206,7 +208,7 @@ export async function handleWhatsAppMessage(
         `COURSEFILE.AI - COMPLETE OUTPUT\nDocument: ${input.document.fileName ?? "uploaded file"}\nDate: ${date}\n\n` +
         links.join("\n\n") + `\n\nAll documents generated as DOCX following IUC/MQA standards.`);
 
-      await supabase.from("whatsapp_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+      await db.from("whatsapp_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
       log.info("whatsapp.full_generation_complete", { phone: phone.slice(-4), outputs: links.length });
       return;
     } catch (err) {
@@ -221,11 +223,11 @@ export async function handleWhatsAppMessage(
   // =========================================================================
   // 8. Normal text conversation — single agent routing
   // =========================================================================
-  const { data: history } = await supabase.from("whatsapp_messages")
+  const { data: history } = await db.from("whatsapp_messages")
     .select("role, content").eq("conversation_id", conversationId)
     .in("role", ["user", "assistant"]).order("created_at", { ascending: false }).limit(HISTORY_LIMIT);
 
-  const turns: ChatTurn[] = (history ?? []).reverse().map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+  const turns: ChatTurn[] = ((history ?? []) as { role: string; content: string }[]).reverse().map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
   while (turns.length > 0 && turns[0]!.role !== "user") turns.shift();
 
   const routing = routeRequest(text);
@@ -252,12 +254,12 @@ export async function handleWhatsAppMessage(
 
   const cleanReply = reply.replace(/\[GENERATE_PDF\]/g, "").trim();
 
-  await supabase.from("whatsapp_messages").insert({
+  await db.from("whatsapp_messages").insert({
     conversation_id: conversationId, institution_id: institutionId,
     role: "assistant", agent_id: effectiveAgent, content: cleanReply,
     metadata: { rulesetId: active.id, routingReason: routing.reason },
   });
-  await supabase.from("whatsapp_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+  await db.from("whatsapp_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
 
   try { await sendText(config, phone, cleanReply); } catch (err) {
     log.error("whatsapp.send_failed", { err, phone: phone.slice(-4) }); throw err;
@@ -271,14 +273,19 @@ export async function handleWhatsAppMessage(
 // ---------------------------------------------------------------------------
 
 async function findContact(supabase: SupabaseClient<Database>, institutionId: string, phone: string) {
-  const { data } = await supabase.from("whatsapp_contacts").select("id, display_name")
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+  const { data } = await db.from("whatsapp_contacts").select("id, display_name")
     .eq("institution_id", institutionId).eq("phone", phone).maybeSingle();
   if (!data) return null;
-  return { id: data.id, displayName: data.display_name };
+  const row = data as { id: string; display_name: string | null };
+  return { id: row.id, displayName: row.display_name };
 }
 
 async function findActiveConversation(supabase: SupabaseClient<Database>, contactId: string) {
-  const { data } = await supabase.from("whatsapp_conversations").select("id")
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+  const { data } = await db.from("whatsapp_conversations").select("id")
     .eq("contact_id", contactId).order("updated_at", { ascending: false }).limit(1).maybeSingle();
-  return data?.id ?? null;
+  return (data as { id: string } | null)?.id ?? null;
 }
