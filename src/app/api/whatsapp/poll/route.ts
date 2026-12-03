@@ -30,21 +30,28 @@ export async function GET(request: Request) {
   const testMediaId = url.searchParams.get("testmedia");
   if (testMediaId) {
     const jid = url.searchParams.get("jid") ?? undefined;
-    try {
-      const media = await downloadMedia(config, testMediaId, jid);
-      if (media) {
-        return new Response(JSON.stringify({ ok: true, mimetype: media.mimetype, bytes: media.data.byteLength }), {
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      return new Response(JSON.stringify({ ok: false, error: "downloadMedia returned null" }), {
-        headers: { "Content-Type": "application/json" },
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-        headers: { "Content-Type": "application/json" },
-      });
-    }
+    // Raw test: call Evolution API directly and return the response
+    const dlUrl = `${config.apiUrl}/chat/getBase64FromMediaMessage/${config.instance}`;
+    const key: Record<string, unknown> = { id: testMediaId };
+    if (jid) key.remoteJid = jid;
+    const dlRes = await fetch(dlUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: config.apiKey },
+      body: JSON.stringify({ message: { key } }),
+    });
+    const rawText = await dlRes.text();
+    // Parse to check structure, but return raw for debugging
+    let parsed: Record<string, unknown> = {};
+    try { parsed = JSON.parse(rawText) as Record<string, unknown>; } catch { /* not json */ }
+    return new Response(JSON.stringify({
+      status: dlRes.status,
+      apiUrl: config.apiUrl,
+      hasBase64: !!(parsed.base64),
+      base64Length: typeof parsed.base64 === "string" ? parsed.base64.length : 0,
+      mimetype: parsed.mimetype,
+      keys: Object.keys(parsed),
+      rawPreview: rawText.slice(0, 500),
+    }, null, 2), { headers: { "Content-Type": "application/json" } });
   }
 
   // Fetch recent inbound messages from Evolution API.
