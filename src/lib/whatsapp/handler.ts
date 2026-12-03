@@ -100,7 +100,7 @@ export async function handleWhatsAppMessage(
   const institutionContext = [`Institution: ${institution.name}.`, `Channel: WhatsApp. User: ${pushName ?? "Unknown"} (${phone.slice(-4)}).`, sources.block].filter(Boolean).join("\n");
 
   // =========================================================================
-  // 7. DOCUMENT UPLOAD → Generate all 7 DOCX outputs using templates
+  // 7. DOCUMENT UPLOAD → Generate all 8 DOCX outputs using templates
   // =========================================================================
   if (documentText && input.document) {
     try {
@@ -123,7 +123,7 @@ export async function handleWhatsAppMessage(
         return;
       }
 
-      await sendText(config, phone, "Document received. Generating all 7 coursefile outputs. This may take a few minutes.");
+      await sendText(config, phone, "Document received. Generating all 8 coursefile outputs. This may take a few minutes.");
       const appUrl = input.appUrl;
       const date = new Date().toISOString().slice(0, 10);
 
@@ -135,6 +135,7 @@ export async function handleWhatsAppMessage(
         { agentId: "bendahara", label: "5. Course Assessment Plan (CAP)", template: "cap-template.docx", docType: "cap" },
         { agentId: "lekiu", label: "6. Teaching Activities Proposal", template: "teaching-activities-template.docx", docType: "teaching_activities" },
         { agentId: "tuah", label: "7. CQI Report", template: "cqi-template.docx", docType: "cqi" },
+        { agentId: "kasturi", label: "8. Textbook / E-Book Outline", template: "textbook-template.docx", docType: "textbook" },
       ];
 
       let provider;
@@ -184,6 +185,41 @@ export async function handleWhatsAppMessage(
           // Flatten nested JSON into flat keys for template placeholders.
           const flatData = flattenForTemplate(jsonData);
           log.info("whatsapp.template_data", { agent: task.agentId, keys: Object.keys(flatData).length });
+
+          // Generate chart URLs for CQI and JSU documents.
+          if (task.docType === "cqi" || task.docType === "jsu") {
+            const { buildChartUrl } = await import("./charts");
+
+            if (task.docType === "cqi") {
+              // CLO attainment bar chart
+              const cloLabels: string[] = [];
+              const cloData: number[] = [];
+              for (let i = 1; i <= 4; i++) {
+                const label = flatData[`att_clo${i}_id`] ?? `CLO${i}`;
+                const val = parseFloat(flatData[`att_clo${i}_attainment`] ?? "0");
+                if (label && val) { cloLabels.push(label); cloData.push(val); }
+              }
+              if (cloData.length > 0) {
+                flatData["chart_clo_attainment"] = "CLO Attainment Chart: " + buildChartUrl("bar", { labels: cloLabels, data: cloData, title: "CLO Attainment (%)", benchmark: 65 });
+              }
+
+              // CLO distribution chart
+              const distLabels: string[] = [];
+              const distData: number[] = [];
+              for (let i = 1; i <= 4; i++) {
+                const label = flatData[`cqi_clo${i}_id`] ?? `CLO${i}`;
+                const val = parseFloat(flatData[`cqi_clo${i}_coverage`] ?? "0");
+                if (label && val) { distLabels.push(label); distData.push(val); }
+              }
+              if (distData.length > 0) {
+                flatData["chart_clo_distribution"] = "CLO Coverage Chart: " + buildChartUrl("horizontalBar", { labels: distLabels, data: distData, title: "CLO Weighted-Mark Distribution" });
+              }
+            }
+
+            if (task.docType === "jsu") {
+              flatData["chart_assessment_matrix"] = "Assessment-to-CLO Matrix: See JSU analysis above for detailed mark allocation per assessment component.";
+            }
+          }
 
           // Fill DOCX template.
           let docxBuffer: Buffer;

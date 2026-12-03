@@ -207,6 +207,34 @@ Generate for ALL 14 weeks with specific named activities.`;
 }
 Generate with REALISTIC sample student data (4-5 students). Use 65% CLO benchmark.`;
 
+    case "textbook":
+      return `${instruction} Use these EXACT keys for a 14-chapter textbook outline:
+{
+  "courseCode":"MBA1123","courseTitle":"Accounting and Finance for Decision Making",
+  "programme":"Master of Business Administration (MBA)","creditValue":"3",
+  "totalChapters":"14","targetAudience":"MBA students and postgraduate business learners",
+  "bookOverview":"Comprehensive overview paragraph of the textbook purpose and structure",
+  "ch1_title":"Chapter title matching Week 1 topic","ch1_clo":"CLO1",
+  "ch1_objectives":"3-4 specific learning objectives for this chapter",
+  "ch1_topics":"Key subtopics covered: topic1, topic2, topic3",
+  "ch1_summary":"2-3 paragraph summary of chapter content",
+  "ch1_references":"2-3 academic references (real authors and publications)",
+  "ch2_title":"...","ch2_clo":"...","ch2_objectives":"...","ch2_topics":"...","ch2_summary":"...","ch2_references":"...",
+  "ch3_title":"...","ch3_clo":"...","ch3_objectives":"...","ch3_topics":"...","ch3_summary":"...","ch3_references":"...",
+  "ch4_title":"...","ch4_clo":"...","ch4_objectives":"...","ch4_topics":"...","ch4_summary":"...","ch4_references":"...",
+  "ch5_title":"...","ch5_clo":"...","ch5_objectives":"...","ch5_topics":"...","ch5_summary":"...","ch5_references":"...",
+  "ch6_title":"...","ch6_clo":"...","ch6_objectives":"...","ch6_topics":"...","ch6_summary":"...","ch6_references":"...",
+  "ch7_title":"...","ch7_clo":"...","ch7_objectives":"...","ch7_topics":"...","ch7_summary":"...","ch7_references":"...",
+  "ch8_title":"...","ch8_clo":"...","ch8_objectives":"...","ch8_topics":"...","ch8_summary":"...","ch8_references":"...",
+  "ch9_title":"...","ch9_clo":"...","ch9_objectives":"...","ch9_topics":"...","ch9_summary":"...","ch9_references":"...",
+  "ch10_title":"...","ch10_clo":"...","ch10_objectives":"...","ch10_topics":"...","ch10_summary":"...","ch10_references":"...",
+  "ch11_title":"...","ch11_clo":"...","ch11_objectives":"...","ch11_topics":"...","ch11_summary":"...","ch11_references":"...",
+  "ch12_title":"...","ch12_clo":"...","ch12_objectives":"...","ch12_topics":"...","ch12_summary":"...","ch12_references":"...",
+  "ch13_title":"...","ch13_clo":"...","ch13_objectives":"...","ch13_topics":"...","ch13_summary":"...","ch13_references":"...",
+  "ch14_title":"...","ch14_clo":"...","ch14_objectives":"...","ch14_topics":"...","ch14_summary":"...","ch14_references":"..."
+}
+Generate a complete 14-chapter textbook outline based on the Table 4 weekly topics. Each chapter maps to one week. Use REAL academic references.`;
+
     default:
       return `${instruction} Respond with structured JSON data for the requested document.`;
   }
