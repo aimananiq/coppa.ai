@@ -92,8 +92,10 @@ function parseWahaNormalisedEvent(root: Record<string, unknown>): InboundMessage
       const mimetype = (media.mimetype as string) ?? "";
       const url = (media.url as string) ?? "";
       const fileName = (media.filename as string) ?? null;
-      if (url && SUPPORTED_DOC_MIMES.has(mimetype)) {
-        document = { url, mimetype, fileName };
+      if (SUPPORTED_DOC_MIMES.has(mimetype)) {
+        // media.url may be null in NOWEB CORE — downloadMedia() will fetch it via API.
+        // Use "pending" as a placeholder URL to signal that a document exists.
+        document = { url: url || "pending", mimetype, fileName };
       }
     }
   }
@@ -225,7 +227,13 @@ export async function downloadMedia(config: EvolutionConfig, messageId: string, 
   }
 
   // Download from the WAHA-provided media URL.
-  const mediaRes = await fetch(media.url as string, {
+  // WAHA returns localhost:3000 URLs — rewrite to the actual WAHA API URL.
+  let mediaUrl = media.url as string;
+  if (mediaUrl.startsWith("http://localhost:3000")) {
+    mediaUrl = mediaUrl.replace("http://localhost:3000", config.apiUrl);
+  }
+  log.info("waha.download_media_url", { mediaUrl: mediaUrl.slice(0, 80), messageId: messageId.slice(0, 15) });
+  const mediaRes = await fetch(mediaUrl, {
     headers: { "X-Api-Key": config.apiKey },
   });
   if (!mediaRes.ok) {
