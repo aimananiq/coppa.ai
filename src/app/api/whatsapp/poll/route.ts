@@ -28,17 +28,30 @@ export async function GET(request: Request) {
 
   // Set webhook config: ?setwebhook=1
   if (url.searchParams.get("setwebhook") === "1") {
-    const whRes = await fetch(`${config.apiUrl}/webhook/set/${config.instance}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify({
+    // Try multiple Evolution API endpoints for setting webhook
+    const webhookConfig = {
+      webhook: {
         enabled: true,
         url: "http://cs6i2qxhuh0f1zedatkhxlvt:3000/api/whatsapp/webhook",
         webhookByEvents: true,
         webhookBase64: true,
         events: ["MESSAGES_UPSERT"],
-      }),
+      },
+    };
+    // v2: PUT /instance/update/{instance}
+    let whRes = await fetch(`${config.apiUrl}/instance/update/${config.instance}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", apikey: config.apiKey },
+      body: JSON.stringify(webhookConfig),
     });
+    if (whRes.status === 404) {
+      // Try POST /webhook/instance/{instance}
+      whRes = await fetch(`${config.apiUrl}/webhook/instance/${config.instance}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: config.apiKey },
+        body: JSON.stringify(webhookConfig.webhook),
+      });
+    }
     const whBody = await whRes.text();
     return new Response(JSON.stringify({ status: whRes.status, response: whBody }), {
       headers: { "Content-Type": "application/json" },
