@@ -127,8 +127,14 @@ export async function handleWhatsAppMessage(
       }
 
       const { join } = await import("node:path");
-      // Templates are in the source tree; in standalone build they're in the working dir.
-      const templateDir = join(process.cwd(), "src/lib/whatsapp/templates");
+      const { existsSync } = await import("node:fs");
+      // Try multiple paths: cwd-relative (Docker), then dirname-relative (dev).
+      let templateDir = join(process.cwd(), "src/lib/whatsapp/templates");
+      if (!existsSync(templateDir)) {
+        const handlerDir = new URL(".", import.meta.url).pathname;
+        templateDir = join(handlerDir, "templates");
+      }
+      log.info("whatsapp.template_dir", { templateDir, exists: existsSync(templateDir) });
       const links: string[] = [];
 
       for (const task of docTypes) {
