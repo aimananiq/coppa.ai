@@ -45,6 +45,16 @@ export function getLlmProvider(): LlmProvider {
   if (!env.ANTHROPIC_API_KEY) {
     throw new ProviderUnavailableError("AI provider is not configured. Set ANTHROPIC_API_KEY in the server environment.");
   }
+  // OpenRouter keys start with "sk-or-" — route through OpenAI-compatible provider.
+  if (env.ANTHROPIC_API_KEY.startsWith("sk-or-")) {
+    return new OpenAICompatibleProvider({
+      definition: PROVIDERS.openrouter,
+      apiKey: env.ANTHROPIC_API_KEY,
+      baseURL: providerBaseUrl("openrouter"),
+      model: env.COPPA_AI_MODEL,
+      supportsTools: true,
+    });
+  }
   return new AnthropicProvider({ apiKey: env.ANTHROPIC_API_KEY, model: env.COPPA_AI_MODEL, effort: env.COPPA_AI_EFFORT });
 }
 
