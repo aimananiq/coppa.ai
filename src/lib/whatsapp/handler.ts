@@ -144,14 +144,14 @@ export async function handleWhatsAppMessage(
       const date = new Date().toISOString().slice(0, 10);
 
       const docTypes: { agentId: AgentId; label: string; template: string; docType: string }[] = [
-        { agentId: "jebat", label: "1. Table 4 Review", template: "table4-review-template.docx", docType: "table4" },
-        { agentId: "kasturi", label: "2. Course Outline & Lesson Plan", template: "lesson-plan-template.docx", docType: "lesson_plan" },
-        { agentId: "kasturi", label: "3. Teaching Notes", template: "teaching-notes-template.docx", docType: "teaching_notes" },
-        { agentId: "lekir", label: "4. JSU & CLO-PLO Analysis", template: "jsu-cloplo-template.docx", docType: "jsu" },
-        { agentId: "bendahara", label: "5. Course Assessment Plan (CAP)", template: "cap-template.docx", docType: "cap" },
-        { agentId: "lekiu", label: "6. Teaching Activities Proposal", template: "teaching-activities-template.docx", docType: "teaching_activities" },
-        { agentId: "tuah", label: "7. CQI Report", template: "cqi-template.docx", docType: "cqi" },
-        { agentId: "kasturi", label: "8. Textbook / E-Book Outline", template: "textbook-template.docx", docType: "textbook" },
+        { agentId: "jebat", label: "1. Table 4 (Improvement)", template: "table4-review-template.docx", docType: "table4" },
+        { agentId: "kasturi", label: "2. Textbook / E-Book", template: "textbook-template.docx", docType: "textbook" },
+        { agentId: "kasturi", label: "3. Lesson Plan & Course Outline", template: "lesson-plan-template.docx", docType: "lesson_plan" },
+        { agentId: "kasturi", label: "4. Teaching Notes", template: "teaching-notes-template.docx", docType: "teaching_notes" },
+        { agentId: "lekir", label: "5. JSU, CLO-PLO Analysis", template: "jsu-cloplo-template.docx", docType: "jsu" },
+        { agentId: "bendahara", label: "6. Course Assessment Plan", template: "cap-template.docx", docType: "cap" },
+        { agentId: "lekiu", label: "7. Teaching Activities", template: "teaching-activities-template.docx", docType: "teaching_activities" },
+        { agentId: "tuah", label: "8. CQI Report", template: "cqi-template.docx", docType: "cqi" },
       ];
 
       let provider;
