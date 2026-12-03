@@ -9,6 +9,7 @@ import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/a
 import { randomUUID } from "node:crypto";
 import { downloadMedia, sendText, markAsRead, type DocumentInfo, type EvolutionConfig } from "./evolution";
 import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, parseLlmJson, flattenForTemplate } from "./docx-generator";
+import { getFewShotForDocType } from "./few-shot";
 
 import { log } from "@/lib/log";
 
@@ -192,7 +193,8 @@ export async function handleWhatsAppMessage(
           });
 
           const jsonPrompt = getJsonPromptForDocType(task.docType);
-          const fullPrompt = `Based on this Table 4 document, generate structured data.\n\nDOCUMENT:\n${docContent}\n\n${jsonPrompt}`;
+          const fewShot = getFewShotForDocType(task.docType);
+          const fullPrompt = `Based on this Table 4 document, generate structured data.\n\nDOCUMENT:\n${docContent}${fewShot}\n\n${jsonPrompt}`;
 
           let result = "";
           for await (const event of provider.streamChat({ system: sys, messages: [{ role: "user", content: fullPrompt }] })) {
