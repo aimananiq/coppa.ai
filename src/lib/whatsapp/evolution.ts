@@ -87,6 +87,10 @@ export function parseWebhookPayload(body: unknown): InboundMessage | null {
   if (remoteJid.endsWith("@g.us")) return null;
   const phone = remoteJid.replace("@s.whatsapp.net", "").replace("@lid", "");
 
+  // For @lid senders, prefer remoteJidAlt (real phone JID) for replies.
+  const remoteJidAlt = key.remoteJidAlt as string | undefined;
+  const replyJid = remoteJidAlt ?? remoteJid;
+
   // Extract text from various message types.
   const message = data.message as Record<string, unknown> | undefined;
   if (!message) return null;
@@ -129,7 +133,7 @@ export function parseWebhookPayload(body: unknown): InboundMessage | null {
     event: payload.event as string,
     instance: (payload.instance as string) ?? "",
     phone,
-    remoteJid,
+    remoteJid: replyJid,
     text: finalText,
     pushName: typeof data.pushName === "string" ? data.pushName : null,
     messageId: (key.id as string) ?? "",

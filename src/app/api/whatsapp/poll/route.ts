@@ -74,6 +74,9 @@ export async function GET() {
     if (!remoteJid || remoteJid.endsWith("@g.us")) continue;
 
     const phone = remoteJid.replace("@s.whatsapp.net", "").replace("@lid", "");
+    // Prefer remoteJidAlt (real phone JID) for @lid senders.
+    const remoteJidAlt = key.remoteJidAlt as string | undefined;
+    const replyJid = remoteJidAlt ?? remoteJid;
     const messageId = key.id as string ?? "";
     const message = msg.message as Record<string, unknown> | undefined;
     if (!message) continue;
@@ -117,7 +120,7 @@ export async function GET() {
     try {
       await handleWhatsAppMessage(supabase, config, {
         phone,
-        remoteJid,
+        remoteJid: replyJid,
         text: finalText,
         pushName,
         messageId,
