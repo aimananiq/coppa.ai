@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["bullmq", "ioredis", "exceljs", "unpdf", "mammoth", "pdfmake", "docxtemplater", "pizzip"],
   // Runtime agent skills and the PDF fonts are read from disk at runtime: ship them with the standalone build.
   outputFileTracingIncludes: {
-    "/api/**/*": ["./src/lib/agents/skills/**/SKILL.md", "./node_modules/pdfmake/fonts/**/*"],
+    "/api/**/*": ["./src/lib/agents/skills/**/SKILL.md", "./node_modules/pdfmake/fonts/**/*", "./src/lib/whatsapp/standards/*.txt"],
     "/workspace/**/*": ["./src/lib/agents/skills/**/SKILL.md"],
   },
   experimental: {

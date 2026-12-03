@@ -29,6 +29,8 @@ COPY --from=build --chown=coppa:coppa /app/.next/static ./.next/static
 COPY --from=build --chown=coppa:coppa /app/public ./public
 # DOCX templates for WhatsApp document generation
 COPY --from=build --chown=coppa:coppa /app/src/lib/whatsapp/templates ./src/lib/whatsapp/templates
+# Few-shot standards for WhatsApp document generation
+COPY --from=build --chown=coppa:coppa /app/src/lib/whatsapp/standards ./src/lib/whatsapp/standards
 # LibreOffice for DOCX→PDF conversion + fonts
 RUN apk add --no-cache libreoffice font-noto font-noto-cjk
 USER coppa
