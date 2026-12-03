@@ -8,6 +8,9 @@ import { handleWhatsAppMessage } from "@/lib/whatsapp/handler";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
+/** In-memory set of messageIds we have already processed or attempted. */
+const seenIds = new Set<string>();
+
 /**
  * Poll Evolution API for new inbound messages and process them.
  * Bypasses broken webhook delivery. Call this endpoint periodically.
@@ -25,7 +28,7 @@ export async function GET() {
   const res = await fetch(`${config.apiUrl}/chat/findMessages/${config.instance}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: config.apiKey },
-    body: JSON.stringify({ where: { key: { fromMe: false } }, limit: 20 }),
+    body: JSON.stringify({ where: { key: { fromMe: false } }, limit: 50 }),
   });
 
   if (!res.ok) {
@@ -41,7 +44,27 @@ export async function GET() {
     { auth: { persistSession: false } },
   );
 
+  // Bulk-fetch messageIds already in DB to avoid N+1 queries.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+  const { data: recentMsgs } = await db
+    .from("whatsapp_messages")
+    .select("metadata")
+    .eq("role", "user")
+    .order("created_at", { ascending: false })
+    .limit(200);
+
+  const dbMessageIds = new Set<string>();
+  if (recentMsgs) {
+    for (const row of recentMsgs as Array<{ metadata: Record<string, unknown> | null }>) {
+      const mid = row.metadata?.messageId;
+      if (typeof mid === "string") dbMessageIds.add(mid);
+    }
+  }
+
   let processed = 0;
+  let skipped = 0;
+  const errors: string[] = [];
 
   for (const msg of records) {
     const key = msg.key as Record<string, unknown> | undefined;
@@ -80,16 +103,14 @@ export async function GET() {
     const finalText = (text && text.trim()) ? text.trim() : docText;
     if (!finalText) continue;
 
-    // Check if already processed — look for this messageId in DB.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const db = supabase as any;
-    const { data: existing } = await db
-      .from("whatsapp_messages")
-      .select("id")
-      .eq("metadata->>messageId", messageId)
-      .limit(1);
+    // Dedup: check both in-memory set and DB.
+    if (seenIds.has(messageId) || dbMessageIds.has(messageId)) {
+      skipped++;
+      continue;
+    }
 
-    if (existing && existing.length > 0) continue;
+    // Mark as seen immediately (before processing) to prevent re-entry.
+    seenIds.add(messageId);
 
     const pushName = typeof msg.pushName === "string" ? msg.pushName : null;
 
@@ -106,11 +127,19 @@ export async function GET() {
       processed++;
       log.info("whatsapp.poll_processed", { phone: phone.slice(-4), messageId: messageId.slice(0, 10) });
     } catch (err) {
-      log.error("whatsapp.poll_error", { err, phone: phone.slice(-4) });
+      log.error("whatsapp.poll_error", { err, phone: phone.slice(-4), messageId: messageId.slice(0, 10) });
+      errors.push(messageId.slice(0, 10));
     }
   }
 
-  return new Response(JSON.stringify({ processed, total: records.length }), {
+  // Prune seenIds if it grows too large (keep last 500).
+  if (seenIds.size > 500) {
+    const arr = [...seenIds];
+    seenIds.clear();
+    for (const id of arr.slice(-500)) seenIds.add(id);
+  }
+
+  return new Response(JSON.stringify({ processed, skipped, errors: errors.length, total: records.length, dbKnown: dbMessageIds.size, memKnown: seenIds.size }), {
     headers: { "Content-Type": "application/json" },
   });
 }
