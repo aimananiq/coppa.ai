@@ -1,16 +1,20 @@
-import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { parseWebhookPayload, splitMessage, verifyWebhookSignature } from "@/lib/whatsapp/evolution";
+import { parseWebhookPayload, splitMessage } from "@/lib/whatsapp/evolution";
 
-describe("Evolution API webhook parsing", () => {
+describe("WAHA webhook parsing", () => {
   const makePayload = (overrides: Record<string, unknown> = {}) => ({
-    event: "messages.upsert",
-    instance: "coursefile",
-    data: {
-      key: { remoteJid: "60123456789@s.whatsapp.net", fromMe: false, id: "MSG001" },
-      message: { conversation: "Hello JARVIS, help me with Table 4" },
-      pushName: "Ahmad",
-      messageTimestamp: 1733100000,
+    event: "message",
+    session: "coursefile",
+    payload: {
+      id: "false_60123456789@c.us_MSG001",
+      from: "60123456789@c.us",
+      fromMe: false,
+      to: "601151517137@c.us",
+      body: "Hello JARVIS, help me with Table 4",
+      hasMedia: false,
+      media: null,
+      timestamp: 1733100000,
+      _data: { pushName: "Ahmad" },
       ...overrides,
     },
   });
@@ -21,50 +25,27 @@ describe("Evolution API webhook parsing", () => {
     expect(result!.phone).toBe("60123456789");
     expect(result!.text).toBe("Hello JARVIS, help me with Table 4");
     expect(result!.pushName).toBe("Ahmad");
-    expect(result!.messageId).toBe("MSG001");
-  });
-
-  it("parses an extendedTextMessage", () => {
-    const result = parseWebhookPayload({
-      event: "messages.upsert",
-      instance: "coursefile",
-      data: {
-        key: { remoteJid: "60198765432@s.whatsapp.net", fromMe: false, id: "MSG002" },
-        message: { extendedTextMessage: { text: "What is CLO mapping?" } },
-        pushName: "Siti",
-        messageTimestamp: 1733100001,
-      },
-    });
-    expect(result).not.toBeNull();
-    expect(result!.text).toBe("What is CLO mapping?");
-    expect(result!.phone).toBe("60198765432");
+    expect(result!.messageId).toBe("false_60123456789@c.us_MSG001");
+    expect(result!.remoteJid).toBe("60123456789@c.us");
   });
 
   it("ignores fromMe messages (echoes)", () => {
-    const payload = makePayload();
-    (payload.data.key as Record<string, unknown>).fromMe = true;
+    const payload = makePayload({ fromMe: true });
     expect(parseWebhookPayload(payload)).toBeNull();
   });
 
-  it("ignores non-messages.upsert events", () => {
-    expect(parseWebhookPayload({ event: "connection.update", data: {} })).toBeNull();
+  it("ignores non-message events", () => {
+    expect(parseWebhookPayload({ event: "session.status", session: "coursefile", payload: {} })).toBeNull();
+    expect(parseWebhookPayload({ event: "message.ack", session: "coursefile", payload: {} })).toBeNull();
   });
 
   it("ignores group messages", () => {
-    const payload = makePayload();
-    (payload.data.key as Record<string, unknown>).remoteJid = "12345@g.us";
+    const payload = makePayload({ from: "12345@g.us" });
     expect(parseWebhookPayload(payload)).toBeNull();
   });
 
-  it("ignores messages without text", () => {
-    const payload = makePayload();
-    payload.data.message = { imageMessage: { url: "https://example.com/img.jpg" } } as never;
-    expect(parseWebhookPayload(payload)).toBeNull();
-  });
-
-  it("ignores empty/whitespace text", () => {
-    const payload = makePayload();
-    payload.data.message = { conversation: "   " };
+  it("ignores messages without text or media", () => {
+    const payload = makePayload({ body: "", hasMedia: false });
     expect(parseWebhookPayload(payload)).toBeNull();
   });
 
@@ -75,17 +56,61 @@ describe("Evolution API webhook parsing", () => {
   });
 
   it("handles missing pushName gracefully", () => {
-    const result = parseWebhookPayload({
-      event: "messages.upsert",
-      instance: "coursefile",
-      data: {
-        key: { remoteJid: "60123456789@s.whatsapp.net", fromMe: false, id: "MSG003" },
-        message: { conversation: "Hello" },
-        messageTimestamp: 1733100000,
-      },
-    });
+    const result = parseWebhookPayload(makePayload({ _data: {} }));
     expect(result).not.toBeNull();
     expect(result!.pushName).toBeNull();
+  });
+
+  it("handles @lid format sender IDs", () => {
+    const result = parseWebhookPayload(makePayload({ from: "17674713190569@lid" }));
+    expect(result).not.toBeNull();
+    expect(result!.phone).toBe("17674713190569");
+    expect(result!.remoteJid).toBe("17674713190569@lid");
+  });
+
+  it("parses document messages with media", () => {
+    const result = parseWebhookPayload(makePayload({
+      body: "Here is my Table 4",
+      hasMedia: true,
+      media: {
+        url: "http://localhost:3000/api/files/test.pdf",
+        mimetype: "application/pdf",
+        filename: "table4.pdf",
+      },
+    }));
+    expect(result).not.toBeNull();
+    expect(result!.text).toBe("Here is my Table 4");
+    expect(result!.document).not.toBeNull();
+    expect(result!.document!.mimetype).toBe("application/pdf");
+    expect(result!.document!.fileName).toBe("table4.pdf");
+  });
+
+  it("generates placeholder text for media-only messages", () => {
+    const result = parseWebhookPayload(makePayload({
+      body: "",
+      hasMedia: true,
+      media: {
+        url: "http://localhost:3000/api/files/test.pdf",
+        mimetype: "application/pdf",
+        filename: "report.pdf",
+      },
+    }));
+    expect(result).not.toBeNull();
+    expect(result!.text).toBe("[Uploaded document: report.pdf]");
+  });
+
+  it("ignores unsupported media types", () => {
+    const result = parseWebhookPayload(makePayload({
+      body: "",
+      hasMedia: true,
+      media: {
+        url: "http://localhost:3000/api/files/photo.jpg",
+        mimetype: "image/jpeg",
+        filename: "photo.jpg",
+      },
+    }));
+    // No text body and unsupported media = null
+    expect(result).toBeNull();
   });
 });
 
@@ -119,22 +144,5 @@ describe("splitMessage", () => {
   it("handles exact boundary length", () => {
     const text = "A".repeat(4096);
     expect(splitMessage(text)).toEqual([text]);
-  });
-});
-
-describe("verifyWebhookSignature", () => {
-  it("accepts a valid HMAC-SHA256 signature", () => {
-    const secret = "test-secret-123";
-    const payload = '{"event":"messages.upsert"}';
-    const signature = createHmac("sha256", secret).update(payload).digest("hex");
-    expect(verifyWebhookSignature(payload, signature, secret)).toBe(true);
-  });
-
-  it("rejects an invalid signature", () => {
-    expect(verifyWebhookSignature('{"data":"test"}', "invalidsignature", "secret")).toBe(false);
-  });
-
-  it("rejects mismatched length signatures without throwing", () => {
-    expect(verifyWebhookSignature("payload", "short", "secret")).toBe(false);
   });
 });

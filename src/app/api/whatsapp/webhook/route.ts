@@ -3,7 +3,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { serverEnv } from "@/lib/env";
 import { jsonError } from "@/lib/http/errors";
 import { log } from "@/lib/log";
-import { getEvolutionConfig, parseWebhookPayload, verifyWebhookSignature } from "@/lib/whatsapp/evolution";
+import { getEvolutionConfig, parseWebhookPayload } from "@/lib/whatsapp/evolution";
 import { handleWhatsAppMessage } from "@/lib/whatsapp/handler";
 
 export const dynamic = "force-dynamic";
@@ -13,39 +13,29 @@ export async function POST(request: Request) {
   const env = serverEnv();
 
   // WhatsApp integration must be configured.
-  if (!env.EVOLUTION_API_URL || !env.EVOLUTION_API_KEY || !env.EVOLUTION_INSTANCE) {
+  if (!env.WAHA_API_URL || !env.WAHA_API_KEY || !env.WAHA_SESSION) {
     return jsonError(503, "whatsapp_not_configured", "WhatsApp integration is not configured.");
   }
   if (!env.WHATSAPP_DEFAULT_INSTITUTION_ID) {
     return jsonError(503, "institution_not_configured", "Default institution is not configured for WhatsApp.");
   }
 
-  const rawBody = await request.text();
-
-  // Validate webhook signature if a secret is configured.
-  if (env.WHATSAPP_WEBHOOK_SECRET) {
-    const signature = request.headers.get("x-webhook-signature") ?? "";
-    if (!verifyWebhookSignature(rawBody, signature, env.WHATSAPP_WEBHOOK_SECRET)) {
-      log.warn("whatsapp.webhook_signature_invalid");
-      return jsonError(401, "invalid_signature", "Invalid webhook signature.");
-    }
-  }
-
   let body: unknown;
   try {
-    body = JSON.parse(rawBody);
+    body = await request.json();
   } catch {
     return jsonError(400, "invalid_json", "Invalid JSON body.");
   }
 
   // Log every webhook event for debugging.
-  const event = (body as Record<string, unknown>).event ?? "unknown";
-  const keyData = ((body as Record<string, unknown>).data as Record<string, unknown>)?.key as Record<string, unknown> | undefined;
+  const root = body as Record<string, unknown>;
+  const event = root.event ?? "unknown";
+  const payload = root.payload as Record<string, unknown> | undefined;
   log.info("whatsapp.webhook_received", {
     event,
-    fromMe: keyData?.fromMe,
-    remoteJid: String(keyData?.remoteJid ?? "").slice(-15),
-    messageId: String(keyData?.id ?? "").slice(0, 10),
+    fromMe: payload?.fromMe,
+    from: String(payload?.from ?? "").slice(-15),
+    messageId: String(payload?.id ?? "").slice(0, 10),
   });
 
   const message = parseWebhookPayload(body);
@@ -56,7 +46,7 @@ export async function POST(request: Request) {
 
   const config = getEvolutionConfig();
   if (!config) {
-    return jsonError(503, "evolution_not_configured", "Evolution API not configured.");
+    return jsonError(503, "waha_not_configured", "WAHA not configured.");
   }
 
   // Process inline (no worker needed). Service-role client bypasses RLS.
@@ -79,7 +69,7 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     log.error("whatsapp.handle_failed", { err, phone: message.phone.slice(-4) });
-    // Still return 200 so Evolution API doesn't retry endlessly.
+    // Still return 200 so WAHA doesn't retry endlessly.
   }
 
   return new Response(null, { status: 200 });

@@ -1,8 +1,7 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { log } from "@/lib/log";
 
 // ---------------------------------------------------------------------------
-// Config
+// Config — WAHA (WhatsApp HTTP API)
 // ---------------------------------------------------------------------------
 
 export interface EvolutionConfig {
@@ -12,36 +11,23 @@ export interface EvolutionConfig {
 }
 
 export function getEvolutionConfig(): EvolutionConfig | null {
-  const apiUrl = process.env.EVOLUTION_API_URL;
-  const apiKey = process.env.EVOLUTION_API_KEY;
-  const instance = process.env.EVOLUTION_INSTANCE;
+  const apiUrl = process.env.WAHA_API_URL;
+  const apiKey = process.env.WAHA_API_KEY;
+  const instance = process.env.WAHA_SESSION;
   if (!apiUrl || !apiKey || !instance) return null;
   return { apiUrl, apiKey, instance };
 }
 
 // ---------------------------------------------------------------------------
-// Webhook signature validation
-// ---------------------------------------------------------------------------
-
-export function verifyWebhookSignature(payload: string, signature: string, secret: string): boolean {
-  const expected = createHmac("sha256", secret).update(payload).digest("hex");
-  try {
-    return timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
-  } catch {
-    return false;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Inbound message parsing
+// Inbound message parsing — WAHA webhook format
 // ---------------------------------------------------------------------------
 
 export interface DocumentInfo {
-  /** Media URL to download from Evolution API. */
+  /** Media download URL from WAHA. */
   url: string;
   mimetype: string;
   fileName: string | null;
-  /** Base64-encoded file content (from webhookBase64=true). */
+  /** Base64-encoded file content (not used by WAHA webhooks — download from url instead). */
   base64?: string;
 }
 
@@ -49,7 +35,7 @@ export interface InboundMessage {
   event: string;
   instance: string;
   phone: string;
-  /** Original remoteJid — use this for sending replies (handles @lid format). */
+  /** Chat ID for sending replies (e.g. 601234@c.us or 12345@lid). */
   remoteJid: string;
   text: string;
   pushName: string | null;
@@ -60,88 +46,73 @@ export interface InboundMessage {
 }
 
 /**
- * Parse an Evolution API webhook payload into a normalised inbound message.
- * Returns null for events we don't handle (status updates, fromMe echoes, etc.).
+ * Parse a WAHA webhook payload into a normalised inbound message.
+ * Returns null for events we don't handle (acks, fromMe echoes, etc.).
+ *
+ * WAHA webhook shape:
+ * { event: "message", session: "...", payload: { id, from, fromMe, to, body, hasMedia, media, timestamp, _data } }
  */
 export function parseWebhookPayload(body: unknown): InboundMessage | null {
   if (!body || typeof body !== "object") return null;
-  const payload = body as Record<string, unknown>;
+  const root = body as Record<string, unknown>;
 
-  if (payload.event !== "messages.upsert") return null;
+  // WAHA uses "message" event for inbound messages.
+  if (root.event !== "message") return null;
 
-  const data = payload.data as Record<string, unknown> | undefined;
-  if (!data) return null;
+  const payload = root.payload as Record<string, unknown> | undefined;
+  if (!payload) return null;
 
-  const key = data.key as Record<string, unknown> | undefined;
-  if (!key) return null;
+  // Ignore messages sent by us.
+  if (payload.fromMe === true) return null;
 
-  // Ignore messages sent by us (echoes) — covers both boolean and string "true".
-  if (key.fromMe === true || key.fromMe === "true") return null;
+  const from = payload.from as string | undefined;
+  if (!from) return null;
 
-  // Ignore status/delivery updates that look like message events.
-  const status = data.status as string | undefined;
-  if (status && ["DELIVERY_ACK", "READ", "PLAYED", "SERVER_ACK"].includes(status)) return null;
-
-  const remoteJid = key.remoteJid as string | undefined;
-  if (!remoteJid) return null;
-  // Accept both @s.whatsapp.net (personal) and @lid (business/linked ID) formats.
   // Reject group messages (@g.us).
-  if (remoteJid.endsWith("@g.us")) return null;
-  const phone = remoteJid.replace("@s.whatsapp.net", "").replace("@lid", "");
+  if (from.endsWith("@g.us")) return null;
 
-  // For @lid senders, prefer remoteJidAlt (real phone JID) for replies.
-  const remoteJidAlt = key.remoteJidAlt as string | undefined;
-  const replyJid = remoteJidAlt ?? remoteJid;
+  // Extract phone number from chatId — strip @c.us, @s.whatsapp.net, @lid.
+  const phone = from.replace("@c.us", "").replace("@s.whatsapp.net", "").replace("@lid", "");
 
-  // Extract text from various message types.
-  const message = data.message as Record<string, unknown> | undefined;
-  if (!message) return null;
+  // Body text.
+  const bodyText = typeof payload.body === "string" ? payload.body.trim() : null;
 
-  const text =
-    (message.conversation as string) ??
-    (message.extendedTextMessage as Record<string, unknown> | undefined)?.text ??
-    null;
-
-  // Extract document info if present.
-  const docMsg = (message.documentMessage ?? message.documentWithCaptionMessage) as Record<string, unknown> | undefined;
+  // Extract document/media info.
   let document: DocumentInfo | null = null;
-  if (docMsg) {
-    // documentWithCaptionMessage wraps the actual document message
-    const inner = (docMsg.message as Record<string, unknown> | undefined)?.documentMessage as Record<string, unknown> | undefined;
-    const doc = inner ?? docMsg;
-    const mimetype = (doc.mimetype as string) ?? "";
-    const url = (doc.url as string) ?? (doc.directPath as string) ?? "";
-    const fileName = (doc.fileName as string) ?? null;
-    if (url && SUPPORTED_DOC_MIMES.has(mimetype)) {
-      // Extract base64 from webhook payload (when webhookBase64=true).
-      const base64 = (doc.base64 as string) ?? (data.base64 as string) ?? undefined;
-      document = { url, mimetype, fileName, base64 };
+  if (payload.hasMedia === true) {
+    const media = payload.media as Record<string, unknown> | undefined;
+    if (media && !media.error) {
+      const mimetype = (media.mimetype as string) ?? "";
+      const url = (media.url as string) ?? "";
+      const fileName = (media.filename as string) ?? null;
+      if (url && SUPPORTED_DOC_MIMES.has(mimetype)) {
+        document = { url, mimetype, fileName };
+      }
     }
   }
 
-  // Caption text from document messages.
-  const caption = docMsg
-    ? ((docMsg.message as Record<string, unknown> | undefined)?.documentMessage as Record<string, unknown> | undefined)?.caption ??
-      (docMsg as Record<string, unknown>).caption ??
-      null
-    : null;
-
-  const finalText = (typeof text === "string" && text.trim()) ? text.trim()
-    : (typeof caption === "string" && caption.trim()) ? caption.trim()
+  const finalText = bodyText
+    ? bodyText
     : document ? `[Uploaded document: ${document.fileName ?? "file"}]`
     : null;
 
   if (!finalText) return null;
 
+  // Extract pushName from _data if available.
+  const _data = payload._data as Record<string, unknown> | undefined;
+  const pushName = typeof _data?.pushName === "string" ? _data.pushName
+    : typeof payload.participant === "string" ? payload.participant
+    : null;
+
   return {
-    event: payload.event as string,
-    instance: (payload.instance as string) ?? "",
+    event: root.event as string,
+    instance: (root.session as string) ?? "",
     phone,
-    remoteJid: replyJid,
+    remoteJid: from,
     text: finalText,
-    pushName: typeof data.pushName === "string" ? data.pushName : null,
-    messageId: (key.id as string) ?? "",
-    timestamp: typeof data.messageTimestamp === "number" ? data.messageTimestamp : Math.floor(Date.now() / 1000),
+    pushName,
+    messageId: (payload.id as string) ?? "",
+    timestamp: typeof payload.timestamp === "number" ? payload.timestamp : Math.floor(Date.now() / 1000),
     document,
   };
 }
@@ -153,36 +124,51 @@ const SUPPORTED_DOC_MIMES = new Set([
 ]);
 
 // ---------------------------------------------------------------------------
-// Download document from Evolution API
+// Download document from WAHA — media URL is provided in webhook payload
 // ---------------------------------------------------------------------------
 
 export async function downloadMedia(config: EvolutionConfig, messageId: string, remoteJid?: string): Promise<{ data: Uint8Array; mimetype: string } | null> {
-  const url = `${config.apiUrl}/chat/getBase64FromMediaMessage/${config.instance}`;
-  const key: Record<string, unknown> = { id: messageId, fromMe: false };
-  if (remoteJid) key.remoteJid = remoteJid;
-  log.info("evolution.download_attempt", { messageId: messageId.slice(0, 15), remoteJid: remoteJid?.slice(-15) });
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", apikey: config.apiKey },
-    body: JSON.stringify({ message: { key } }),
+  // WAHA provides media.url in the webhook payload — this function is a fallback
+  // that fetches media via the WAHA messages API when the direct URL isn't available.
+  const messagesUrl = `${config.apiUrl}/api/messages?session=${config.instance}&chatId=${encodeURIComponent(remoteJid ?? "")}&limit=10&downloadMedia=true`;
+  log.info("waha.download_attempt", { messageId: messageId.slice(0, 15), remoteJid: remoteJid?.slice(-15) });
+
+  const res = await fetch(messagesUrl, {
+    headers: { "X-Api-Key": config.apiKey },
   });
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    log.error("evolution.download_failed", { status: res.status, detail: detail.slice(0, 200), messageId: messageId.slice(0, 15) });
+    log.error("waha.download_failed", { status: res.status, detail: detail.slice(0, 200), messageId: messageId.slice(0, 15) });
     return null;
   }
 
-  const json = await res.json() as Record<string, unknown>;
-  const base64 = (json.base64 as string) ?? "";
-  const mimetype = (json.mimetype as string) ?? "";
-  if (!base64) {
-    log.error("evolution.download_empty", { messageId: messageId.slice(0, 15), keys: Object.keys(json).join(",") });
+  const messages = await res.json() as Array<Record<string, unknown>>;
+  const target = messages.find((m) => (m.id as string)?.includes(messageId));
+  if (!target || !target.hasMedia) {
+    log.error("waha.download_not_found", { messageId: messageId.slice(0, 15) });
     return null;
   }
 
-  log.info("evolution.download_ok", { messageId: messageId.slice(0, 15), mimetype, bytes: base64.length });
-  return { data: Uint8Array.from(Buffer.from(base64, "base64")), mimetype };
+  const media = target.media as Record<string, unknown> | undefined;
+  if (!media || !media.url) {
+    log.error("waha.download_no_media_url", { messageId: messageId.slice(0, 15) });
+    return null;
+  }
+
+  // Download from the WAHA-provided media URL.
+  const mediaRes = await fetch(media.url as string, {
+    headers: { "X-Api-Key": config.apiKey },
+  });
+  if (!mediaRes.ok) {
+    log.error("waha.download_media_fetch_failed", { status: mediaRes.status, messageId: messageId.slice(0, 15) });
+    return null;
+  }
+
+  const mimetype = (media.mimetype as string) ?? mediaRes.headers.get("content-type") ?? "";
+  const buffer = await mediaRes.arrayBuffer();
+  log.info("waha.download_ok", { messageId: messageId.slice(0, 15), mimetype, bytes: buffer.byteLength });
+  return { data: new Uint8Array(buffer), mimetype };
 }
 
 // ---------------------------------------------------------------------------
@@ -239,38 +225,37 @@ function randomDelay(minMs: number, maxMs: number): Promise<void> {
 }
 
 /** Send typing indicator (composing presence) before a message. */
-async function sendTypingIndicator(config: EvolutionConfig, phone: string, durationMs: number): Promise<void> {
-  const jid = toJid(phone);
+async function sendTypingIndicator(config: EvolutionConfig, chatId: string, durationMs: number): Promise<void> {
   try {
-    await fetch(`${config.apiUrl}/chat/sendPresence/${config.instance}`, {
+    await fetch(`${config.apiUrl}/api/startTyping`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify({ number: jid, presence: "composing" }),
+      headers: { "Content-Type": "application/json", "X-Api-Key": config.apiKey },
+      body: JSON.stringify({ session: config.instance, chatId: toChatId(chatId) }),
     });
     await new Promise((resolve) => setTimeout(resolve, Math.min(durationMs, 5000)));
-    await fetch(`${config.apiUrl}/chat/sendPresence/${config.instance}`, {
+    await fetch(`${config.apiUrl}/api/stopTyping`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify({ number: jid, presence: "paused" }),
+      headers: { "Content-Type": "application/json", "X-Api-Key": config.apiKey },
+      body: JSON.stringify({ session: config.instance, chatId: toChatId(chatId) }),
     });
   } catch {
     // Non-critical — don't fail the message send.
   }
 }
 
-/** Ensure we have a full JID for Evolution API. */
-function toJid(phoneOrJid: string): string {
+/** Ensure we have a valid WAHA chatId (phone@c.us or existing @lid/@c.us/@s.whatsapp.net). */
+function toChatId(phoneOrJid: string): string {
   if (phoneOrJid.includes("@")) return phoneOrJid;
-  return `${phoneOrJid}@s.whatsapp.net`;
+  return `${phoneOrJid}@c.us`;
 }
 
 /** Mark a message as read. */
-export async function markAsRead(config: EvolutionConfig, phone: string, messageId: string): Promise<void> {
+export async function markAsRead(config: EvolutionConfig, chatId: string, _messageId: string): Promise<void> {
   try {
-    await fetch(`${config.apiUrl}/chat/markMessageAsRead/${config.instance}`, {
+    await fetch(`${config.apiUrl}/api/sendSeen`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify({ readMessages: [{ remoteJid: toJid(phone), id: messageId }] }),
+      headers: { "Content-Type": "application/json", "X-Api-Key": config.apiKey },
+      body: JSON.stringify({ session: config.instance, chatId: toChatId(chatId) }),
     });
   } catch {
     // Non-critical.
@@ -282,12 +267,12 @@ const lastSendTime = new Map<string, number>();
 const MIN_COOLDOWN_MS = 1000; // Minimum 1 second between messages to same number
 const MAX_COOLDOWN_MS = 3000; // Maximum 3 seconds
 
-export async function sendText(config: EvolutionConfig, phone: string, text: string): Promise<void> {
+export async function sendText(config: EvolutionConfig, chatId: string, text: string): Promise<void> {
   const chunks = splitMessage(text);
 
   for (const chunk of chunks) {
     // Cooldown: enforce minimum gap between messages.
-    const lastSent = lastSendTime.get(phone) ?? 0;
+    const lastSent = lastSendTime.get(chatId) ?? 0;
     const elapsed = Date.now() - lastSent;
     if (elapsed < MIN_COOLDOWN_MS) {
       await randomDelay(MIN_COOLDOWN_MS - elapsed, MAX_COOLDOWN_MS - elapsed);
@@ -295,26 +280,25 @@ export async function sendText(config: EvolutionConfig, phone: string, text: str
 
     // Typing indicator: simulate typing for 1-3 seconds.
     const typingDuration = Math.min(chunk.length * 15, 1500); // ~15ms per char, max 1.5s
-    await sendTypingIndicator(config, phone, Math.max(typingDuration, 500));
+    await sendTypingIndicator(config, chatId, Math.max(typingDuration, 500));
 
     // Small random delay before sending (human-like).
     await randomDelay(300, 800);
 
-    const jid = toJid(phone);
-    const url = `${config.apiUrl}/message/sendText/${config.instance}`;
+    const url = `${config.apiUrl}/api/sendText`;
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: config.apiKey },
-      body: JSON.stringify({ number: jid, text: chunk }),
+      headers: { "Content-Type": "application/json", "X-Api-Key": config.apiKey },
+      body: JSON.stringify({ session: config.instance, chatId: toChatId(chatId), text: chunk }),
     });
 
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
-      log.error("evolution.send_failed", { phone: phone.slice(-4), status: res.status, detail });
-      throw new Error(`Evolution API sendText failed: ${res.status}`);
+      log.error("waha.send_failed", { chatId: chatId.slice(-4), status: res.status, detail });
+      throw new Error(`WAHA sendText failed: ${res.status}`);
     }
 
-    lastSendTime.set(phone, Date.now());
+    lastSendTime.set(chatId, Date.now());
 
     // If multiple chunks, add delay between them.
     if (chunks.length > 1) {
@@ -331,22 +315,33 @@ export async function sendText(config: EvolutionConfig, phone: string, text: str
 
 export async function sendDocument(
   config: EvolutionConfig,
-  phone: string,
+  chatId: string,
   media: string,
   fileName: string,
   caption?: string,
 ): Promise<void> {
-  const jid = toJid(phone);
-  const url = `${config.apiUrl}/message/sendMedia/${config.instance}`;
+  const url = `${config.apiUrl}/api/sendFile`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", apikey: config.apiKey },
-    body: JSON.stringify({ number: jid, mediatype: "document", media, fileName, caption }),
+    headers: { "Content-Type": "application/json", "X-Api-Key": config.apiKey },
+    body: JSON.stringify({
+      session: config.instance,
+      chatId: toChatId(chatId),
+      file: { data: media, filename: fileName, mimetype: guessMimetype(fileName) },
+      caption,
+    }),
   });
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    log.error("evolution.send_document_failed", { phone: phone.slice(-4), status: res.status, detail });
-    throw new Error(`Evolution API sendMedia failed: ${res.status}`);
+    log.error("waha.send_document_failed", { chatId: chatId.slice(-4), status: res.status, detail });
+    throw new Error(`WAHA sendFile failed: ${res.status}`);
   }
+}
+
+function guessMimetype(fileName: string): string {
+  if (fileName.endsWith(".pdf")) return "application/pdf";
+  if (fileName.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if (fileName.endsWith(".doc")) return "application/msword";
+  return "application/octet-stream";
 }

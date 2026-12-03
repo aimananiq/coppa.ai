@@ -10,7 +10,7 @@ export async function processWhatsApp(supabase: SupabaseClient<Database>, raw: W
 
   const config = getEvolutionConfig();
   if (!config) {
-    log.error("whatsapp.worker_not_configured", { reason: "Evolution API env vars missing" });
+    log.error("whatsapp.worker_not_configured", { reason: "WAHA env vars missing" });
     return;
   }
 
