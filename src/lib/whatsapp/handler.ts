@@ -25,9 +25,9 @@ interface HandleMessageInput {
   document?: DocumentInfo | null;
 }
 
-// Track processed message IDs to prevent duplicate processing.
-// Evolution API can re-send webhooks, and our own outbound messages may trigger new webhook events.
-const processedMessages = new Set<string>();
+// Track processed message IDs with timestamps to prevent duplicate processing.
+// Only block duplicates within a 5-minute window — allows retries after that.
+const processedMessages = new Map<string, number>();
 
 export async function handleWhatsAppMessage(
   supabase: SupabaseClient<Database>,
@@ -36,16 +36,17 @@ export async function handleWhatsAppMessage(
 ): Promise<void> {
   const { phone, text, pushName, institutionId } = input;
 
-  // 0. Dedup: skip if this message was already processed.
-  if (processedMessages.has(input.messageId)) {
-    log.info("whatsapp.dedup_skip", { messageId: input.messageId });
+  // 0. Dedup: skip if this exact messageId was processed in the last 5 minutes.
+  const now = Date.now();
+  const lastProcessed = processedMessages.get(input.messageId);
+  if (lastProcessed && now - lastProcessed < 5 * 60 * 1000) {
+    log.info("whatsapp.dedup_skip", { messageId: input.messageId, agoMs: now - lastProcessed });
     return;
   }
-  processedMessages.add(input.messageId);
-  // Keep the set from growing forever — prune old entries.
-  if (processedMessages.size > 1000) {
-    const entries = [...processedMessages];
-    for (let i = 0; i < 500; i++) processedMessages.delete(entries[i]!);
+  processedMessages.set(input.messageId, now);
+  // Prune entries older than 10 minutes.
+  for (const [id, ts] of processedMessages) {
+    if (now - ts > 10 * 60 * 1000) processedMessages.delete(id);
   }
 
   // 1. Verify institution.

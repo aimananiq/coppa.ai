@@ -38,8 +38,19 @@ export async function POST(request: Request) {
     return jsonError(400, "invalid_json", "Invalid JSON body.");
   }
 
+  // Log every webhook event for debugging.
+  const event = (body as Record<string, unknown>).event ?? "unknown";
+  const keyData = ((body as Record<string, unknown>).data as Record<string, unknown>)?.key as Record<string, unknown> | undefined;
+  log.info("whatsapp.webhook_received", {
+    event,
+    fromMe: keyData?.fromMe,
+    remoteJid: String(keyData?.remoteJid ?? "").slice(-15),
+    messageId: String(keyData?.id ?? "").slice(0, 10),
+  });
+
   const message = parseWebhookPayload(body);
   if (!message) {
+    log.info("whatsapp.webhook_filtered", { event, reason: "not actionable" });
     return new Response(null, { status: 200 });
   }
 
