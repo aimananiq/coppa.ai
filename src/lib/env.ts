@@ -23,6 +23,12 @@ const serverSchema = publicSchema.extend({
     .string()
     .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64-encoded")
     .optional(),
+  // WhatsApp / Evolution API (all optional — WhatsApp features disabled when unset)
+  EVOLUTION_API_URL: z.url().optional(),
+  EVOLUTION_API_KEY: z.string().min(1).optional(),
+  EVOLUTION_INSTANCE: z.string().min(1).optional(),
+  WHATSAPP_WEBHOOK_SECRET: z.string().min(1).optional(),
+  WHATSAPP_DEFAULT_INSTITUTION_ID: z.uuid().optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;
