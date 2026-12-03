@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# COPPA.ai — multi-stage image for the Next.js app (target: web) and BullMQ worker (target: worker).
+# Coursefile.ai — multi-stage image for the Next.js app (target: web) and BullMQ worker (target: worker).
 ARG NODE_VERSION=24
 
 FROM node:${NODE_VERSION}-alpine AS base

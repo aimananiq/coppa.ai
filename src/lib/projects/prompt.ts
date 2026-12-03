@@ -37,7 +37,7 @@ const STATUS_NOTE: Record<string, string> = {
 /**
  * System-prompt block for a JEBAT project. Everything that originates from uploaded files or saved context
  * (names, categories, summary) is passed as ESCAPED JSON inside a delimited, explicitly untrusted data section;
- * free-text processing errors are never included (AP-H1). The guidance lines are COPPA.ai's own.
+ * free-text processing errors are never included (AP-H1). The guidance lines are Coursefile.ai's own.
  */
 export function renderProjectBlock(p: PromptProject): string {
   const data = {

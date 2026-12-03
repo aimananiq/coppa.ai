@@ -8,7 +8,7 @@ import { AGENT_IDS, type AgentId } from "../registry";
 import { TOOL_NAMES, type ToolName } from "../tools/schemas";
 
 /**
- * Runtime skill loader for COPPA.ai's academic agents (product agents — unrelated to .claude/ dev agents).
+ * Runtime skill loader for Coursefile.ai's academic agents (product agents — unrelated to .claude/ dev agents).
  * Each agent has src/lib/agents/skills/<id>/SKILL.md: YAML front matter (validated) + Markdown instructions that are
  * injected into that agent's system prompt. Files are re-read when they change (mtime), and a broken edit never
  * replaces the last good version (safe reload).

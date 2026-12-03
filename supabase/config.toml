@@ -206,7 +206,7 @@ anonymous_users = 30
 token_refresh = 150
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
 # Local: every request reaches GoTrue from the Next.js server IP, so per-IP limits would be shared by all
-# users (P5-M2). COPPA.ai enforces its own per-user/email limits; production must forward client IPs or raise these.
+# users (P5-M2). Coursefile.ai enforces its own per-user/email limits; production must forward client IPs or raise these.
 sign_in_sign_ups = 300
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
 token_verifications = 300

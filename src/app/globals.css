@@ -49,7 +49,7 @@
 }
 
 :root {
-  /* COPPA.ai — "Scholar" palette: deep indigo primary, academic gold accent */
+  /* Coursefile.ai — "Scholar" palette: deep indigo primary, academic gold accent */
   --background: oklch(0.99 0.003 260);
   --foreground: oklch(0.18 0.03 265);
   --card: oklch(1 0 0);

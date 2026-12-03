@@ -1,4 +1,4 @@
-# Testing — COPPA.ai
+# Testing — Coursefile.ai
 
 ## Pyramid
 | Layer | Tool | Location | Command | Needs |

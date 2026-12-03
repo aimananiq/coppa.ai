@@ -87,7 +87,7 @@ test("admin-assisted 2FA reset (lost device): only by a 2FA-verified admin, audi
   await page.goto("/workspace/settings");
   const row = page.getByRole("listitem").filter({ hasText: "Lee Lecturer" });
   await row.getByText("Reset 2FA").click();
-  await row.getByLabel("I have verified this person's identity outside COPPA.ai.").check();
+  await row.getByLabel("I have verified this person's identity outside Coursefile.ai.").check();
   await row.getByRole("button", { name: "Reset two-factor" }).click();
   await expect(row.getByText(/Turn on two-factor authentication for your own account/)).toBeVisible();
 
@@ -95,7 +95,7 @@ test("admin-assisted 2FA reset (lost device): only by a 2FA-verified admin, audi
   await page.goto("/workspace/settings");
   const row2 = page.getByRole("listitem").filter({ hasText: "Lee Lecturer" });
   await row2.getByText("Reset 2FA").click();
-  await row2.getByLabel("I have verified this person's identity outside COPPA.ai.").check();
+  await row2.getByLabel("I have verified this person's identity outside Coursefile.ai.").check();
   await row2.getByRole("button", { name: "Reset two-factor" }).click();
   await expect(row2.getByText(/Two-factor authentication reset/)).toBeVisible();
   expect(await waitForMail(lecturer, "Security alert: Your two-factor authentication was reset")).toContain("by Olu Owner");

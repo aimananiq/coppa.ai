@@ -1,4 +1,4 @@
-# Deployment — COPPA.ai
+# Deployment — Coursefile.ai
 
 > **Production deployment requires explicit human approval** (permanent rule #14). Nothing in this repo deploys
 > automatically.

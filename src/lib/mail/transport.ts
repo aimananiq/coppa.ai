@@ -33,7 +33,7 @@ export async function deliver(message: MailMessage): Promise<boolean> {
     return false;
   }
   await transport().sendMail({
-    from: process.env.MAIL_FROM ?? "COPPA.ai <no-reply@coppa.local>",
+    from: process.env.MAIL_FROM ?? "Coursefile.ai <no-reply@coppa.local>",
     to: message.to,
     subject: message.subject,
     text: message.text,

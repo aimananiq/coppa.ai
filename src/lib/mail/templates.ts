@@ -9,7 +9,7 @@ export interface MailMessage {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 function render(to: string, subject: string, paragraphs: string[], action?: { label: string; url: string }): MailMessage {
-  const footer = "You received this email because of activity on your COPPA.ai account.";
+  const footer = "You received this email because of activity on your Coursefile.ai account.";
   const text = [...paragraphs, ...(action ? [`${action.label}: ${action.url}`] : []), "", footer].join("\n\n");
   const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1f2340;max-width:560px">
 ${paragraphs.map((p) => `<p>${esc(p)}</p>`).join("\n")}
@@ -23,8 +23,8 @@ export const templates = {
   invitation: (to: string, p: { institution: string; inviter: string; role: string; url: string }) =>
     render(
       to,
-      `You're invited to ${p.institution} on COPPA.ai`,
-      [`${p.inviter} invited you to join ${p.institution} on COPPA.ai as ${p.role}.`, "The invitation link works once and expires in 14 days. Sign in or create an account with this email address to accept."],
+      `You're invited to ${p.institution} on Coursefile.ai`,
+      [`${p.inviter} invited you to join ${p.institution} on Coursefile.ai as ${p.role}.`, "The invitation link works once and expires in 14 days. Sign in or create an account with this email address to accept."],
       { label: "Accept invitation", url: p.url },
     ),
   securityEvent: (to: string, p: { event: string; when: string; actor?: string; appUrl: string }) =>
@@ -32,7 +32,7 @@ export const templates = {
       to,
       `Security alert: ${p.event}`,
       [
-        `${p.event} on your COPPA.ai account at ${p.when}${p.actor ? ` by ${p.actor}` : ""}.`,
+        `${p.event} on your Coursefile.ai account at ${p.when}${p.actor ? ` by ${p.actor}` : ""}.`,
         "If this was you, no action is needed. If not, sign in, review Account security, and contact your institution's administrator immediately.",
       ],
       { label: "Review account security", url: `${p.appUrl}/account/security` },

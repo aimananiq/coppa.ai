@@ -114,7 +114,7 @@ async function execute(name: ToolName, input: unknown, ctx: ToolContext): Promis
       const compact = courseCode.replace(/\s+/g, "");
       const { data: rows } = await supabase.from("courses").select("id, code").eq("institution_id", institutionId).limit(500);
       const match = (rows ?? []).find((r) => r.code.replace(/\s+/g, "").toLowerCase() === compact.toLowerCase());
-      if (!match) return { content: json({ found: false, message: `No course ${courseCode} is recorded in COPPA.ai. Ask the user for its details or mark values [TO VERIFY].` }), summary: `Course ${courseCode} not recorded` };
+      if (!match) return { content: json({ found: false, message: `No course ${courseCode} is recorded in Coursefile.ai. Ask the user for its details or mark values [TO VERIFY].` }), summary: `Course ${courseCode} not recorded` };
       const course = await loadCourseContext(supabase, institutionId, match.id);
       return { content: course ? formatCourseContext(course) : "Course could not be loaded.", summary: `Loaded course ${match.code}` };
     }

@@ -1,4 +1,4 @@
--- COPPA.ai foundation schema
+-- Coursefile.ai foundation schema
 -- Multi-tenant (institution-scoped) data model with Row Level Security on every table.
 -- See docs/DATABASE.md for the entity overview and docs/SECURITY.md for the RLS model.
 

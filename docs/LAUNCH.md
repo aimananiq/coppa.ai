@@ -1,6 +1,6 @@
-# Launch checklist — COPPA.ai
+# Launch checklist — Coursefile.ai
 
-COPPA.ai runs end to end on localhost, including the production container images. Going live needs the
+Coursefile.ai runs end to end on localhost, including the production container images. Going live needs the
 decisions below. **Nothing is deployed until a human approves** (CLAUDE.md rule 13).
 
 ## 1. Decisions only the owner can make

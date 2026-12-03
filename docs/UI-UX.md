@@ -1,4 +1,4 @@
-# UI / UX — COPPA.ai
+# UI / UX — Coursefile.ai
 
 ## Principles
 Calm, premium, academic. Content first; chrome recedes. Every control does something; every state is designed.

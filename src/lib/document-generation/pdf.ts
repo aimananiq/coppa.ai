@@ -26,8 +26,8 @@ function ensureFonts() {
 }
 
 const LABELS = {
-  en: { type: "Document type", lang: "Language", agent: "Prepared with", author: "Requested by", generated: "Generated", status: "Status", contents: "Contents", page: "Page", of: "of", notice: "This document was drafted with AI assistance in COPPA.ai. It is not an official or approved record. Items marked [TO VERIFY] must be checked against the cited institutional or regulatory source before use." },
-  ms: { type: "Jenis dokumen", lang: "Bahasa", agent: "Disediakan dengan", author: "Dipohon oleh", generated: "Dijana", status: "Status", contents: "Kandungan", page: "Halaman", of: "daripada", notice: "Dokumen ini dirangka dengan bantuan AI dalam COPPA.ai. Ia bukan rekod rasmi atau yang diluluskan. Item bertanda [TO VERIFY] mesti disemak dengan sumber institusi atau pengawal selia yang dirujuk sebelum digunakan." },
+  en: { type: "Document type", lang: "Language", agent: "Prepared with", author: "Requested by", generated: "Generated", status: "Status", contents: "Contents", page: "Page", of: "of", notice: "This document was drafted with AI assistance in Coursefile.ai. It is not an official or approved record. Items marked [TO VERIFY] must be checked against the cited institutional or regulatory source before use." },
+  ms: { type: "Jenis dokumen", lang: "Bahasa", agent: "Disediakan dengan", author: "Dipohon oleh", generated: "Dijana", status: "Status", contents: "Kandungan", page: "Halaman", of: "daripada", notice: "Dokumen ini dirangka dengan bantuan AI dalam Coursefile.ai. Ia bukan rekod rasmi atau yang diluluskan. Item bertanda [TO VERIFY] mesti disemak dengan sumber institusi atau pengawal selia yang dirujuk sebelum digunakan." },
 } as const;
 
 const PRIMARY = "#1e2a78";
@@ -118,7 +118,7 @@ export function buildPdfDefinition(req: DocumentRequest, stamp: DocumentStamp): 
   const info: Array<[string, string]> = [
     [L.type, req.documentType ?? "—"],
     [L.lang, req.language === "ms" ? "Bahasa Melayu" : req.language === "bilingual" ? "English / Bahasa Melayu" : "English"],
-    [L.agent, stamp.agentName ? `${stamp.agentName} (COPPA.ai)` : "COPPA.ai"],
+    [L.agent, stamp.agentName ? `${stamp.agentName} (Coursefile.ai)` : "Coursefile.ai"],
     [L.author, stamp.authorName ?? "—"],
     [L.generated, generated],
     [L.status, stamp.status],
@@ -145,7 +145,7 @@ export function buildPdfDefinition(req: DocumentRequest, stamp: DocumentStamp): 
     pageSize: "A4",
     pageOrientation: req.orientation,
     pageMargins: [48, 58, 48, 52],
-    info: { title: pdfSafe(req.title), author: stamp.authorName ?? undefined, creator: "COPPA.ai", producer: "COPPA.ai", subject: req.documentType ?? undefined },
+    info: { title: pdfSafe(req.title), author: stamp.authorName ?? undefined, creator: "Coursefile.ai", producer: "Coursefile.ai", subject: req.documentType ?? undefined },
     watermark: { text: "DRAFT", color: "#1e2a78", opacity: 0.05, bold: true },
     header: (page: number) =>
       page === 1
@@ -160,7 +160,7 @@ export function buildPdfDefinition(req: DocumentRequest, stamp: DocumentStamp): 
     footer: (page: number, pages: number) =>
       ({
         columns: [
-          { text: `COPPA.ai · ${stamp.status}`, color: MUTED, fontSize: 8 },
+          { text: `Coursefile.ai · ${stamp.status}`, color: MUTED, fontSize: 8 },
           { text: `${L.page} ${page} ${L.of} ${pages}`, color: MUTED, fontSize: 8, alignment: "right" },
         ],
         margin: [48, 16, 48, 0],

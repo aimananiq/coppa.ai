@@ -1,4 +1,4 @@
-# Progress — COPPA.ai
+# Progress — Coursefile.ai
 
 ## Phase 6 — Launch preparation (provider-neutral) · ✅ Complete locally (2026-12-01, branch `phase-6`)
 
@@ -113,7 +113,7 @@ See docs/LAUNCH.md §1 (D1–D10). No deployment has been performed.
 - Malay translations unreviewed by a native speaker; feature pages still English (see UI-UX.md coverage).
 - Accessibility gate excludes moderate/minor issues; no screen-reader manual test yet.
 - Programme-level PLO attainment across multiple courses is not aggregated yet (course-level only) — method needs SME input.
-- Institution-specific results layouts not supported (COPPA.ai template only).
+- Institution-specific results layouts not supported (Coursefile.ai template only).
 - Live AI (TUAH drafting CQI analysis) still unverified without an API key.
 
 ## Phase 3 — Review workflow & knowledge base · ✅ Complete (2026-12-01, branch `phase-3`)

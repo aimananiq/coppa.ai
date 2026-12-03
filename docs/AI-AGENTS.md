@@ -1,4 +1,4 @@
-# AI Agents — COPPA.ai (runtime)
+# AI Agents — Coursefile.ai (runtime)
 
 > These are the **product's** agents. Development subagents live in `.claude/agents/` and are documented in
 > CLAUDE.md.

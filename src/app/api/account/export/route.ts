@@ -35,7 +35,7 @@ export async function GET() {
   const body = {
     exportedAt: new Date().toISOString(),
     notice:
-      "Personal data held by COPPA.ai about this account. Institutional records you contributed to remain with your institution; this export includes your own contributions.",
+      "Personal data held by Coursefile.ai about this account. Institutional records you contributed to remain with your institution; this export includes your own contributions.",
     profile: profile.data,
     memberships: memberships.data ?? [],
     conversations: conversations.data ?? [],

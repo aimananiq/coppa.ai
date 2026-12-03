@@ -53,7 +53,7 @@ const wanted = {
   // Local Supabase's Mailpit: every email lands in the inbox at http://127.0.0.1:55324
   SMTP_HOST: "127.0.0.1",
   SMTP_PORT: "55325",
-  MAIL_FROM: "COPPA.ai <no-reply@coppa.local>",
+  MAIL_FROM: "Coursefile.ai <no-reply@coppa.local>",
 };
 const lines = existsSync(".env.local") ? readFileSync(".env.local", "utf8").split("\n") : ["# Local development — managed by `pnpm setup:local`. Not committed."];
 for (const [key, value] of Object.entries(wanted)) {

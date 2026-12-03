@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   let blocks = markdownToBlocks(content);
   const firstHeading = blocks.find((b) => b.type === "heading");
   const fallbackTitle = stripInline(content.split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "") ?? "").slice(0, 120);
-  const title = parsed.data.title ?? (firstHeading?.type === "heading" ? firstHeading.text : fallbackTitle) ?? "COPPA.ai answer";
+  const title = parsed.data.title ?? (firstHeading?.type === "heading" ? firstHeading.text : fallbackTitle) ?? "Coursefile.ai answer";
   // The title is on the cover; drop a duplicate leading heading.
   if (blocks[0]?.type === "heading" && blocks[0].text === title) blocks = blocks.slice(1);
   if (blocks.length === 0) blocks = [{ type: "paragraph", text: content }];
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   const result = await generateFile(
     {
       format,
-      title: title.length >= 3 ? title : "COPPA.ai answer",
+      title: title.length >= 3 ? title : "Coursefile.ai answer",
       documentType: "Chat answer",
       language: /\b(dan|untuk|yang|kursus|pelajar|hasil)\b/i.test(content) ? "ms" : "en",
       orientation: parsed.data.orientation ?? (wide ? "landscape" : "portrait"),

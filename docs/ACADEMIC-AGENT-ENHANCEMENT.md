@@ -37,5 +37,5 @@ Nothing below is claimed without the test evidence in AGENT-TEST-REPORT.md.
 
 ## Academic content limits (not fixable in code)
 Regulator values (credit hours, notional hours per credit, weightage rules, MQF descriptors, clause numbers) are not in
-COPPA.ai until an authorised person loads a verified ruleset and uploads the official documents to Knowledge. Until
+Coursefile.ai until an authorised person loads a verified ruleset and uploads the official documents to Knowledge. Until
 then agents mark such values `[TO VERIFY]` by design (CLAUDE.md rule 7). The demo ruleset is `draft_unverified`.

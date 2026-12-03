@@ -87,7 +87,7 @@ export default async function Home() {
       </main>
 
       <footer className="border-t py-8 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} COPPA.ai · {t("landing.footer")}
+        © {new Date().getFullYear()} Coursefile.ai · {t("landing.footer")}
       </footer>
     </div>
   );

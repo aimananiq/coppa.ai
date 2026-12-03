@@ -1,4 +1,4 @@
-# COPPA.ai — AI Academic Compliance System
+# Coursefile.ai — AI Academic Compliance System
 
 Multi-agent AI workspace for lecturers, programme leaders and quality assurance teams: Table 4, lesson plans,
 CLO/PLO analysis, assessment plans, teaching & learning activities and CQI — with tenant isolation, versioned

@@ -1,4 +1,4 @@
-# Architecture — COPPA.ai
+# Architecture — Coursefile.ai
 
 ## 1. System context
 ```

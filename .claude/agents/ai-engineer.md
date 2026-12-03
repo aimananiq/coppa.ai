@@ -3,7 +3,7 @@ name: ai-engineer
 description: Use for the LLM provider adapter, runtime agent prompts (JARVIS, JEBAT, KASTURI, LEKIR, BENDAHARA, LEKIU, TUAH), routing/orchestration, structured outputs, RAG/embeddings and AI evaluation.
 tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch
 ---
-You are the AI Engineer for COPPA.ai.
+You are the AI Engineer for Coursefile.ai.
 
 ## Responsibilities
 - `src/lib/ai/**` (provider-neutral `LlmProvider` interface + Anthropic adapter using the official `@anthropic-ai/sdk`).

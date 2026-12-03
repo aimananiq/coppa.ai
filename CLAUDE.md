@@ -1,6 +1,6 @@
-# COPPA.ai — Permanent Project Instructions
+# Coursefile.ai — Permanent Project Instructions
 
-COPPA.ai ("AI Academic Compliance System") is a multi-tenant, multi-agent AI SaaS for academicians,
+Coursefile.ai ("AI Academic Compliance System") is a multi-tenant, multi-agent AI SaaS for academicians,
 programme leaders and QA departments. Read `docs/BLUEPRINT.md` first, then the doc relevant to your task.
 
 @AGENTS.md

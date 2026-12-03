@@ -1,4 +1,4 @@
-# API — COPPA.ai
+# API — Coursefile.ai
 
 All endpoints use the Supabase session cookie. Errors: `{ "error": { "code": string, "message": string } }`.
 

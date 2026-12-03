@@ -1,4 +1,4 @@
-# Architecture Decision Records — COPPA.ai
+# Architecture Decision Records — Coursefile.ai
 
 ## ADR-001 Next.js 16 App Router + pnpm (2026-12-01) — Accepted
 **Context:** Need SSR, server actions, streaming and route handlers in one TypeScript codebase.

@@ -1,4 +1,4 @@
-# Agent skill registry — COPPA.ai runtime academic agents
+# Agent skill registry — Coursefile.ai runtime academic agents
 
 These are **product** agents that users chat with. They are unrelated to the Claude Code development subagents in
 `.claude/agents/`.
@@ -13,7 +13,7 @@ These are **product** agents that users chat with. They are unrelated to the Cla
 | Tool loop | `src/lib/agents/engine.server.ts` | Budgets, allowlist per agent, tool-less retry, real consultations, empty-answer notice |
 
 The brief proposed one folder per agent with identity/system-prompt/rules/knowledge/tools/memory/schemas/validators/
-workflow files. COPPA.ai keeps that content in one validated SKILL.md per agent (identity, role, workflow, rules,
+workflow files. Coursefile.ai keeps that content in one validated SKILL.md per agent (identity, role, workflow, rules,
 tools, collaboration, language, QA, acceptance scenarios) plus **shared** typed tools and validators, because the
 validators (SLT, weightage, outcomes, mapping) and document engine are the same for every agent. Memory is the
 conversation history (last 30 turns) plus stored course records; there is no separate long-term memory store yet.
