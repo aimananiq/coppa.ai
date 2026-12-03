@@ -28,7 +28,7 @@ describe("cross-document validation", () => {
       weekCount: 14,
     });
     expect(result.passed).toBe(false);
-    expect(result.errors[0].field).toBe("assessmentWeights");
+    expect(result.errors[0]?.field).toBe("assessmentWeights");
   });
 
   it("warns when SLT does not match credit value x 40", () => {
