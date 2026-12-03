@@ -71,8 +71,12 @@ export function parseWebhookPayload(body: unknown): InboundMessage | null {
   const key = data.key as Record<string, unknown> | undefined;
   if (!key) return null;
 
-  // Ignore messages sent by us (echoes).
-  if (key.fromMe === true) return null;
+  // Ignore messages sent by us (echoes) — covers both boolean and string "true".
+  if (key.fromMe === true || key.fromMe === "true") return null;
+
+  // Ignore status/delivery updates that look like message events.
+  const status = data.status as string | undefined;
+  if (status && ["DELIVERY_ACK", "READ", "PLAYED", "SERVER_ACK"].includes(status)) return null;
 
   const remoteJid = key.remoteJid as string | undefined;
   if (!remoteJid || !remoteJid.endsWith("@s.whatsapp.net")) return null;

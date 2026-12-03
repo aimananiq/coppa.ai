@@ -25,12 +25,28 @@ interface HandleMessageInput {
   document?: DocumentInfo | null;
 }
 
+// Track processed message IDs to prevent duplicate processing.
+// Evolution API can re-send webhooks, and our own outbound messages may trigger new webhook events.
+const processedMessages = new Set<string>();
+
 export async function handleWhatsAppMessage(
   supabase: SupabaseClient<Database>,
   config: EvolutionConfig,
   input: HandleMessageInput,
 ): Promise<void> {
   const { phone, text, pushName, institutionId } = input;
+
+  // 0. Dedup: skip if this message was already processed.
+  if (processedMessages.has(input.messageId)) {
+    log.info("whatsapp.dedup_skip", { messageId: input.messageId });
+    return;
+  }
+  processedMessages.add(input.messageId);
+  // Keep the set from growing forever — prune old entries.
+  if (processedMessages.size > 1000) {
+    const entries = [...processedMessages];
+    for (let i = 0; i < 500; i++) processedMessages.delete(entries[i]!);
+  }
 
   // 1. Verify institution.
   const { data: institution } = await supabase.from("institutions").select("id, name").eq("id", institutionId).single();
