@@ -156,6 +156,7 @@ export async function downloadMedia(config: EvolutionConfig, messageId: string, 
   const url = `${config.apiUrl}/chat/getBase64FromMediaMessage/${config.instance}`;
   const key: Record<string, unknown> = { id: messageId };
   if (remoteJid) key.remoteJid = remoteJid;
+  log.info("evolution.download_attempt", { messageId: messageId.slice(0, 15), remoteJid: remoteJid?.slice(-15) });
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: config.apiKey },
@@ -163,15 +164,20 @@ export async function downloadMedia(config: EvolutionConfig, messageId: string, 
   });
 
   if (!res.ok) {
-    log.error("evolution.download_failed", { status: res.status });
+    const detail = await res.text().catch(() => "");
+    log.error("evolution.download_failed", { status: res.status, detail: detail.slice(0, 200), messageId: messageId.slice(0, 15) });
     return null;
   }
 
   const json = await res.json() as Record<string, unknown>;
   const base64 = (json.base64 as string) ?? "";
   const mimetype = (json.mimetype as string) ?? "";
-  if (!base64) return null;
+  if (!base64) {
+    log.error("evolution.download_empty", { messageId: messageId.slice(0, 15), keys: Object.keys(json).join(",") });
+    return null;
+  }
 
+  log.info("evolution.download_ok", { messageId: messageId.slice(0, 15), mimetype, bytes: base64.length });
   return { data: Uint8Array.from(Buffer.from(base64, "base64")), mimetype };
 }
 

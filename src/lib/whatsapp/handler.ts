@@ -90,7 +90,11 @@ export async function handleWhatsAppMessage(
     try {
       await sendText(config, replyTo, "Received your document. Analyzing...");
       const media = await downloadMedia(config, input.messageId, input.remoteJid);
-      if (media && media.data.byteLength <= MAX_DOC_BYTES) {
+      if (!media) {
+        await sendText(config, replyTo, "Could not download the document from WhatsApp. Please try sending it again.");
+        return;
+      }
+      if (media.data.byteLength <= MAX_DOC_BYTES) {
         if (media.mimetype === "application/pdf") {
           const { extractText: extractPdf, getDocumentProxy } = await import("unpdf");
           const pdf = await getDocumentProxy(new Uint8Array(media.data));
@@ -100,7 +104,7 @@ export async function handleWhatsAppMessage(
           const mammoth = await import("mammoth");
           documentText = (await mammoth.extractRawText({ buffer: Buffer.from(media.data) })).value;
         }
-      } else if (media && media.data.byteLength > MAX_DOC_BYTES) {
+      } else if (media.data.byteLength > MAX_DOC_BYTES) {
         await sendText(config, replyTo, "File too large (max 10 MB)."); return;
       }
     } catch (err) {
