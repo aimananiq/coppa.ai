@@ -139,7 +139,7 @@ export async function handleWhatsAppMessage(
         return;
       }
 
-      await sendText(config, phone, "Document received. Generating all 8 coursefile outputs. This may take a few minutes.");
+      await sendText(config, phone, "Document received. Generating all 7 coursefile outputs. This may take a few minutes.");
       const appUrl = input.appUrl;
       const date = new Date().toISOString().slice(0, 10);
 
@@ -147,11 +147,12 @@ export async function handleWhatsAppMessage(
         { agentId: "jebat", label: "1. Table 4 (Improvement)", template: "table4-review-template.docx", docType: "table4" },
         { agentId: "kasturi", label: "2. Textbook / E-Book", template: "textbook-template.docx", docType: "textbook" },
         { agentId: "kasturi", label: "3. Lesson Plan & Course Outline", template: "lesson-plan-template.docx", docType: "lesson_plan" },
-        { agentId: "kasturi", label: "4. Teaching Notes", template: "teaching-notes-template.docx", docType: "teaching_notes" },
-        { agentId: "lekir", label: "5. JSU, CLO-PLO Analysis", template: "jsu-cloplo-template.docx", docType: "jsu" },
-        { agentId: "bendahara", label: "6. Course Assessment Plan", template: "cap-template.docx", docType: "cap" },
-        { agentId: "lekiu", label: "7. Teaching Activities", template: "teaching-activities-template.docx", docType: "teaching_activities" },
-        { agentId: "tuah", label: "8. CQI Report", template: "cqi-template.docx", docType: "cqi" },
+        // Teaching Notes disabled per instruction — template and code preserved, just not triggered.
+        // { agentId: "kasturi", label: "4. Teaching Notes", template: "teaching-notes-template.docx", docType: "teaching_notes" },
+        { agentId: "lekir", label: "4. JSU, CLO-PLO Analysis", template: "jsu-cloplo-template.docx", docType: "jsu" },
+        { agentId: "bendahara", label: "5. Course Assessment Plan", template: "cap-template.docx", docType: "cap" },
+        { agentId: "lekiu", label: "6. Teaching Activities", template: "teaching-activities-template.docx", docType: "teaching_activities" },
+        { agentId: "tuah", label: "7. CQI Report", template: "cqi-template.docx", docType: "cqi" },
       ];
 
       let provider;
