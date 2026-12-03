@@ -46,6 +46,10 @@ export async function GET(request: Request) {
       const key = msg.key as Record<string, unknown> | undefined;
       const message = msg.message as Record<string, unknown> | undefined;
       const text = message?.conversation ?? (message?.extendedTextMessage as Record<string, unknown> | undefined)?.text ?? null;
+      const docMsg = message?.documentMessage ?? message?.documentWithCaptionMessage;
+      const hasDoc = !!docMsg;
+      const mimetype = hasDoc ? ((docMsg as Record<string, unknown>)?.mimetype ?? (((docMsg as Record<string, unknown>)?.message as Record<string, unknown> | undefined)?.documentMessage as Record<string, unknown> | undefined)?.mimetype) : null;
+      const fileName = hasDoc ? ((docMsg as Record<string, unknown>)?.fileName ?? (((docMsg as Record<string, unknown>)?.message as Record<string, unknown> | undefined)?.documentMessage as Record<string, unknown> | undefined)?.fileName) : null;
       return {
         remoteJid: key?.remoteJid,
         remoteJidAlt: key?.remoteJidAlt,
@@ -53,6 +57,9 @@ export async function GET(request: Request) {
         id: String(key?.id ?? "").slice(0, 15),
         text: String(text ?? "").slice(0, 30),
         pushName: msg.pushName,
+        hasDoc,
+        mimetype: mimetype ?? undefined,
+        fileName: fileName ?? undefined,
       };
     });
     return new Response(JSON.stringify({ total: records.length, messages: jids }, null, 2), {
