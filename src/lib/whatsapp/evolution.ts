@@ -206,10 +206,71 @@ export function splitMessage(text: string): string[] {
   return chunks;
 }
 
+// ---------------------------------------------------------------------------
+// Protective conversation — anti-ban measures
+// ---------------------------------------------------------------------------
+
+/** Random delay between min and max milliseconds. */
+function randomDelay(minMs: number, maxMs: number): Promise<void> {
+  const ms = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Send typing indicator (composing presence) before a message. */
+async function sendTypingIndicator(config: EvolutionConfig, phone: string, durationMs: number): Promise<void> {
+  try {
+    await fetch(`${config.apiUrl}/chat/sendPresence/${config.instance}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: config.apiKey },
+      body: JSON.stringify({ number: phone, presence: "composing" }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, Math.min(durationMs, 5000)));
+    await fetch(`${config.apiUrl}/chat/sendPresence/${config.instance}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: config.apiKey },
+      body: JSON.stringify({ number: phone, presence: "paused" }),
+    });
+  } catch {
+    // Non-critical — don't fail the message send.
+  }
+}
+
+/** Mark a message as read. */
+export async function markAsRead(config: EvolutionConfig, phone: string, messageId: string): Promise<void> {
+  try {
+    await fetch(`${config.apiUrl}/chat/markMessageAsRead/${config.instance}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: config.apiKey },
+      body: JSON.stringify({ readMessages: [{ remoteJid: `${phone}@s.whatsapp.net`, id: messageId }] }),
+    });
+  } catch {
+    // Non-critical.
+  }
+}
+
+// Track last send time per phone to enforce cooldown.
+const lastSendTime = new Map<string, number>();
+const MIN_COOLDOWN_MS = 3000; // Minimum 3 seconds between messages to same number
+const MAX_COOLDOWN_MS = 8000; // Maximum 8 seconds
+
 export async function sendText(config: EvolutionConfig, phone: string, text: string): Promise<void> {
   const chunks = splitMessage(text);
 
   for (const chunk of chunks) {
+    // Cooldown: enforce minimum gap between messages.
+    const lastSent = lastSendTime.get(phone) ?? 0;
+    const elapsed = Date.now() - lastSent;
+    if (elapsed < MIN_COOLDOWN_MS) {
+      await randomDelay(MIN_COOLDOWN_MS - elapsed, MAX_COOLDOWN_MS - elapsed);
+    }
+
+    // Typing indicator: simulate typing for 1-3 seconds.
+    const typingDuration = Math.min(chunk.length * 30, 3000); // ~30ms per char, max 3s
+    await sendTypingIndicator(config, phone, Math.max(typingDuration, 1000));
+
+    // Small random delay before sending (human-like).
+    await randomDelay(500, 2000);
+
     const url = `${config.apiUrl}/message/sendText/${config.instance}`;
     const res = await fetch(url, {
       method: "POST",
@@ -222,6 +283,19 @@ export async function sendText(config: EvolutionConfig, phone: string, text: str
       log.error("evolution.send_failed", { phone: phone.slice(-4), status: res.status, detail });
       throw new Error(`Evolution API sendText failed: ${res.status}`);
     }
+
+    lastSendTime.set(phone, Date.now());
+
+    // If multiple chunks, add delay between them.
+    if (chunks.length > 1) {
+      await randomDelay(2000, 5000);
+    }
+  }
+
+  // Prune old cooldown entries.
+  const now = Date.now();
+  for (const [p, ts] of lastSendTime) {
+    if (now - ts > 60000) lastSendTime.delete(p);
   }
 }
 

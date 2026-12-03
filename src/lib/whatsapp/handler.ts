@@ -7,7 +7,7 @@ import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { randomUUID } from "node:crypto";
-import { downloadMedia, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
+import { downloadMedia, sendText, markAsRead, type DocumentInfo, type EvolutionConfig } from "./evolution";
 import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, parseLlmJson, flattenForTemplate } from "./docx-generator";
 
 import { log } from "@/lib/log";
@@ -48,6 +48,9 @@ export async function handleWhatsAppMessage(
   for (const [id, ts] of processedMessages) {
     if (now - ts > 10 * 60 * 1000) processedMessages.delete(id);
   }
+
+  // 0.5. Mark message as read (human-like behavior — read before replying).
+  await markAsRead(config, phone, input.messageId);
 
   // 1. Verify institution.
   const { data: institution } = await supabase.from("institutions").select("id, name").eq("id", institutionId).single();
