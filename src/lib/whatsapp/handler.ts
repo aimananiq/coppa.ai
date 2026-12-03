@@ -89,7 +89,7 @@ export async function handleWhatsAppMessage(
   if (input.document) {
     try {
       await sendText(config, replyTo, "Received your document. Analyzing...");
-      const media = await downloadMedia(config, input.messageId);
+      const media = await downloadMedia(config, input.messageId, input.remoteJid);
       if (media && media.data.byteLength <= MAX_DOC_BYTES) {
         if (media.mimetype === "application/pdf") {
           const { extractText: extractPdf, getDocumentProxy } = await import("unpdf");

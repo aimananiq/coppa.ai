@@ -152,12 +152,14 @@ const SUPPORTED_DOC_MIMES = new Set([
 // Download document from Evolution API
 // ---------------------------------------------------------------------------
 
-export async function downloadMedia(config: EvolutionConfig, messageId: string): Promise<{ data: Uint8Array; mimetype: string } | null> {
+export async function downloadMedia(config: EvolutionConfig, messageId: string, remoteJid?: string): Promise<{ data: Uint8Array; mimetype: string } | null> {
   const url = `${config.apiUrl}/chat/getBase64FromMediaMessage/${config.instance}`;
+  const key: Record<string, unknown> = { id: messageId };
+  if (remoteJid) key.remoteJid = remoteJid;
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: config.apiKey },
-    body: JSON.stringify({ message: { key: { id: messageId } } }),
+    body: JSON.stringify({ message: { key } }),
   });
 
   if (!res.ok) {
