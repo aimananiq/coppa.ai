@@ -213,45 +213,57 @@ export async function handleWhatsAppMessage(
           const flatData = flattenForTemplate(jsonData);
           log.info("whatsapp.template_data", { agent: task.agentId, keys: Object.keys(flatData).length });
 
-          // Generate chart URLs for CQI and JSU documents.
+          // Generate and embed chart images for CQI and JSU documents.
+          const chartImages: Record<string, Buffer> = {};
           if (task.docType === "cqi" || task.docType === "jsu") {
-            const { buildChartUrl } = await import("./charts");
+            const { buildChartUrl, downloadChartImage } = await import("./charts");
 
             if (task.docType === "cqi") {
-              // CLO attainment bar chart
+              // CLO Attainment chart
               const cloLabels: string[] = [];
               const cloData: number[] = [];
               for (let i = 1; i <= 4; i++) {
                 const label = flatData[`att_clo${i}_id`] ?? `CLO${i}`;
                 const val = parseFloat(flatData[`att_clo${i}_attainment`] ?? "0");
-                if (label && val) { cloLabels.push(label); cloData.push(val); }
+                if (label && val) { cloLabels.push(String(label)); cloData.push(val); }
               }
               if (cloData.length > 0) {
-                flatData["chart_clo_attainment"] = "CLO Attainment Chart: " + buildChartUrl("bar", { labels: cloLabels, data: cloData, title: "CLO Attainment (%)", benchmark: 65 });
+                try {
+                  const url = buildChartUrl("bar", { labels: cloLabels, data: cloData, title: "CLO Attainment (%)", benchmark: 65 });
+                  chartImages["chart_clo_attainment"] = await downloadChartImage(url);
+                } catch (err) {
+                  log.warn("whatsapp.chart_download_failed", { chart: "clo_attainment", err });
+                }
               }
 
-              // CLO distribution chart
+              // CLO Distribution chart
               const distLabels: string[] = [];
               const distData: number[] = [];
               for (let i = 1; i <= 4; i++) {
                 const label = flatData[`cqi_clo${i}_id`] ?? `CLO${i}`;
                 const val = parseFloat(flatData[`cqi_clo${i}_coverage`] ?? "0");
-                if (label && val) { distLabels.push(label); distData.push(val); }
+                if (label && val) { distLabels.push(String(label)); distData.push(val); }
               }
               if (distData.length > 0) {
-                flatData["chart_clo_distribution"] = "CLO Coverage Chart: " + buildChartUrl("horizontalBar", { labels: distLabels, data: distData, title: "CLO Weighted-Mark Distribution" });
+                try {
+                  const url = buildChartUrl("horizontalBar", { labels: distLabels, data: distData, title: "CLO Weighted-Mark Distribution" });
+                  chartImages["chart_clo_distribution"] = await downloadChartImage(url);
+                } catch (err) {
+                  log.warn("whatsapp.chart_download_failed", { chart: "clo_distribution", err });
+                }
               }
-            }
-
-            if (task.docType === "jsu") {
-              flatData["chart_assessment_matrix"] = "Assessment-to-CLO Matrix: See JSU analysis above for detailed mark allocation per assessment component.";
             }
           }
 
           // Fill DOCX template.
           let docxBuffer: Buffer;
           try {
-            docxBuffer = await generateDocxFromTemplate(join(templateDir, task.template), flatData);
+            if (Object.keys(chartImages).length > 0) {
+              const { generateDocxWithImages } = await import("./docx-generator");
+              docxBuffer = await generateDocxWithImages(join(templateDir, task.template), flatData, chartImages);
+            } else {
+              docxBuffer = await generateDocxFromTemplate(join(templateDir, task.template), flatData);
+            }
           } catch (templateErr) {
             log.error("whatsapp.template_fill_failed", { err: templateErr, agent: task.agentId });
             links.push(`${task.label}: (template error)`); continue;
