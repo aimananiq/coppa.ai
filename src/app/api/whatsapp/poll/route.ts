@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { serverEnv } from "@/lib/env";
 import { log } from "@/lib/log";
-import { getEvolutionConfig } from "@/lib/whatsapp/evolution";
+import { getEvolutionConfig, downloadMedia } from "@/lib/whatsapp/evolution";
 import { handleWhatsAppMessage } from "@/lib/whatsapp/handler";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,27 @@ export async function GET(request: Request) {
 
   const config = getEvolutionConfig();
   if (!config) return new Response(JSON.stringify({ error: "no config" }), { status: 503 });
+
+  // Test media download: ?testmedia=MESSAGEID&jid=REMOTEJID
+  const testMediaId = url.searchParams.get("testmedia");
+  if (testMediaId) {
+    const jid = url.searchParams.get("jid") ?? undefined;
+    try {
+      const media = await downloadMedia(config, testMediaId, jid);
+      if (media) {
+        return new Response(JSON.stringify({ ok: true, mimetype: media.mimetype, bytes: media.data.byteLength }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: false, error: "downloadMedia returned null" }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+  }
 
   // Fetch recent inbound messages from Evolution API.
   const res = await fetch(`${config.apiUrl}/chat/findMessages/${config.instance}`, {
