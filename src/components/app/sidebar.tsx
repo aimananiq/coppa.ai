@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, FileText, FolderDown, LayoutDashboard, LogOut, Plus, Settings } from "lucide-react";
+import { BookOpen, FileStack, FileText, FolderDown, LayoutDashboard, LogOut, Plus, Settings } from "lucide-react";
 import { Logo } from "@/components/app/logo";
 import { InstitutionSwitcher } from "@/components/app/institution-switcher";
 import { NavLink } from "@/components/app/nav-link";
@@ -49,6 +49,9 @@ export function Sidebar({
         </NavLink>
         <NavLink href="/workspace/documents">
           <FileText className="size-4" aria-hidden /> {t("nav.documents")}
+        </NavLink>
+        <NavLink href="/workspace/coursefiles">
+          <FileStack className="size-4" aria-hidden /> {t("nav.coursefiles")}
         </NavLink>
         <NavLink href="/workspace/files">
           <FolderDown className="size-4" aria-hidden /> {t("nav.files")}
