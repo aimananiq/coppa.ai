@@ -1,4 +1,5 @@
 import type { StandardProfile } from "../types";
+import { hasKeysMatching } from "./check-helpers";
 
 export const table4Profile: StandardProfile = {
   docType: "table4",
@@ -63,17 +64,32 @@ export const table4Profile: StandardProfile = {
       {
         id: "has_clos",
         check: "At least 1 CLO present",
-        rule: (d) => Boolean(d["clo1_id"]),
+        // Matches: clos_0_CLO, clo1_id, clo1_statement, clos_0_statement, …
+        rule: (d) =>
+          hasKeysMatching(d, /clo[s_].*(?:CLO|_id|statement)/i) ||
+          Boolean(d["clo1_id"]),
       },
       {
         id: "has_slt",
         check: "SLT distribution present (not just total)",
-        rule: (d) => Boolean(d["slt_f2f_physical"] || d["slt_lecture"]),
+        // Matches: slt_distribution_0_Activity, slt_f2f_physical, slt_lecture, …
+        rule: (d) =>
+          hasKeysMatching(
+            d,
+            /slt.*(?:physical|lecture|f2f|online|independent|activity)/i,
+          ) ||
+          Boolean(d["slt_f2f_physical"] || d["slt_lecture"]),
       },
       {
         id: "has_findings",
         check: "Compliance findings table is not empty",
-        rule: (d) => Boolean(d["finding1_section"]),
+        // Matches: compliance_findings_0_Section, finding1_section, …
+        rule: (d) =>
+          hasKeysMatching(
+            d,
+            /(?:finding|compliance_finding).*(?:section|issue|severity)/i,
+          ) ||
+          Boolean(d["finding1_section"]),
       },
       {
         id: "no_undefined",

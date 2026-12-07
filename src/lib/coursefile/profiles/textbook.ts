@@ -1,4 +1,5 @@
 import type { StandardProfile } from "../types";
+import { hasKeysMatching, countKeysMatching } from "./check-helpers";
 
 export const textbookProfile: StandardProfile = {
   docType: "textbook",
@@ -40,12 +41,28 @@ export const textbookProfile: StandardProfile = {
       {
         id: "all_14_chapters",
         check: "All 14 chapters present",
-        rule: (d) => Boolean(d["ch1_title"] && d["ch14_title"]),
+        // Matches: chapters_0_TITLE … chapters_13_TITLE, ch1_title … ch14_title
+        rule: (d) => {
+          const chapterCount = countKeysMatching(
+            d,
+            /(?:chapters_\d+_(?:TITLE|title|Title)|ch\d+_title)/i,
+          );
+          if (chapterCount >= 14) return true;
+          return Boolean(
+            (d["ch1_title"] || d["chapters_0_TITLE"]) &&
+            (d["ch14_title"] || d["chapters_13_TITLE"]),
+          );
+        },
       },
       {
         id: "chapters_have_objectives",
         check: "Chapters have learning objectives",
-        rule: (d) => Boolean(d["ch1_obj1"] || d["ch1_objectives"]),
+        // Matches: chapters_0_Learning Objectives, ch1_obj1, ch1_objectives
+        rule: (d) =>
+          hasKeysMatching(
+            d,
+            /chapters?.*(?:objective|learning)|ch\d+_obj/i,
+          ) || Boolean(d["ch1_obj1"] || d["ch1_objectives"]),
       },
       {
         id: "no_undefined",

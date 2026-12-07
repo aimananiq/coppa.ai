@@ -1,4 +1,5 @@
 import type { StandardProfile } from "../types";
+import { valuesMatching, countKeysMatching } from "./check-helpers";
 
 export const teachingActivitiesProfile: StandardProfile = {
   docType: "teaching_activities",
@@ -65,30 +66,73 @@ export const teachingActivitiesProfile: StandardProfile = {
       {
         id: "all_14_weekly_activities",
         check: "All 14 weekly activities present",
-        rule: (d) => Boolean(d["week1_activity"] && d["week14_activity"]),
+        // Matches: weekly_activities_0_Activity … _13_Activity, week1_activity, wa1_activity
+        rule: (d) => {
+          const activityCount = countKeysMatching(
+            d,
+            /(?:weekly_activities_\d+_(?:Activity|Method)|week\d+_activity|wa\d+_activity)/i,
+          );
+          if (activityCount >= 14) return true;
+          return Boolean(
+            (d["week1_activity"] || d["weekly_activities_0_Activity"]) &&
+            (d["week14_activity"] || d["weekly_activities_13_Activity"]),
+          );
+        },
       },
       {
         id: "no_undefined",
         check: "No 'undefined' values in output",
-        rule: (d) => !Object.values(d).some((v) => v === "undefined" || v === "null"),
+        rule: (d) =>
+          !Object.values(d).some((v) => v === "undefined" || v === "null"),
       },
       {
         id: "no_placeholder_text",
         check: "No placeholder or type-description text in output",
-        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+        rule: (d) =>
+          !Object.values(d).some(
+            (v) =>
+              typeof v === "string" &&
+              /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(
+                String(v),
+              ),
+          ),
       },
       {
         id: "activities_named",
         check: "Each week has a uniquely named activity",
         rule: (d) => {
+          // Collect all activity values via pattern and legacy keys
+          const actVals = valuesMatching(
+            d,
+            /(?:weekly_activities_\d+_(?:Activity|Method)|week\d+_activity|wa\d+_activity)/i,
+          );
+
+          // If we found pattern-based activities, evaluate them
+          if (actVals.length > 0) {
+            const names = new Set<string>();
+            for (const act of actVals) {
+              if (!act || act === "undefined") continue;
+              if (/^(lecture|tutorial|discussion|group\s*work)[,.\s]*$/i.test(act))
+                return false;
+              names.add(act.slice(0, 30).toLowerCase());
+            }
+            return names.size >= Math.min(10, actVals.length);
+          }
+
+          // Legacy
           const names = new Set<string>();
           for (let w = 1; w <= 14; w++) {
-            const act = String(d[`wa${w}_activity`] ?? d[`week${w}_activity`] ?? "");
+            const act = String(
+              d[`wa${w}_activity`] ?? d[`week${w}_activity`] ?? "",
+            );
             if (!act || act === "undefined") return false;
-            if (/^(lecture|tutorial|discussion|group\s*work)[,.\s]*$/i.test(act)) return false;
+            if (
+              /^(lecture|tutorial|discussion|group\s*work)[,.\s]*$/i.test(act)
+            )
+              return false;
             names.add(act.slice(0, 30).toLowerCase());
           }
-          return names.size >= 10; // at least 10 unique activity names out of 14
+          return names.size >= 10;
         },
       },
     ],

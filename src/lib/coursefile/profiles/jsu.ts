@@ -1,4 +1,5 @@
 import type { StandardProfile } from "../types";
+import { hasKeysMatching, valuesMatching } from "./check-helpers";
 
 export const jsuProfile: StandardProfile = {
   docType: "jsu",
@@ -70,17 +71,36 @@ export const jsuProfile: StandardProfile = {
       {
         id: "has_matrix",
         check: "Weighted-mark matrix is present",
-        rule: (d) => Boolean(d["matrix_a1_clo1"] || d["weightedMarkMatrix"]),
+        // Matches: weighted_mark_matrix_0_Assessment, matrix_a1_clo1, weightedMarkMatrix, …
+        rule: (d) =>
+          hasKeysMatching(d, /weighted.*mark|matrix.*(?:clo|assess)/i) ||
+          Boolean(d["matrix_a1_clo1"] || d["weightedMarkMatrix"]),
       },
       {
         id: "has_item_mapping",
         check: "Item-level mapping has individual marks",
-        rule: (d) => Boolean(d["a1_q1_clo"] || d["itemMapping"]),
+        // Matches: item_level_mapping_0_Item, a1_q1_clo, itemMapping, …
+        rule: (d) =>
+          hasKeysMatching(d, /item.*(?:mapping|level|_\d)|a\d+[_-](?:q|c)\d+/i) ||
+          Boolean(d["a1_q1_clo"] || d["itemMapping"]),
       },
       {
         id: "weights_sum",
         check: "Assessment weights sum to 100%",
         rule: (d) => {
+          // Try pattern-based keys first: assessment_framework_0_Course Weight, assess1_weight, …
+          const patternWeights = valuesMatching(
+            d,
+            /(?:assess.*_weight|assessment.*(?:weight|course.?weight))/i,
+          )
+            .map((v) => parseFloat(v.replace("%", "")))
+            .filter((n) => !isNaN(n));
+
+          if (patternWeights.length >= 2) {
+            return Math.abs(patternWeights.reduce((a, b) => a + b, 0) - 100) <= 2;
+          }
+
+          // Fall back to legacy keys
           const weights = [
             d["assess1_weight"],
             d["assess2_weight"],
@@ -98,33 +118,78 @@ export const jsuProfile: StandardProfile = {
       {
         id: "no_placeholder_text",
         check: "No placeholder or type-description text in output",
-        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+        rule: (d) =>
+          !Object.values(d).some(
+            (v) =>
+              typeof v === "string" &&
+              /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(
+                String(v),
+              ),
+          ),
       },
       {
         id: "matrix_has_numbers",
         check: "Weighted-mark matrix contains numerical values",
         rule: (d) => {
-          const matrixVal = String(d["weightedMarkMatrix"] ?? d["matrix_a1_clo1"] ?? "");
+          // Check pattern-based matrix keys: weighted_mark_matrix_0_CLO1 Marks, matrix_a1_clo1, …
+          const matrixVals = valuesMatching(
+            d,
+            /weighted.*mark|matrix.*(?:clo|marks?)|_clo\d+\s*marks?/i,
+          );
+          if (matrixVals.length > 0) {
+            return matrixVals.some((v) => /\d/.test(v));
+          }
+
+          // Legacy check
+          const matrixVal = String(
+            d["weightedMarkMatrix"] ?? d["matrix_a1_clo1"] ?? "",
+          );
           if (matrixVal === "undefined" || matrixVal === "") return false;
-          // Check for at least some numbers in matrix-related fields
-          const matrixFields = Object.entries(d).filter(([k]) => k.startsWith("matrix_"));
-          if (matrixFields.length > 0) return matrixFields.some(([, v]) => !isNaN(Number(v)));
-          return matrixVal.length > 10; // at least some content
+          const matrixFields = Object.entries(d).filter(([k]) =>
+            k.startsWith("matrix_"),
+          );
+          if (matrixFields.length > 0)
+            return matrixFields.some(([, v]) => !isNaN(Number(v)));
+          return matrixVal.length > 10;
         },
       },
       {
         id: "item_mapping_has_marks",
         check: "Item-level mapping includes mark allocations",
         rule: (d) => {
-          const mapping = String(d["a1_mapping"] ?? d["itemMapping"] ?? d["a1_q1_marks"] ?? "");
-          // Must contain actual numbers, not just "A1 maps CLO1"
-          return /\d+\s*(marks?|raw|weighted)/i.test(mapping) || Object.keys(d).some(k => /^a\d+_q\d+_marks$/.test(k));
+          // Check pattern-based keys: item_level_mapping_0_Raw Marks, item_level_mapping_0_Weighted Marks, …
+          const mappingVals = valuesMatching(
+            d,
+            /item.*(?:mapping|level).*(?:raw|mark|weight)|a\d+[_-](?:q|c)\d+.*marks?/i,
+          );
+          if (mappingVals.some((v) => /\d/.test(v))) return true;
+
+          // Also check if any item_level_mapping row contains marks
+          const allItemVals = valuesMatching(d, /item.*_\d+_(?:raw|weighted)/i);
+          if (allItemVals.some((v) => /\d/.test(v))) return true;
+
+          // Legacy check
+          const mapping = String(
+            d["a1_mapping"] ?? d["itemMapping"] ?? d["a1_q1_marks"] ?? "",
+          );
+          return (
+            /\d+\s*(marks?|raw|weighted)/i.test(mapping) ||
+            Object.keys(d).some((k) => /^a\d+_q\d+_marks$/.test(k))
+          );
         },
       },
       {
         id: "coverage_has_percentages",
         check: "Coverage analysis includes percentage calculations",
         rule: (d) => {
+          // Pattern-based: coverage_analysis (prose), executive_summary_total_course_marks, …
+          const coverageVals = valuesMatching(
+            d,
+            /coverage|clo.*(?:percent|share|emphasis)/i,
+          );
+          if (coverageVals.some((v) => /\d+(\.\d+)?%/.test(v))) return true;
+
+          // Legacy
           const coverage = String(d["coverageAnalysis"] ?? "");
           return /\d+(\.\d+)?%/.test(coverage);
         },

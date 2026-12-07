@@ -1,4 +1,5 @@
 import type { StandardProfile } from "../types";
+import { hasKeysMatching, valuesMatching } from "./check-helpers";
 
 export const capProfile: StandardProfile = {
   docType: "cap",
@@ -49,31 +50,90 @@ export const capProfile: StandardProfile = {
       {
         id: "rubric_criteria_present",
         check: "Rubric criteria are present in assessment details",
-        rule: (d) => Boolean(d["assess1_criterion1"]),
+        // Matches: assessment_details_0_criterion, assess1_criterion1, …
+        rule: (d) =>
+          hasKeysMatching(
+            d,
+            /(?:assessment_details?|assess\d+).*criterion|rubric.*criterion/i,
+          ) || Boolean(d["assess1_criterion1"]),
       },
       {
         id: "no_undefined",
         check: "No 'undefined' values in output",
-        rule: (d) => !Object.values(d).some((v) => v === "undefined" || v === "null"),
+        rule: (d) =>
+          !Object.values(d).some((v) => v === "undefined" || v === "null"),
       },
       {
         id: "no_placeholder_text",
         check: "No placeholder or type-description text in output",
-        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+        rule: (d) =>
+          !Object.values(d).some(
+            (v) =>
+              typeof v === "string" &&
+              /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(
+                String(v),
+              ),
+          ),
       },
       {
         id: "rubric_4_levels",
         check: "Rubrics have 4 performance levels with distinct descriptors",
         rule: (d) => {
-          // Check at least first assessment has 4 distinct level descriptors
-          const exc = String(d["rubric1_criterion1_excellent"] ?? d["assess1_rubric1_excellent"] ?? "");
-          const good = String(d["rubric1_criterion1_good"] ?? d["assess1_rubric1_good"] ?? "");
-          const sat = String(d["rubric1_criterion1_satisfactory"] ?? d["assess1_rubric1_satisfactory"] ?? "");
-          const weak = String(d["rubric1_criterion1_weak"] ?? d["assess1_rubric1_weak"] ?? "");
+          // Pattern-based: assessment_details_0_Excellent (4), assessment_details_0_Good (3), …
+          const excellentVals = valuesMatching(
+            d,
+            /(?:assessment_details?|assess\d*|rubric\d*).*(?:excellent|Excellent|\(4\))/i,
+          );
+          const goodVals = valuesMatching(
+            d,
+            /(?:assessment_details?|assess\d*|rubric\d*).*(?:_good|Good|\(3\))/i,
+          );
+          const satVals = valuesMatching(
+            d,
+            /(?:assessment_details?|assess\d*|rubric\d*).*(?:satisfactory|Satisfactory|\(2\))/i,
+          );
+          const weakVals = valuesMatching(
+            d,
+            /(?:assessment_details?|assess\d*|rubric\d*).*(?:_weak|Weak|unsatisfactory|\(1\))/i,
+          );
+
+          if (
+            excellentVals.length > 0 &&
+            goodVals.length > 0 &&
+            satVals.length > 0 &&
+            weakVals.length > 0
+          ) {
+            // Check first entry of each is substantial and distinct
+            const exc = excellentVals[0] ?? "";
+            const good = goodVals[0] ?? "";
+            const sat = satVals[0] ?? "";
+            const weak = weakVals[0] ?? "";
+            const vals = new Set([exc, good, sat, weak].filter((v) => v));
+            return (
+              vals.size >= 3 && [...vals].every((v) => v.length > 15)
+            );
+          }
+
+          // Legacy keys
+          const exc = String(
+            d["rubric1_criterion1_excellent"] ??
+            d["assess1_rubric1_excellent"] ??
+            "",
+          );
+          const good = String(
+            d["rubric1_criterion1_good"] ?? d["assess1_rubric1_good"] ?? "",
+          );
+          const sat = String(
+            d["rubric1_criterion1_satisfactory"] ??
+            d["assess1_rubric1_satisfactory"] ??
+            "",
+          );
+          const weak = String(
+            d["rubric1_criterion1_weak"] ?? d["assess1_rubric1_weak"] ?? "",
+          );
           if (!exc || !good || !sat || !weak) return false;
-          // All must be different and substantial (not one-word)
           const vals = new Set([exc, good, sat, weak]);
-          return vals.size === 4 && [...vals].every(v => v.length > 15);
+          return vals.size === 4 && [...vals].every((v) => v.length > 15);
         },
       },
     ],

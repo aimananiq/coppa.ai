@@ -1,4 +1,5 @@
 import type { StandardProfile } from "../types";
+import { hasKeysMatching, valuesMatching } from "./check-helpers";
 
 export const cqiProfile: StandardProfile = {
   docType: "cqi",
@@ -84,35 +85,77 @@ export const cqiProfile: StandardProfile = {
       {
         id: "attainment_table_or_placeholder",
         check: "Attainment table filled or DATA REQUIRED placeholders used",
-        rule: (d) =>
-          Boolean(d["clo1_attainment_rate"]) ||
-          String(d["clo1_attainment_rate"] ?? "").includes("DATA REQUIRED"),
+        // Matches: clo_attainment_0_Attainment Rate (%), clo1_attainment_rate, …
+        rule: (d) => {
+          // Pattern-based: check for attainment rate keys
+          if (hasKeysMatching(d, /clo.*attainment.*(?:rate|Rate|%)/i)) {
+            const vals = valuesMatching(
+              d,
+              /clo.*attainment.*(?:rate|Rate|%)/i,
+            );
+            return vals.some(
+              (v) => v !== "" && v !== "undefined",
+            );
+          }
+          return (
+            Boolean(d["clo1_attainment_rate"]) ||
+            String(d["clo1_attainment_rate"] ?? "").includes("DATA REQUIRED")
+          );
+        },
       },
       {
         id: "no_fabricated_names",
         check: "Student performance table uses IDs only, no student names",
-        rule: (d) => !String(d["studentData"] ?? "").match(/\b[A-Z][a-z]+ [A-Z][a-z]+\b/),
+        rule: (d) => {
+          // Check all student-performance-related keys for full names
+          const studentVals = valuesMatching(
+            d,
+            /student.*(?:performance|id|name)|student_performance/i,
+          );
+          const allStudentText = studentVals.join(" ") + String(d["studentData"] ?? "");
+          return !allStudentText.match(/\b[A-Z][a-z]+ [A-Z][a-z]+\b/);
+        },
       },
       {
         id: "no_undefined",
         check: "No 'undefined' values in output",
-        rule: (d) => !Object.values(d).some((v) => v === "undefined" || v === "null"),
+        rule: (d) =>
+          !Object.values(d).some((v) => v === "undefined" || v === "null"),
       },
       {
         id: "no_placeholder_text",
         check: "No placeholder or type-description text in output",
-        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+        rule: (d) =>
+          !Object.values(d).some(
+            (v) =>
+              typeof v === "string" &&
+              /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(
+                String(v),
+              ),
+          ),
       },
       {
         id: "no_fabricated_data",
         check: "No fabricated student names or marks when data is missing",
         rule: (d) => {
           // If there's no real student data, check that placeholders are used
-          const hasRealData = Boolean(d["student1_name"] && d["student1_a1"]);
+          const hasRealData = Boolean(
+            d["student1_name"] ??
+            hasKeysMatching(d, /student_performance_\d+_Student ID/i),
+          );
           if (!hasRealData) {
-            // Check that the output contains DATA REQUIRED markers
-            const perfSection = String(d["studentPerformance"] ?? d["student_performance"] ?? "");
-            if (perfSection && !perfSection.includes("DATA REQUIRED") && !perfSection.includes("[")) return false;
+            // Check student_performance section uses DATA REQUIRED markers
+            const perfVals = valuesMatching(
+              d,
+              /student.*(?:performance|data)|studentPerformance/i,
+            );
+            const allPerfText = perfVals.join(" ") + String(d["studentPerformance"] ?? d["student_performance"] ?? "");
+            if (
+              allPerfText.length > 20 &&
+              !allPerfText.includes("DATA REQUIRED") &&
+              !allPerfText.includes("[")
+            )
+              return false;
           }
           return true;
         },

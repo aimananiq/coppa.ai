@@ -1,4 +1,5 @@
 import type { StandardProfile } from "../types";
+import { hasKeysMatching, valuesMatching, countKeysMatching } from "./check-helpers";
 
 export const lessonPlanProfile: StandardProfile = {
   docType: "lesson_plan",
@@ -68,12 +69,37 @@ export const lessonPlanProfile: StandardProfile = {
       {
         id: "all_14_weeks",
         check: "All 14 weeks present in weekly plan",
-        rule: (d) => Boolean(d["week1_topic"] && d["week14_topic"]),
+        // Matches: weekly_plan_0_Week … weekly_plan_13_Week, week1_topic … week14_topic
+        rule: (d) => {
+          const weekCount = countKeysMatching(
+            d,
+            /(?:weekly_plan_\d+_(?:Week|Topic)|week\d+_topic)/i,
+          );
+          if (weekCount >= 14) return true;
+          // Legacy: check first and last week keys
+          return Boolean(
+            (d["week1_topic"] || d["weekly_plan_0_Week"]) &&
+            (d["week14_topic"] || d["weekly_plan_13_Week"]),
+          );
+        },
       },
       {
         id: "weights_sum_100",
         check: "Assessment weights sum to 100%",
         rule: (d) => {
+          // Pattern-based: assessment_summary_0_Weight (%), assess1_weight, …
+          const patternWeights = valuesMatching(
+            d,
+            /assess.*(?:_weight|_Weight|summary.*weight)/i,
+          )
+            .map((v) => parseFloat(v.replace("%", "").trim()))
+            .filter((n) => !isNaN(n) && n > 0);
+
+          if (patternWeights.length >= 2) {
+            return Math.abs(patternWeights.reduce((a, b) => a + b, 0) - 100) <= 2;
+          }
+
+          // Legacy
           const weights = [
             d["assess1_weight"],
             d["assess2_weight"],
@@ -87,25 +113,43 @@ export const lessonPlanProfile: StandardProfile = {
       {
         id: "no_undefined",
         check: "No 'undefined' values in output",
-        rule: (d) => !Object.values(d).some((v) => v === "undefined" || v === "null"),
+        rule: (d) =>
+          !Object.values(d).some((v) => v === "undefined" || v === "null"),
       },
       {
         id: "at_least_one_brief",
         check: "At least 1 assessment brief filled",
-        rule: (d) => Boolean(d["brief1_assessment"] && d["brief1_purpose"]),
+        // Matches: assessment_briefs_0_Purpose, brief1_purpose, …
+        rule: (d) =>
+          hasKeysMatching(
+            d,
+            /(?:assessment_briefs?|brief\d+).*(?:purpose|Purpose|assessment)/i,
+          ) || Boolean(d["brief1_assessment"] && d["brief1_purpose"]),
       },
       {
         id: "no_placeholder_text",
         check: "No placeholder or type-description text in output",
-        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+        rule: (d) =>
+          !Object.values(d).some(
+            (v) =>
+              typeof v === "string" &&
+              /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(
+                String(v),
+              ),
+          ),
       },
       {
         id: "activities_specific",
         check: "Weekly activities are specific, not generic",
         rule: (d) => {
-          for (let w = 1; w <= 14; w++) {
-            const act = String(d[`week${w}_activities`] ?? "");
-            if (act && /^(lecture|tutorial|discussion|groupwork)[,.\s]*$/i.test(act)) return false;
+          // Check both legacy week{n}_activities and pattern-based weekly_plan_{n}_Activities
+          const activityVals = valuesMatching(
+            d,
+            /(?:week\d+_activities|weekly_plan_\d+_(?:Activities|Activity))/i,
+          );
+          for (const act of activityVals) {
+            if (act && /^(lecture|tutorial|discussion|groupwork)[,.\s]*$/i.test(act))
+              return false;
           }
           return true;
         },
@@ -114,6 +158,17 @@ export const lessonPlanProfile: StandardProfile = {
         id: "briefs_filled",
         check: "All assessment briefs are filled (not undefined)",
         rule: (d) => {
+          // Pattern-based: assessment_briefs_0_Purpose, assessment_briefs_1_Purpose, …
+          const briefPurposeVals = valuesMatching(
+            d,
+            /(?:assessment_briefs?_\d+_(?:purpose|Purpose)|brief\d+_purpose)/i,
+          );
+          if (briefPurposeVals.length > 0) {
+            return briefPurposeVals.every(
+              (v) => v !== "" && v !== "undefined",
+            );
+          }
+          // Legacy
           for (let b = 1; b <= 4; b++) {
             const purpose = String(d[`brief${b}_purpose`] ?? "");
             if (purpose === "undefined" || purpose === "") return false;
@@ -125,18 +180,44 @@ export const lessonPlanProfile: StandardProfile = {
         id: "rubric_descriptors_distinct",
         check: "Rubric descriptors are distinct per criterion",
         rule: (d) => {
+          // Pattern-based: assessment_briefs_0_criterion_excellent / good / …, brief1_rubric1_excellent
+          const excellentVals = valuesMatching(
+            d,
+            /(?:rubric|criterion).*excellent|brief\d+_rubric\d+_excellent/i,
+          );
+          const goodVals = valuesMatching(
+            d,
+            /(?:rubric|criterion).*(?:_good|_Good)|brief\d+_rubric\d+_good/i,
+          );
+
+          if (excellentVals.length > 0 && goodVals.length > 0) {
+            // All excellent descriptors must be substantial
+            if (excellentVals.some((v) => v.length > 0 && v.length < 10))
+              return false;
+            // Check for duplicate excellent/good pairs
+            const minLen = Math.min(excellentVals.length, goodVals.length);
+            for (let i = 0; i < minLen; i++) {
+              const exc = excellentVals[i] ?? "";
+              const good = goodVals[i] ?? "";
+              if (exc && good && exc === good) return false;
+            }
+            return excellentVals.length > 0;
+          }
+
+          // Legacy
           let foundAny = false;
           for (let b = 1; b <= 4; b++) {
             for (let r = 1; r <= 3; r++) {
               const exc = String(d[`brief${b}_rubric${r}_excellent`] ?? "");
               const good = String(d[`brief${b}_rubric${r}_good`] ?? "");
-              if (!exc && !good) continue; // skip unfilled rubric rows
+              if (!exc && !good) continue;
               foundAny = true;
               if (exc && good && exc === good) return false;
-              if ((exc && exc.length < 10) || (good && good.length < 10)) return false;
+              if ((exc && exc.length < 10) || (good && good.length < 10))
+                return false;
             }
           }
-          return foundAny; // at least one rubric row must exist
+          return foundAny;
         },
       },
     ],
