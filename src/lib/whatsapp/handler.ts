@@ -6,15 +6,7 @@ import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
-import { randomUUID } from "node:crypto";
 import { downloadMedia, sendText, markAsRead, type DocumentInfo, type EvolutionConfig } from "./evolution";
-import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, parseLlmJson, flattenForTemplate } from "./docx-generator";
-import { getFewShotForDocType } from "./few-shot";
-import { extractCourseContext, validateInputCompleteness } from "@/lib/coursefile/extract";
-import { searchAcademicReferences } from "@/lib/coursefile/references";
-import { generateDocument } from "@/lib/coursefile/generate";
-import { getProfile, hasProfile } from "@/lib/coursefile/profiles";
-import type { DocType, AcademicReference } from "@/lib/coursefile/types";
 
 import { log } from "@/lib/log";
 
@@ -155,237 +147,74 @@ export async function handleWhatsAppMessage(
   const institutionContext = [`Institution: ${institution.name}.`, `Channel: WhatsApp. User: ${pushName ?? "Unknown"} (${phone.slice(-4)}).`, sources.block].filter(Boolean).join("\n");
 
   // =========================================================================
-  // 7. DOCUMENT UPLOAD → Standard-driven multi-pass generation pipeline
+  // 7. DOCUMENT UPLOAD → Tenant-aware pipeline with tier limits and progress
   // =========================================================================
   if (documentText && input.document) {
     try {
-      const docContent = documentText.slice(0, 25000);
+      // 1. Get tenant config
+      const { getTenantConfig, createTenantConfig } = await import("@/lib/tenant/config");
+      const { getMonthlyGenerationCount } = await import("@/lib/tenant/events");
+      const { TIER_LIMITS } = await import("@/lib/tenant/types");
 
-      // Step 1: Extract CourseContext via LLM
-      await sendText(config, replyTo, "Document received. Analysing...");
-
-      let provider;
-      try { provider = getLlmProvider(); } catch (err) {
-        log.error("whatsapp.provider_unavailable", { err });
-        await sendText(config, replyTo, "AI service is not configured."); return;
+      let tenantConfig = await getTenantConfig(supabase, institutionId);
+      if (!tenantConfig) {
+        tenantConfig = await createTenantConfig(supabase, institutionId);
       }
 
-      const llmCall = async (system: string, user: string): Promise<string> => {
-        let result = "";
-        for await (const event of provider.streamChat({ system, messages: [{ role: "user", content: user }] })) {
-          if (event.type === "text") result += event.text;
-        }
-        return result;
-      };
+      // 2. Check generation limits
+      const monthlyCount = await getMonthlyGenerationCount(supabase, institutionId);
+      const limits = TIER_LIMITS[tenantConfig.tier];
+      if (limits.maxGenerations !== -1 && monthlyCount >= limits.maxGenerations) {
+        await sendText(config, replyTo,
+          `Generation limit reached (${monthlyCount}/${limits.maxGenerations} this month).\n` +
+          `Upgrade your plan at ${input.appUrl}/workspace/settings/subscription`);
+        return;
+      }
 
-      const ctx = await extractCourseContext(docContent, { llmCall });
-      log.info("whatsapp.course_context_extracted", {
-        code: ctx.course.code, name: ctx.course.name, clos: ctx.clos.length, topics: ctx.topics.length,
+      // 3. Run pipeline
+      const { runPipeline } = await import("@/lib/coursefile/pipeline");
+      const result = await runPipeline({
+        documentText: documentText.slice(0, 25000),
+        tenantConfig,
+        userId: contact!.id,
+        channel: "whatsapp",
+        supabase,
+        onProgress: async (message) => {
+          await sendText(config, replyTo, message);
+        },
       });
 
-      const assessmentList = ctx.assessments.map(a => `${a.name} ${a.weight}%`).join(", ") || "none found";
+      // 4. Send final summary
+      const docList = result.results
+        .map(r => `${r.passed ? "\u2713" : "\u26A0"} ${r.docType}: ${r.score}/100`)
+        .join("\n");
+
       await sendText(config, replyTo,
-        `Extracted: ${ctx.course.code} - ${ctx.course.name} (${ctx.course.credits} credits)\n` +
-        `\u2022 ${ctx.clos.length} CLOs found\n` +
-        `\u2022 ${ctx.topics.length} topics\n` +
-        `\u2022 Assessment: ${assessmentList}`);
+        `COURSEFILE.AI \u2014 COMPLETE\n` +
+        `Course: ${result.courseContext.course.code} \u2014 ${result.courseContext.course.name}\n` +
+        `Quality: avg ${result.avgScore}/100\n` +
+        `Cost: RM${result.costMyr.toFixed(2)}\n` +
+        `Duration: ${(result.durationMs / 1000).toFixed(0)}s\n\n` +
+        docList +
+        (result.driveFolderUrl ? `\n\nGoogle Drive: ${result.driveFolderUrl}` : "") +
+        `\n\nView all: ${input.appUrl}/workspace/coursefiles`);
 
-      // Step 2: Validate input completeness
-      const issues = validateInputCompleteness(ctx);
-      for (const issue of issues) {
-        if (issue.severity === "ask") {
-          log.warn("whatsapp.input_issue_ask", { field: issue.field, message: issue.message });
-          // v2: send to user and wait for reply. For now, log and continue.
-        } else {
-          log.warn("whatsapp.input_issue_warn", { field: issue.field, message: issue.message });
-        }
-      }
-
-      // Step 3: Search academic references
-      await sendText(config, replyTo, "Finding Q1 academic references...");
-      let refs: AcademicReference[] = [];
-      try {
-        refs = await searchAcademicReferences({
-          courseName: ctx.course.name,
-          cloKeywords: ctx.clos.map(c => c.statement.slice(0, 50)),
-        });
-        const q1Count = refs.filter(r => r.quartile === "Q1").length;
-        const q2Count = refs.filter(r => r.quartile === "Q2").length;
-        await sendText(config, replyTo, `Found ${refs.length} papers (${q1Count} Q1, ${q2Count} Q2)`);
-        log.info("whatsapp.references_found", { total: refs.length, q1: q1Count, q2: q2Count });
-      } catch (err) {
-        log.warn("whatsapp.references_search_failed", { err });
-        await sendText(config, replyTo, "Reference search unavailable, continuing without.");
-      }
-
-      // Step 4: Generate each document
-      const appUrl = input.appUrl;
-      const date = new Date().toISOString().slice(0, 10);
-
-      const docTypes: { docType: DocType; label: string; template: string }[] = [
-        { docType: "table4", label: "1. Table 4 Improvement", template: "table4-review-template.docx" },
-        { docType: "textbook", label: "2. Textbook Outline", template: "textbook-template.docx" },
-        { docType: "lesson_plan", label: "3. Lesson Plan & Course Outline", template: "lesson-plan-template.docx" },
-        { docType: "jsu", label: "4. JSU CLO-PLO Analysis", template: "jsu-cloplo-template.docx" },
-        { docType: "cap", label: "5. Course Assessment Plan", template: "cap-template.docx" },
-        { docType: "teaching_activities", label: "6. Teaching Activities", template: "teaching-activities-template.docx" },
-        { docType: "cqi", label: "7. CQI Report", template: "cqi-template.docx" },
-      ];
-
-      const { join } = await import("node:path");
-      const { existsSync } = await import("node:fs");
-      const templateDir = join(process.cwd(), "src/lib/whatsapp/templates");
-      log.info("whatsapp.template_dir", { templateDir, exists: existsSync(templateDir) });
-      const links: string[] = [];
-
-      for (const task of docTypes) {
-        try {
-          await sendText(config, replyTo, `Generating: ${task.label}...`);
-          log.info("whatsapp.gen_start", { docType: task.docType, label: task.label });
-
-          let flatData: Record<string, string>;
-          let qualityScore: number | null = null;
-
-          if (hasProfile(task.docType)) {
-            // --- New standard-driven pipeline ---
-            const profile = getProfile(task.docType);
-            const genResult = await generateDocument(profile, ctx, refs, { llmCall });
-            flatData = genResult.assembled;
-            qualityScore = genResult.validation.score;
-            log.info("whatsapp.gen_done_profile", {
-              docType: task.docType, keys: Object.keys(flatData).length,
-              score: qualityScore, passed: genResult.validation.passed,
-            });
-          } else {
-            // --- Fallback: old single-call approach for doc types without profiles ---
-            const sys = buildSystemPrompt("jebat", {
-              rulesetSummary: summariseRuleset(active.ruleset),
-              institutionContext: institutionContext + "\nOutput ONLY valid JSON. No markdown, no explanation, no code blocks. Do NOT use [TO VERIFY] tags \u2014 fill every field with actual data from the document or a reasonable inference. Never leave any field empty or with placeholder text.",
-            });
-
-            const jsonPrompt = getJsonPromptForDocType(task.docType);
-            const fewShot = getFewShotForDocType(task.docType);
-            const fullPrompt = `Based on this Table 4 document, generate structured data.\n\nDOCUMENT:\n${docContent}${fewShot}\n\n${jsonPrompt}`;
-
-            let result = "";
-            for await (const event of provider.streamChat({ system: sys, messages: [{ role: "user", content: fullPrompt }] })) {
-              if (event.type === "text") result += event.text;
-            }
-
-            const jsonData = parseLlmJson(result);
-            if (!jsonData) {
-              log.error("whatsapp.json_parse_failed", { docType: task.docType, raw: result.slice(0, 300) });
-              links.push(`${task.label}: (JSON parse failed)`); continue;
-            }
-            flatData = flattenForTemplate(jsonData);
-            log.info("whatsapp.gen_done_fallback", { docType: task.docType, keys: Object.keys(flatData).length });
-          }
-
-          // Generate and embed chart images for CQI and JSU documents.
-          const chartImages: Record<string, Buffer> = {};
-          if (task.docType === "cqi" || task.docType === "jsu") {
-            const { buildChartUrl, downloadChartImage } = await import("./charts");
-
-            if (task.docType === "cqi") {
-              const cloLabels: string[] = [];
-              const cloData: number[] = [];
-              for (let i = 1; i <= 4; i++) {
-                const label = flatData[`att_clo${i}_id`] ?? `CLO${i}`;
-                const val = parseFloat(flatData[`att_clo${i}_attainment`] ?? "0");
-                if (label && val) { cloLabels.push(String(label)); cloData.push(val); }
-              }
-              if (cloData.length > 0) {
-                try {
-                  const url = buildChartUrl("bar", { labels: cloLabels, data: cloData, title: "CLO Attainment (%)", benchmark: 65 });
-                  chartImages["chart_clo_attainment"] = await downloadChartImage(url);
-                } catch (err) {
-                  log.warn("whatsapp.chart_download_failed", { chart: "clo_attainment", err });
-                }
-              }
-
-              const distLabels: string[] = [];
-              const distData: number[] = [];
-              for (let i = 1; i <= 4; i++) {
-                const label = flatData[`cqi_clo${i}_id`] ?? `CLO${i}`;
-                const val = parseFloat(flatData[`cqi_clo${i}_coverage`] ?? "0");
-                if (label && val) { distLabels.push(String(label)); distData.push(val); }
-              }
-              if (distData.length > 0) {
-                try {
-                  const url = buildChartUrl("horizontalBar", { labels: distLabels, data: distData, title: "CLO Weighted-Mark Distribution" });
-                  chartImages["chart_clo_distribution"] = await downloadChartImage(url);
-                } catch (err) {
-                  log.warn("whatsapp.chart_download_failed", { chart: "clo_distribution", err });
-                }
-              }
-            }
-          }
-
-          // Fill DOCX template.
-          let docxBuffer: Buffer;
-          try {
-            if (Object.keys(chartImages).length > 0) {
-              const { generateDocxWithImages } = await import("./docx-generator");
-              docxBuffer = await generateDocxWithImages(join(templateDir, task.template), flatData, chartImages);
-            } else {
-              docxBuffer = await generateDocxFromTemplate(join(templateDir, task.template), flatData);
-            }
-          } catch (templateErr) {
-            log.error("whatsapp.template_fill_failed", { err: templateErr, docType: task.docType });
-            links.push(`${task.label}: (template error)`); continue;
-          }
-
-          // Convert DOCX to PDF, fallback to DOCX if LibreOffice unavailable.
-          const pdfBuffer = await convertDocxToPdf(docxBuffer);
-          const fileId = randomUUID().replace(/-/g, "").slice(0, 16);
-          const safeLabel = task.label.replace(/[^a-zA-Z0-9 ]/g, "").replace(/\s+/g, "_");
-          const isPdf = pdfBuffer !== null;
-          const fileName = `${safeLabel}_${date}.${isPdf ? "pdf" : "docx"}`;
-          const fileData = isPdf ? pdfBuffer : docxBuffer;
-          const contentType = isPdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-          const { error: insertErr } = await supabase.from("generated_files" as never).insert({
-            id: fileId, institution_id: institutionId, file_name: fileName,
-            content_type: contentType, data: fileData.toString("base64"),
-          } as never);
-
-          if (insertErr) {
-            log.error("whatsapp.file_insert_failed", { err: insertErr, fileId });
-            links.push(`${task.label}: (save failed)`);
-          } else {
-            const viewParam = isPdf ? "?inline=1" : "";
-            const scoreTag = qualityScore !== null ? ` (${qualityScore}/100)` : "";
-            links.push(`${task.label}${scoreTag}:\n${appUrl}/api/files/${fileId}${viewParam}`);
-            log.info("whatsapp.file_stored", { fileId, fileName, qualityScore });
-          }
-
-          await db.from("whatsapp_messages").insert({
-            conversation_id: conversationId, institution_id: institutionId,
-            role: "assistant", agent_id: "jebat", content: JSON.stringify(flatData).slice(0, 5000),
-            metadata: { fileId, fileName, rulesetId: active.id, qualityScore },
-          });
-
-          if (qualityScore !== null) {
-            await sendText(config, replyTo, `${task.label}: done (${qualityScore}/100)`);
-          }
-        } catch (err) {
-          log.error("whatsapp.gen_task_failed", { err, docType: task.docType, label: task.label });
-          links.push(`${task.label}: (generation failed)`);
-        }
-      }
-
-      // Step 5: Final summary
-      await sendText(config, replyTo,
-        `COURSEFILE.AI - COMPLETE OUTPUT\nDocument: ${input.document.fileName ?? "uploaded file"}\nDate: ${date}\n\n` +
-        links.join("\n\n") + `\n\nAll documents generated as DOCX following IUC/MQA standards.`);
+      // 5. Store messages
+      await db.from("whatsapp_messages").insert({
+        conversation_id: conversationId, institution_id: institutionId,
+        role: "assistant", agent_id: "jarvis",
+        content: `Generated ${result.results.length} documents (avg ${result.avgScore}/100)`,
+        metadata: { eventId: result.eventId, avgScore: result.avgScore },
+      });
 
       await db.from("whatsapp_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
-      log.info("whatsapp.full_generation_complete", { phone: phone.slice(-4), outputs: links.length });
       return;
+
     } catch (err) {
-      log.error("whatsapp.document_generation_crashed", { err });
+      log.error("whatsapp.pipeline_failed", { err });
       try {
-        await sendText(config, replyTo, `Generation error: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}\n\nPlease try again.`);
+        await sendText(config, replyTo,
+          `Generation error: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}\n\nPlease try again.`);
       } catch { /* ignore */ }
       return;
     }
