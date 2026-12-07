@@ -1,3 +1,4 @@
+import { CreditCard, HardDrive, Smartphone } from "lucide-react";
 import { NavLink } from "@/components/app/nav-link";
 import { getT } from "@/lib/i18n/server";
 
@@ -15,6 +16,18 @@ export default async function SettingsLayout({ children }: LayoutProps<"/workspa
           <NavLink href="/workspace/settings/knowledge">{t("settings.knowledge")}</NavLink>
           <NavLink href="/workspace/settings/audit">{t("settings.audit")}</NavLink>
           <NavLink href="/account/security">{t("settings.security")}</NavLink>
+          <NavLink href="/workspace/settings/whatsapp">
+            <Smartphone className="size-3.5" aria-hidden />
+            {t("settings.nav.whatsapp")}
+          </NavLink>
+          <NavLink href="/workspace/settings/drive">
+            <HardDrive className="size-3.5" aria-hidden />
+            {t("settings.nav.drive")}
+          </NavLink>
+          <NavLink href="/workspace/settings/subscription">
+            <CreditCard className="size-3.5" aria-hidden />
+            {t("settings.nav.subscription")}
+          </NavLink>
         </nav>
       </header>
       {children}

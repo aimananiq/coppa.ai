@@ -25,6 +25,9 @@ export const en = {
   "settings.audit": "Audit log",
   "settings.security": "Security",
   "settings.ai": "AI",
+  "settings.nav.whatsapp": "WhatsApp",
+  "settings.nav.drive": "Google Drive",
+  "settings.nav.subscription": "Subscription",
   "landing.eyebrow": "AI Coursefile Generation",
   "landing.title": "Coursefiles generated\nto MQA standard.",
   "landing.lead":
@@ -104,6 +107,9 @@ export const ms = {
   "settings.audit": "Log audit",
   "settings.security": "Keselamatan",
   "settings.ai": "AI",
+  "settings.nav.whatsapp": "WhatsApp",
+  "settings.nav.drive": "Google Drive",
+  "settings.nav.subscription": "Langganan",
   "landing.eyebrow": "Penjana Fail Kursus AI",
   "landing.title": "Fail kursus dijana\nmengikut standard MQA.",
   "landing.lead":
