@@ -2,6 +2,7 @@ import "server-only";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { ExternalLink, FileEdit, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
@@ -31,12 +32,28 @@ type CoursefileDocument = {
   created_at: string;
 };
 
+type GenerationEvent = {
+  id: string;
+  total_tokens: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cost_myr: number | null;
+  duration_ms: number | null;
+  drive_folder_url: string | null;
+};
+
 function qualityBadge(score: number | null) {
   if (score === null) return <span className="text-muted-foreground">—</span>;
   const pct = Math.round(score * 100);
   const variant: "default" | "secondary" | "destructive" =
     pct >= 80 ? "default" : pct >= 60 ? "secondary" : "destructive";
   return <Badge variant={variant}>{pct}%</Badge>;
+}
+
+function formatDuration(ms: number | null): string {
+  if (ms === null) return "—";
+  if (ms < 1000) return `${ms}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
 }
 
 export default async function CoursefileDetailPage({
@@ -71,7 +88,23 @@ export default async function CoursefileDetailPage({
     }>
   );
 
+  // Query generation_events for metadata matching this institution + course.
+  // The table is not in generated types — use `as never` casts.
+  const { data: eventRow } = await (
+    supabase
+      .from("generation_events" as never)
+      .select(
+        "id, total_tokens, input_tokens, output_tokens, cost_myr, duration_ms, drive_folder_url"
+      )
+      .eq("institution_id" as never, membership.institutionId)
+      .eq("course_code" as never, generation.course_code ?? "")
+      .order("started_at" as never, { ascending: false })
+      .limit(1)
+      .maybeSingle() as unknown as Promise<{ data: GenerationEvent | null; error: unknown }>
+  );
+
   const docs = documents ?? [];
+  const event: GenerationEvent | null = eventRow;
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6 p-4 sm:p-8">
@@ -119,6 +152,48 @@ export default async function CoursefileDetailPage({
         <p className="text-xs text-muted-foreground">
           Generated {dateFmt.format(new Date(generation.created_at))}
         </p>
+
+        {/* Generation metadata */}
+        {event && (
+          <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-2 rounded-xl border bg-muted/40 px-4 py-3 text-sm">
+            <div className="flex items-center gap-1.5">
+              <dt className="text-muted-foreground">Tokens</dt>
+              <dd className="font-medium tabular-nums">
+                {event.total_tokens !== null
+                  ? event.total_tokens.toLocaleString()
+                  : "—"}
+              </dd>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <dt className="text-muted-foreground">Cost</dt>
+              <dd className="font-medium tabular-nums">
+                {event.cost_myr !== null
+                  ? `MYR ${event.cost_myr.toFixed(4)}`
+                  : "—"}
+              </dd>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <dt className="text-muted-foreground">Duration</dt>
+              <dd className="font-medium tabular-nums">{formatDuration(event.duration_ms)}</dd>
+            </div>
+            {event.drive_folder_url && (
+              <div className="flex items-center gap-1.5">
+                <dt className="sr-only">Google Drive</dt>
+                <dd>
+                  <a
+                    href={event.drive_folder_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                    View in Drive
+                  </a>
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
       </header>
 
       {docs.length === 0 ? (
@@ -147,26 +222,48 @@ export default async function CoursefileDetailPage({
                     {doc.page_count !== null ? doc.page_count : "—"}
                   </td>
                   <td className="px-4 py-3">
-                    {doc.file_id ? (
-                      <div className="flex flex-wrap gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      {doc.file_id ? (
+                        <>
+                          <Link
+                            href={`/api/files/${doc.file_id}?inline=1`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            Preview
+                          </Link>
+                          <Link
+                            href={`/api/files/${doc.file_id}`}
+                            className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            Download
+                          </Link>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">Not available</span>
+                      )}
+                      {doc.doc_type && (
                         <Link
-                          href={`/api/files/${doc.file_id}?inline=1`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          href={`/workspace/coursefiles/${generation.id}/edit/${doc.doc_type}`}
+                          className="inline-flex items-center gap-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          aria-label={`Edit ${doc.doc_label ?? doc.doc_type}`}
                         >
-                          Preview
+                          <FileEdit aria-hidden="true" className="h-3.5 w-3.5" />
+                          Edit
                         </Link>
-                        <Link
-                          href={`/api/files/${doc.file_id}`}
-                          className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          Download
-                        </Link>
-                      </div>
-                    ) : (
-                      <span className="text-muted-foreground">Not available</span>
-                    )}
+                      )}
+                      <button
+                        type="button"
+                        disabled
+                        aria-label={`Re-generate ${doc.doc_label ?? doc.doc_type ?? "document"}`}
+                        className="inline-flex cursor-not-allowed items-center gap-1 text-muted-foreground opacity-50"
+                        title="Re-generate (coming soon)"
+                      >
+                        <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
+                        Re-generate
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

@@ -1,9 +1,13 @@
 import "server-only";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
+import { getTenantConfig } from "@/lib/tenant/config";
+import { getMonthlyGenerationCount } from "@/lib/tenant/events";
+import { TIER_LIMITS } from "@/lib/tenant/types";
 
 export const metadata: Metadata = { title: "Coursefiles" };
 
@@ -19,12 +23,23 @@ type Generation = {
   created_at: string;
 };
 
-function qualityBadge(score: number | null) {
+/** Returns a coloured percentage span based on task thresholds (90+, 70-89, <70). */
+function qualityDisplay(score: number | null) {
   if (score === null) return null;
   const pct = Math.round(score * 100);
-  const variant: "default" | "secondary" | "destructive" =
-    pct >= 80 ? "default" : pct >= 60 ? "secondary" : "destructive";
-  return <Badge variant={variant}>{pct}%</Badge>;
+  let colorClass: string;
+  if (pct >= 90) {
+    colorClass = "text-green-600 dark:text-green-400";
+  } else if (pct >= 70) {
+    colorClass = "text-amber-500 dark:text-amber-400";
+  } else {
+    colorClass = "text-destructive";
+  }
+  return (
+    <span className={`text-sm font-medium tabular-nums ${colorClass}`} aria-label={`Quality score ${pct}%`}>
+      {pct}%
+    </span>
+  );
 }
 
 function channelBadge(channel: string | null) {
@@ -40,6 +55,16 @@ export default async function CoursefilesPage() {
   const membership = await requireMembership();
   const supabase = await createClient();
 
+  // Fetch tier config and monthly usage in parallel.
+  const [tenantConfig, monthlyCount] = await Promise.all([
+    getTenantConfig(supabase, membership.institutionId),
+    getMonthlyGenerationCount(supabase, membership.institutionId).catch(() => 0),
+  ]);
+
+  const tier = tenantConfig?.tier ?? "free";
+  const limits = TIER_LIMITS[tier];
+  const isUnlimited = limits.maxGenerations === -1;
+
   // Table not yet in generated types — use `as never` casts per project pattern.
   const { data: generations, error } = await (
     supabase
@@ -52,12 +77,40 @@ export default async function CoursefilesPage() {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6 p-4 sm:p-8">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Coursefiles</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          AI-generated course file packages for {membership.institutionName}.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Coursefiles</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            AI-generated course file packages for {membership.institutionName}.
+          </p>
+        </div>
+        <Link
+          href="/workspace/upload"
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Upload aria-hidden="true" className="h-4 w-4" />
+          Upload Table 4
+        </Link>
       </header>
+
+      {/* Tier usage indicator */}
+      <div
+        className="flex items-center justify-between rounded-xl border bg-muted/40 px-4 py-3 text-sm"
+        aria-label="Monthly generation usage"
+      >
+        <span className="text-muted-foreground capitalize">
+          {tier} plan
+        </span>
+        {isUnlimited ? (
+          <span className="font-medium">
+            {monthlyCount} generated this month &mdash; unlimited
+          </span>
+        ) : (
+          <span className="font-medium">
+            {monthlyCount} / {limits.maxGenerations} generations used this month
+          </span>
+        )}
+      </div>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
@@ -66,7 +119,7 @@ export default async function CoursefilesPage() {
       ) : !generations || generations.length === 0 ? (
         <div className="rounded-2xl border bg-card p-8 text-center">
           <p className="text-sm text-muted-foreground">
-            No coursefiles yet. Send a course file request via WhatsApp to generate one.
+            No coursefiles yet. Upload a Table 4 or send a request via WhatsApp to generate one.
           </p>
         </div>
       ) : (
@@ -99,7 +152,7 @@ export default async function CoursefilesPage() {
                       {g.status}
                     </Badge>
                   )}
-                  {qualityBadge(g.quality_score)}
+                  {qualityDisplay(g.quality_score)}
                 </div>
               </Link>
             </li>
