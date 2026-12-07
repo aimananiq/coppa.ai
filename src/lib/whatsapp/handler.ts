@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { buildSystemPrompt, type AgentId } from "@/lib/agents/registry";
+import { buildSystemPrompt } from "@/lib/agents/registry";
 import { routeRequest } from "@/lib/agents/router";
 import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
@@ -10,6 +10,11 @@ import { randomUUID } from "node:crypto";
 import { downloadMedia, sendText, markAsRead, type DocumentInfo, type EvolutionConfig } from "./evolution";
 import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, parseLlmJson, flattenForTemplate } from "./docx-generator";
 import { getFewShotForDocType } from "./few-shot";
+import { extractCourseContext, validateInputCompleteness } from "@/lib/coursefile/extract";
+import { searchAcademicReferences } from "@/lib/coursefile/references";
+import { generateDocument } from "@/lib/coursefile/generate";
+import { getProfile, hasProfile } from "@/lib/coursefile/profiles";
+import type { DocType, AcademicReference } from "@/lib/coursefile/types";
 
 import { log } from "@/lib/log";
 
@@ -124,10 +129,13 @@ export async function handleWhatsAppMessage(
       } else if (mediaMimetype.includes("wordprocessingml") || mediaMimetype === "application/msword") {
         const mammoth = await import("mammoth");
         documentText = (await mammoth.extractRawText({ buffer: Buffer.from(mediaData) })).value;
+      } else if (mediaMimetype.includes("spreadsheetml") || mediaMimetype.includes("ms-excel")) {
+        const { extractXlsxText } = await import("./xlsx-extract");
+        documentText = await extractXlsxText(new Uint8Array(mediaData));
       }
     } catch (err) {
       log.error("whatsapp.document_extract_failed", { err, phone: phone.slice(-4) });
-      await sendText(config, replyTo, "Could not read the document. Please send a valid PDF or DOCX."); return;
+      await sendText(config, replyTo, "Could not read the document. Please send a valid PDF, DOCX, or XLSX."); return;
     }
   }
 
@@ -147,44 +155,14 @@ export async function handleWhatsAppMessage(
   const institutionContext = [`Institution: ${institution.name}.`, `Channel: WhatsApp. User: ${pushName ?? "Unknown"} (${phone.slice(-4)}).`, sources.block].filter(Boolean).join("\n");
 
   // =========================================================================
-  // 7. DOCUMENT UPLOAD → Generate all 8 DOCX outputs using templates
+  // 7. DOCUMENT UPLOAD → Standard-driven multi-pass generation pipeline
   // =========================================================================
   if (documentText && input.document) {
     try {
       const docContent = documentText.slice(0, 25000);
 
-      // Quick check: does the document have enough data to generate outputs?
-      const hasClOs = /CLO\s*1|HPK\s*1|HPP\s*1/i.test(docContent);
-      const hasTopics = /week\s*1|minggu\s*1|1\.0\s|topic/i.test(docContent) || docContent.split("\n").length > 20;
-      const hasCourseInfo = /course\s*(name|code|title)|kod\s*kursus|nama\s*kursus/i.test(docContent);
-
-      if (!hasClOs && !hasTopics) {
-        await sendText(config, replyTo,
-          "I can see your document but it seems to be missing some key information.\n\n" +
-          "For the best results, please upload a Table 4 that includes:\n" +
-          "- Course name and code\n" +
-          "- Course Learning Outcomes (CLOs)\n" +
-          "- Weekly topics\n" +
-          "- Assessment structure\n\n" +
-          "Could you upload a more complete Table 4, or provide the missing details in a message?");
-        return;
-      }
-
-      await sendText(config, replyTo, "Document received. Generating all 7 coursefile outputs. This may take a few minutes.");
-      const appUrl = input.appUrl;
-      const date = new Date().toISOString().slice(0, 10);
-
-      const docTypes: { agentId: AgentId; label: string; template: string; docType: string }[] = [
-        { agentId: "jebat", label: "1. Table 4 (Improvement)", template: "table4-review-template.docx", docType: "table4" },
-        { agentId: "kasturi", label: "2. Textbook / E-Book", template: "textbook-template.docx", docType: "textbook" },
-        { agentId: "kasturi", label: "3. Lesson Plan & Course Outline", template: "lesson-plan-template.docx", docType: "lesson_plan" },
-        // Teaching Notes disabled per instruction — template and code preserved, just not triggered.
-        // { agentId: "kasturi", label: "4. Teaching Notes", template: "teaching-notes-template.docx", docType: "teaching_notes" },
-        { agentId: "lekir", label: "4. JSU, CLO-PLO Analysis", template: "jsu-cloplo-template.docx", docType: "jsu" },
-        { agentId: "bendahara", label: "5. Course Assessment Plan", template: "cap-template.docx", docType: "cap" },
-        { agentId: "lekiu", label: "6. Teaching Activities", template: "teaching-activities-template.docx", docType: "teaching_activities" },
-        { agentId: "tuah", label: "7. CQI Report", template: "cqi-template.docx", docType: "cqi" },
-      ];
+      // Step 1: Extract CourseContext via LLM
+      await sendText(config, replyTo, "Document received. Analysing...");
 
       let provider;
       try { provider = getLlmProvider(); } catch (err) {
@@ -192,9 +170,70 @@ export async function handleWhatsAppMessage(
         await sendText(config, replyTo, "AI service is not configured."); return;
       }
 
+      const llmCall = async (system: string, user: string): Promise<string> => {
+        let result = "";
+        for await (const event of provider.streamChat({ system, messages: [{ role: "user", content: user }] })) {
+          if (event.type === "text") result += event.text;
+        }
+        return result;
+      };
+
+      const ctx = await extractCourseContext(docContent, { llmCall });
+      log.info("whatsapp.course_context_extracted", {
+        code: ctx.course.code, name: ctx.course.name, clos: ctx.clos.length, topics: ctx.topics.length,
+      });
+
+      const assessmentList = ctx.assessments.map(a => `${a.name} ${a.weight}%`).join(", ") || "none found";
+      await sendText(config, replyTo,
+        `Extracted: ${ctx.course.code} - ${ctx.course.name} (${ctx.course.credits} credits)\n` +
+        `\u2022 ${ctx.clos.length} CLOs found\n` +
+        `\u2022 ${ctx.topics.length} topics\n` +
+        `\u2022 Assessment: ${assessmentList}`);
+
+      // Step 2: Validate input completeness
+      const issues = validateInputCompleteness(ctx);
+      for (const issue of issues) {
+        if (issue.severity === "ask") {
+          log.warn("whatsapp.input_issue_ask", { field: issue.field, message: issue.message });
+          // v2: send to user and wait for reply. For now, log and continue.
+        } else {
+          log.warn("whatsapp.input_issue_warn", { field: issue.field, message: issue.message });
+        }
+      }
+
+      // Step 3: Search academic references
+      await sendText(config, replyTo, "Finding Q1 academic references...");
+      let refs: AcademicReference[] = [];
+      try {
+        refs = await searchAcademicReferences({
+          courseName: ctx.course.name,
+          cloKeywords: ctx.clos.map(c => c.statement.slice(0, 50)),
+        });
+        const q1Count = refs.filter(r => r.quartile === "Q1").length;
+        const q2Count = refs.filter(r => r.quartile === "Q2").length;
+        await sendText(config, replyTo, `Found ${refs.length} papers (${q1Count} Q1, ${q2Count} Q2)`);
+        log.info("whatsapp.references_found", { total: refs.length, q1: q1Count, q2: q2Count });
+      } catch (err) {
+        log.warn("whatsapp.references_search_failed", { err });
+        await sendText(config, replyTo, "Reference search unavailable, continuing without.");
+      }
+
+      // Step 4: Generate each document
+      const appUrl = input.appUrl;
+      const date = new Date().toISOString().slice(0, 10);
+
+      const docTypes: { docType: DocType; label: string; template: string }[] = [
+        { docType: "table4", label: "1. Table 4 Improvement", template: "table4-review-template.docx" },
+        { docType: "textbook", label: "2. Textbook Outline", template: "textbook-template.docx" },
+        { docType: "lesson_plan", label: "3. Lesson Plan & Course Outline", template: "lesson-plan-template.docx" },
+        { docType: "jsu", label: "4. JSU CLO-PLO Analysis", template: "jsu-cloplo-template.docx" },
+        { docType: "cap", label: "5. Course Assessment Plan", template: "cap-template.docx" },
+        { docType: "teaching_activities", label: "6. Teaching Activities", template: "teaching-activities-template.docx" },
+        { docType: "cqi", label: "7. CQI Report", template: "cqi-template.docx" },
+      ];
+
       const { join } = await import("node:path");
       const { existsSync } = await import("node:fs");
-      // Templates dir is copied into Docker image at this path.
       const templateDir = join(process.cwd(), "src/lib/whatsapp/templates");
       log.info("whatsapp.template_dir", { templateDir, exists: existsSync(templateDir) });
       const links: string[] = [];
@@ -202,34 +241,45 @@ export async function handleWhatsAppMessage(
       for (const task of docTypes) {
         try {
           await sendText(config, replyTo, `Generating: ${task.label}...`);
-          log.info("whatsapp.agent_start", { agent: task.agentId, label: task.label });
+          log.info("whatsapp.gen_start", { docType: task.docType, label: task.label });
 
-          // Build system prompt — tell agent to output JSON only, no TO VERIFY tags.
-          const sys = buildSystemPrompt(task.agentId, {
-            rulesetSummary: summariseRuleset(active.ruleset),
-            institutionContext: institutionContext + "\nOutput ONLY valid JSON. No markdown, no explanation, no code blocks. Do NOT use [TO VERIFY] tags — fill every field with actual data from the document or a reasonable inference. Never leave any field empty or with placeholder text.",
-          });
+          let flatData: Record<string, string>;
+          let qualityScore: number | null = null;
 
-          const jsonPrompt = getJsonPromptForDocType(task.docType);
-          const fewShot = getFewShotForDocType(task.docType);
-          const fullPrompt = `Based on this Table 4 document, generate structured data.\n\nDOCUMENT:\n${docContent}${fewShot}\n\n${jsonPrompt}`;
+          if (hasProfile(task.docType)) {
+            // --- New standard-driven pipeline ---
+            const profile = getProfile(task.docType);
+            const genResult = await generateDocument(profile, ctx, refs, { llmCall });
+            flatData = genResult.assembled;
+            qualityScore = genResult.validation.score;
+            log.info("whatsapp.gen_done_profile", {
+              docType: task.docType, keys: Object.keys(flatData).length,
+              score: qualityScore, passed: genResult.validation.passed,
+            });
+          } else {
+            // --- Fallback: old single-call approach for doc types without profiles ---
+            const sys = buildSystemPrompt("jebat", {
+              rulesetSummary: summariseRuleset(active.ruleset),
+              institutionContext: institutionContext + "\nOutput ONLY valid JSON. No markdown, no explanation, no code blocks. Do NOT use [TO VERIFY] tags \u2014 fill every field with actual data from the document or a reasonable inference. Never leave any field empty or with placeholder text.",
+            });
 
-          let result = "";
-          for await (const event of provider.streamChat({ system: sys, messages: [{ role: "user", content: fullPrompt }] })) {
-            if (event.type === "text") result += event.text;
+            const jsonPrompt = getJsonPromptForDocType(task.docType);
+            const fewShot = getFewShotForDocType(task.docType);
+            const fullPrompt = `Based on this Table 4 document, generate structured data.\n\nDOCUMENT:\n${docContent}${fewShot}\n\n${jsonPrompt}`;
+
+            let result = "";
+            for await (const event of provider.streamChat({ system: sys, messages: [{ role: "user", content: fullPrompt }] })) {
+              if (event.type === "text") result += event.text;
+            }
+
+            const jsonData = parseLlmJson(result);
+            if (!jsonData) {
+              log.error("whatsapp.json_parse_failed", { docType: task.docType, raw: result.slice(0, 300) });
+              links.push(`${task.label}: (JSON parse failed)`); continue;
+            }
+            flatData = flattenForTemplate(jsonData);
+            log.info("whatsapp.gen_done_fallback", { docType: task.docType, keys: Object.keys(flatData).length });
           }
-          log.info("whatsapp.agent_done", { agent: task.agentId, label: task.label, len: result.length });
-
-          // Parse JSON.
-          const jsonData = parseLlmJson(result);
-          if (!jsonData) {
-            log.error("whatsapp.json_parse_failed", { agent: task.agentId, raw: result.slice(0, 300) });
-            links.push(`${task.label}: (JSON parse failed)`); continue;
-          }
-
-          // Flatten nested JSON into flat keys for template placeholders.
-          const flatData = flattenForTemplate(jsonData);
-          log.info("whatsapp.template_data", { agent: task.agentId, keys: Object.keys(flatData).length });
 
           // Generate and embed chart images for CQI and JSU documents.
           const chartImages: Record<string, Buffer> = {};
@@ -237,7 +287,6 @@ export async function handleWhatsAppMessage(
             const { buildChartUrl, downloadChartImage } = await import("./charts");
 
             if (task.docType === "cqi") {
-              // CLO Attainment chart
               const cloLabels: string[] = [];
               const cloData: number[] = [];
               for (let i = 1; i <= 4; i++) {
@@ -254,7 +303,6 @@ export async function handleWhatsAppMessage(
                 }
               }
 
-              // CLO Distribution chart
               const distLabels: string[] = [];
               const distData: number[] = [];
               for (let i = 1; i <= 4; i++) {
@@ -283,7 +331,7 @@ export async function handleWhatsAppMessage(
               docxBuffer = await generateDocxFromTemplate(join(templateDir, task.template), flatData);
             }
           } catch (templateErr) {
-            log.error("whatsapp.template_fill_failed", { err: templateErr, agent: task.agentId });
+            log.error("whatsapp.template_fill_failed", { err: templateErr, docType: task.docType });
             links.push(`${task.label}: (template error)`); continue;
           }
 
@@ -306,21 +354,27 @@ export async function handleWhatsAppMessage(
             links.push(`${task.label}: (save failed)`);
           } else {
             const viewParam = isPdf ? "?inline=1" : "";
-            links.push(`${task.label}:\n${appUrl}/api/files/${fileId}${viewParam}`);
-            log.info("whatsapp.file_stored", { fileId, fileName });
+            const scoreTag = qualityScore !== null ? ` (${qualityScore}/100)` : "";
+            links.push(`${task.label}${scoreTag}:\n${appUrl}/api/files/${fileId}${viewParam}`);
+            log.info("whatsapp.file_stored", { fileId, fileName, qualityScore });
           }
 
           await db.from("whatsapp_messages").insert({
             conversation_id: conversationId, institution_id: institutionId,
-            role: "assistant", agent_id: task.agentId, content: JSON.stringify(jsonData).slice(0, 5000),
-            metadata: { fileId, fileName, rulesetId: active.id },
+            role: "assistant", agent_id: "jebat", content: JSON.stringify(flatData).slice(0, 5000),
+            metadata: { fileId, fileName, rulesetId: active.id, qualityScore },
           });
+
+          if (qualityScore !== null) {
+            await sendText(config, replyTo, `${task.label}: done (${qualityScore}/100)`);
+          }
         } catch (err) {
-          log.error("whatsapp.agent_task_failed", { err, agent: task.agentId, label: task.label });
+          log.error("whatsapp.gen_task_failed", { err, docType: task.docType, label: task.label });
           links.push(`${task.label}: (generation failed)`);
         }
       }
 
+      // Step 5: Final summary
       await sendText(config, replyTo,
         `COURSEFILE.AI - COMPLETE OUTPUT\nDocument: ${input.document.fileName ?? "uploaded file"}\nDate: ${date}\n\n` +
         links.join("\n\n") + `\n\nAll documents generated as DOCX following IUC/MQA standards.`);
