@@ -1,0 +1,449 @@
+import "server-only";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CourseContext, AcademicReference, DocType } from "./types";
+import type { BotResult } from "@/lib/hermes/types";
+import type { TenantConfig } from "@/lib/tenant/types";
+import { TIER_LIMITS } from "@/lib/tenant/types";
+import {
+  extractCourseContext,
+  validateInputCompleteness,
+  type InputIssue,
+} from "./extract";
+import { searchAcademicReferences } from "./references";
+import { generateWithScoringLoop } from "./scoring";
+import {
+  startGenerationEvent,
+  updateGenerationEvent,
+} from "@/lib/tenant/events";
+import { DriveManager } from "@/lib/google/drive";
+import {
+  generateDocxFromTemplate,
+  convertDocxToPdf,
+} from "@/lib/whatsapp/docx-generator";
+import { log } from "@/lib/log";
+import { join } from "node:path";
+
+// ---------------------------------------------------------------------------
+// Public types
+// ---------------------------------------------------------------------------
+
+export interface PipelineInput {
+  documentText: string;
+  tenantConfig: TenantConfig;
+  userId: string;
+  channel: "whatsapp" | "web";
+  supabase: SupabaseClient;
+  onProgress?: (message: string) => Promise<void>;
+}
+
+export interface PipelineResult {
+  eventId: string;
+  courseContext: CourseContext;
+  issues: InputIssue[];
+  refs: AcademicReference[];
+  results: BotResult[];
+  avgScore: number;
+  driveFolderUrl: string | null;
+  totalTokens: number;
+  costMyr: number;
+  durationMs: number;
+}
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
+const DOC_TYPES: Array<{ docType: DocType; label: string; template: string }> =
+  [
+    {
+      docType: "table4",
+      label: "1. Table 4 Improvement",
+      template: "table4-review-template.docx",
+    },
+    {
+      docType: "textbook",
+      label: "2. Textbook Outline",
+      template: "textbook-template.docx",
+    },
+    {
+      docType: "lesson_plan",
+      label: "3. Lesson Plan",
+      template: "lesson-plan-template.docx",
+    },
+    {
+      docType: "jsu",
+      label: "4. JSU CLO-PLO Analysis",
+      template: "jsu-cloplo-template.docx",
+    },
+    {
+      docType: "cap",
+      label: "5. Course Assessment Plan",
+      template: "cap-template.docx",
+    },
+    {
+      docType: "teaching_activities",
+      label: "6. Teaching Activities",
+      template: "teaching-activities-template.docx",
+    },
+    {
+      docType: "cqi",
+      label: "7. CQI Report",
+      template: "cqi-template.docx",
+    },
+  ];
+
+const TEMPLATE_DIR = join(
+  process.cwd(),
+  "src",
+  "lib",
+  "whatsapp",
+  "templates",
+);
+
+// OpenRouter cost per million tokens (approximate for deepseek models)
+const COST_PER_MILLION_INPUT = 0.14; // USD
+const COST_PER_MILLION_OUTPUT = 0.28; // USD
+const USD_TO_MYR = 4.7;
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function resolveApiKey(tenant: TenantConfig): string {
+  if (tenant.aiProvider === "byok" && tenant.aiApiKey) {
+    return tenant.aiApiKey;
+  }
+  const envKey = process.env.ANTHROPIC_API_KEY ?? process.env.OPENROUTER_API_KEY;
+  if (!envKey) {
+    throw new Error("No AI API key configured (tenant BYOK or environment)");
+  }
+  return envKey;
+}
+
+function resolveModel(): string {
+  return process.env.COPPA_AI_MODEL ?? "deepseek/deepseek-v4.1-flash-1017";
+}
+
+function createLlmCall(
+  apiKey: string,
+  model: string,
+): (system: string, user: string) => Promise<string> {
+  return async (system: string, user: string): Promise<string> => {
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://coppa.ai",
+        "X-Title": "COPPA.ai",
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        temperature: 0.3,
+        max_tokens: 8192,
+      }),
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`OpenRouter API error (${res.status}): ${text}`);
+    }
+
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) {
+      throw new Error("Empty response from OpenRouter API");
+    }
+    return content;
+  };
+}
+
+function estimateCost(
+  inputTokens: number,
+  outputTokens: number,
+): { costUsd: number; costMyr: number } {
+  const costUsd =
+    (inputTokens / 1_000_000) * COST_PER_MILLION_INPUT +
+    (outputTokens / 1_000_000) * COST_PER_MILLION_OUTPUT;
+  return { costUsd, costMyr: costUsd * USD_TO_MYR };
+}
+
+// ---------------------------------------------------------------------------
+// runPipeline
+// ---------------------------------------------------------------------------
+
+export async function runPipeline(
+  input: PipelineInput,
+): Promise<PipelineResult> {
+  const startTime = Date.now();
+  const { documentText, tenantConfig, userId, channel, supabase, onProgress } =
+    input;
+  const progress = onProgress ?? (() => Promise.resolve());
+  const tierLimits = TIER_LIMITS[tenantConfig.tier];
+
+  // 1. Resolve API key and model
+  const apiKey = resolveApiKey(tenantConfig);
+  const model = resolveModel();
+
+  // 2. Create LLM call function
+  const llmCall = createLlmCall(apiKey, model);
+
+  // 3. Extract course context
+  await progress("Extracting course information from document...");
+  const courseContext = await extractCourseContext(documentText, { llmCall });
+
+  // 4. Start generation event
+  const eventId = await startGenerationEvent(supabase, {
+    institutionId: tenantConfig.institutionId,
+    userId,
+    courseCode: courseContext.course.code,
+    courseName: courseContext.course.name,
+    channel,
+    model,
+  });
+
+  log.info("pipeline: generation event started", {
+    eventId,
+    courseCode: courseContext.course.code,
+  });
+
+  try {
+    // 5. Report extracted summary
+    await progress(
+      `Extracted: ${courseContext.course.code} - ${courseContext.course.name} ` +
+        `(${courseContext.clos.length} CLOs, ${courseContext.topics.length} topics)`,
+    );
+
+    // 6. Validate input completeness
+    const issues = validateInputCompleteness(courseContext);
+    if (issues.length > 0) {
+      const issueMessages = issues.map(
+        (i) => `[${i.severity.toUpperCase()}] ${i.field}: ${i.message}`,
+      );
+      await progress(
+        `Input validation: ${issues.length} issue(s) found.\n${issueMessages.join("\n")}`,
+      );
+    }
+
+    // 7. Search academic references
+    await progress("Searching academic references (OpenAlex)...");
+    const cloKeywords = courseContext.clos.map((c) => c.statement.split(" ").slice(0, 3).join(" "));
+    let refs: AcademicReference[] = [];
+    try {
+      const allRefs = await searchAcademicReferences({
+        courseName: courseContext.course.name,
+        cloKeywords,
+      });
+      refs = allRefs.slice(0, tierLimits.maxRefs);
+      await progress(`Found ${refs.length} academic reference(s).`);
+    } catch (err) {
+      log.warn("pipeline: OpenAlex search failed, continuing without references", {
+        err: err instanceof Error ? err : new Error(String(err)),
+      });
+      await progress("Reference search failed; continuing without external references.");
+    }
+
+    // 8. Update event status to "generating"
+    await updateGenerationEvent(supabase, eventId, { status: "generating" });
+
+    // 9. Generate documents with scoring loop
+    const results: BotResult[] = [];
+    let totalInputTokens = 0;
+    let totalOutputTokens = 0;
+    let totalRetries = 0;
+
+    for (const { docType, label } of DOC_TYPES) {
+      await progress(`Generating ${label}...`);
+      try {
+        const scoringResult = await generateWithScoringLoop(
+          docType,
+          courseContext,
+          refs,
+          {
+            llmCall,
+            maxRetries: tierLimits.maxRetries,
+            qualityTarget: tierLimits.qualityTarget,
+          },
+        );
+
+        // Estimate token usage (approximation based on content size)
+        const contentSize = JSON.stringify(scoringResult.assembled).length;
+        const estInputTokens = Math.ceil(contentSize * 0.5);
+        const estOutputTokens = Math.ceil(contentSize * 0.3);
+
+        const botResult: BotResult = {
+          docType,
+          assembled: scoringResult.assembled,
+          score: scoringResult.validation.score,
+          passed: scoringResult.validation.passed,
+          retriesUsed: scoringResult.retriesUsed,
+          inputTokens: estInputTokens,
+          outputTokens: estOutputTokens,
+          failures: scoringResult.validation.failures,
+        };
+
+        results.push(botResult);
+        totalInputTokens += estInputTokens;
+        totalOutputTokens += estOutputTokens;
+        totalRetries += scoringResult.retriesUsed;
+
+        await progress(
+          `${label}: score ${scoringResult.validation.score}/100` +
+            (scoringResult.retriesUsed > 0
+              ? ` (${scoringResult.retriesUsed} retries)`
+              : ""),
+        );
+      } catch (err) {
+        log.error("pipeline: document generation failed", {
+          docType,
+          err: err instanceof Error ? err : new Error(String(err)),
+        });
+        await progress(`${label}: generation failed, skipping.`);
+      }
+    }
+
+    // 10. Generate PDFs from templates
+    await progress("Generating PDF documents...");
+    const pdfBuffers: Array<{ docType: DocType; label: string; buffer: Buffer }> = [];
+
+    for (const { docType, label, template } of DOC_TYPES) {
+      const result = results.find((r) => r.docType === docType);
+      if (!result) continue;
+
+      try {
+        const templatePath = join(TEMPLATE_DIR, template);
+        const docxBuffer = await generateDocxFromTemplate(
+          templatePath,
+          result.assembled as Record<string, unknown>,
+        );
+        const pdfBuffer = await convertDocxToPdf(docxBuffer);
+        if (pdfBuffer) {
+          pdfBuffers.push({ docType, label, buffer: pdfBuffer });
+        } else {
+          log.warn("pipeline: PDF conversion returned null, skipping upload", {
+            docType,
+          });
+        }
+      } catch (err) {
+        log.error("pipeline: PDF generation failed", {
+          docType,
+          err: err instanceof Error ? err : new Error(String(err)),
+        });
+      }
+    }
+
+    // 11. Upload to Google Drive if connected
+    let driveFolderUrl: string | null = null;
+
+    if (
+      tenantConfig.googleDriveConnected &&
+      tenantConfig.googleDriveToken &&
+      tenantConfig.googleDriveFolderId &&
+      pdfBuffers.length > 0
+    ) {
+      await progress("Uploading to Google Drive...");
+      try {
+        const drive = new DriveManager(tenantConfig.googleDriveToken);
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const folder = await drive.createCourseFolder(
+          tenantConfig.googleDriveFolderId,
+          courseContext.course.code,
+          dateStr,
+        );
+        driveFolderUrl = folder.webViewLink;
+
+        for (const { docType, buffer } of pdfBuffers) {
+          const fileName = `${courseContext.course.code}_${docType}.pdf`;
+          await drive.uploadPdf(fileName, buffer, folder.id);
+        }
+
+        await progress(`Uploaded ${pdfBuffers.length} PDF(s) to Google Drive.`);
+      } catch (err) {
+        log.error("pipeline: Google Drive upload failed", {
+          err: err instanceof Error ? err : new Error(String(err)),
+        });
+        await progress("Google Drive upload failed; documents generated locally.");
+        driveFolderUrl = null;
+      }
+    }
+
+    // 12. Compute final metrics
+    const durationMs = Date.now() - startTime;
+    const totalTokens = totalInputTokens + totalOutputTokens;
+    const { costUsd, costMyr } = estimateCost(totalInputTokens, totalOutputTokens);
+    const avgScore =
+      results.length > 0
+        ? Math.round(
+            results.reduce((sum, r) => sum + r.score, 0) / results.length,
+          )
+        : 0;
+
+    // 13. Complete generation event
+    await updateGenerationEvent(supabase, eventId, {
+      status: "completed",
+      documentsGenerated: results.length,
+      avgQualityScore: avgScore,
+      retriesUsed: totalRetries,
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+      totalTokens,
+      costUsd,
+      costMyr,
+      durationMs,
+      driveFolderUrl,
+      completedAt: new Date().toISOString(),
+    });
+
+    log.info("pipeline: generation completed", {
+      eventId,
+      documents: results.length,
+      avgScore,
+      durationMs,
+    });
+
+    await progress(
+      `Generation complete: ${results.length} documents, avg score ${avgScore}/100, ${(durationMs / 1000).toFixed(1)}s`,
+    );
+
+    return {
+      eventId,
+      courseContext,
+      issues,
+      refs,
+      results,
+      avgScore,
+      driveFolderUrl,
+      totalTokens,
+      costMyr,
+      durationMs,
+    };
+  } catch (err) {
+    // Mark the event as failed
+    const durationMs = Date.now() - startTime;
+    try {
+      await updateGenerationEvent(supabase, eventId, {
+        status: "failed",
+        durationMs,
+        completedAt: new Date().toISOString(),
+      });
+    } catch (updateErr) {
+      log.error("pipeline: failed to update event status to failed", {
+        err: updateErr instanceof Error ? updateErr : new Error(String(updateErr)),
+      });
+    }
+
+    log.error("pipeline: fatal error", {
+      eventId,
+      err: err instanceof Error ? err : new Error(String(err)),
+    });
+
+    throw err;
+  }
+}
