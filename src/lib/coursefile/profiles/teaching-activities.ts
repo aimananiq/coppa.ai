@@ -72,6 +72,25 @@ export const teachingActivitiesProfile: StandardProfile = {
         check: "No 'undefined' values in output",
         rule: (d) => !Object.values(d).some((v) => v === "undefined" || v === "null"),
       },
+      {
+        id: "no_placeholder_text",
+        check: "No placeholder or type-description text in output",
+        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+      },
+      {
+        id: "activities_named",
+        check: "Each week has a uniquely named activity",
+        rule: (d) => {
+          const names = new Set<string>();
+          for (let w = 1; w <= 14; w++) {
+            const act = String(d[`wa${w}_activity`] ?? d[`week${w}_activity`] ?? "");
+            if (!act || act === "undefined") return false;
+            if (/^(lecture|tutorial|discussion|group\s*work)[,.\s]*$/i.test(act)) return false;
+            names.add(act.slice(0, 30).toLowerCase());
+          }
+          return names.size >= 10; // at least 10 unique activity names out of 14
+        },
+      },
     ],
     quality: [
       {

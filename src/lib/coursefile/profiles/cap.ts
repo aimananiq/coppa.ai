@@ -56,6 +56,26 @@ export const capProfile: StandardProfile = {
         check: "No 'undefined' values in output",
         rule: (d) => !Object.values(d).some((v) => v === "undefined" || v === "null"),
       },
+      {
+        id: "no_placeholder_text",
+        check: "No placeholder or type-description text in output",
+        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+      },
+      {
+        id: "rubric_4_levels",
+        check: "Rubrics have 4 performance levels with distinct descriptors",
+        rule: (d) => {
+          // Check at least first assessment has 4 distinct level descriptors
+          const exc = String(d["rubric1_criterion1_excellent"] ?? d["assess1_rubric1_excellent"] ?? "");
+          const good = String(d["rubric1_criterion1_good"] ?? d["assess1_rubric1_good"] ?? "");
+          const sat = String(d["rubric1_criterion1_satisfactory"] ?? d["assess1_rubric1_satisfactory"] ?? "");
+          const weak = String(d["rubric1_criterion1_weak"] ?? d["assess1_rubric1_weak"] ?? "");
+          if (!exc || !good || !sat || !weak) return false;
+          // All must be different and substantial (not one-word)
+          const vals = new Set([exc, good, sat, weak]);
+          return vals.size === 4 && [...vals].every(v => v.length > 15);
+        },
+      },
     ],
     quality: [
       {

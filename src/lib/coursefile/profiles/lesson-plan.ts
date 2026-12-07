@@ -94,6 +94,48 @@ export const lessonPlanProfile: StandardProfile = {
         check: "At least 1 assessment brief filled",
         rule: (d) => Boolean(d["brief1_assessment"] && d["brief1_purpose"]),
       },
+      {
+        id: "no_placeholder_text",
+        check: "No placeholder or type-description text in output",
+        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+      },
+      {
+        id: "activities_specific",
+        check: "Weekly activities are specific, not generic",
+        rule: (d) => {
+          for (let w = 1; w <= 14; w++) {
+            const act = String(d[`week${w}_activities`] ?? "");
+            if (act && /^(lecture|tutorial|discussion|groupwork)[,.\s]*$/i.test(act)) return false;
+          }
+          return true;
+        },
+      },
+      {
+        id: "briefs_filled",
+        check: "All assessment briefs are filled (not undefined)",
+        rule: (d) => {
+          for (let b = 1; b <= 4; b++) {
+            const purpose = String(d[`brief${b}_purpose`] ?? "");
+            if (purpose === "undefined" || purpose === "") return false;
+          }
+          return true;
+        },
+      },
+      {
+        id: "rubric_descriptors_distinct",
+        check: "Rubric descriptors are distinct per criterion",
+        rule: (d) => {
+          for (let b = 1; b <= 4; b++) {
+            for (let r = 1; r <= 3; r++) {
+              const exc = String(d[`brief${b}_rubric${r}_excellent`] ?? "");
+              const good = String(d[`brief${b}_rubric${r}_good`] ?? "");
+              if (exc && good && exc === good) return false;
+              if (exc.length < 10 || good.length < 10) return false; // one-word descriptors
+            }
+          }
+          return true;
+        },
+      },
     ],
     quality: [
       {

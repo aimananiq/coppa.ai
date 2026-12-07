@@ -95,6 +95,40 @@ export const jsuProfile: StandardProfile = {
         check: "No 'undefined' values",
         rule: (d) => !Object.values(d).some((v) => v === "undefined"),
       },
+      {
+        id: "no_placeholder_text",
+        check: "No placeholder or type-description text in output",
+        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+      },
+      {
+        id: "matrix_has_numbers",
+        check: "Weighted-mark matrix contains numerical values",
+        rule: (d) => {
+          const matrixVal = String(d["weightedMarkMatrix"] ?? d["matrix_a1_clo1"] ?? "");
+          if (matrixVal === "undefined" || matrixVal === "") return false;
+          // Check for at least some numbers in matrix-related fields
+          const matrixFields = Object.entries(d).filter(([k]) => k.startsWith("matrix_"));
+          if (matrixFields.length > 0) return matrixFields.some(([, v]) => !isNaN(Number(v)));
+          return matrixVal.length > 10; // at least some content
+        },
+      },
+      {
+        id: "item_mapping_has_marks",
+        check: "Item-level mapping includes mark allocations",
+        rule: (d) => {
+          const mapping = String(d["a1_mapping"] ?? d["itemMapping"] ?? d["a1_q1_marks"] ?? "");
+          // Must contain actual numbers, not just "A1 maps CLO1"
+          return /\d+\s*(marks?|raw|weighted)/i.test(mapping) || Object.keys(d).some(k => /^a\d+_q\d+_marks$/.test(k));
+        },
+      },
+      {
+        id: "coverage_has_percentages",
+        check: "Coverage analysis includes percentage calculations",
+        rule: (d) => {
+          const coverage = String(d["coverageAnalysis"] ?? "");
+          return /\d+(\.\d+)?%/.test(coverage);
+        },
+      },
     ],
     quality: [
       {

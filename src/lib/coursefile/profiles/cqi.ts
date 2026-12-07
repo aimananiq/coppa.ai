@@ -98,6 +98,25 @@ export const cqiProfile: StandardProfile = {
         check: "No 'undefined' values in output",
         rule: (d) => !Object.values(d).some((v) => v === "undefined" || v === "null"),
       },
+      {
+        id: "no_placeholder_text",
+        check: "No placeholder or type-description text in output",
+        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+      },
+      {
+        id: "no_fabricated_data",
+        check: "No fabricated student names or marks when data is missing",
+        rule: (d) => {
+          // If there's no real student data, check that placeholders are used
+          const hasRealData = Boolean(d["student1_name"] && d["student1_a1"]);
+          if (!hasRealData) {
+            // Check that the output contains DATA REQUIRED markers
+            const perfSection = String(d["studentPerformance"] ?? d["student_performance"] ?? "");
+            if (perfSection && !perfSection.includes("DATA REQUIRED") && !perfSection.includes("[")) return false;
+          }
+          return true;
+        },
+      },
     ],
     quality: [
       {

@@ -80,6 +80,11 @@ export const table4Profile: StandardProfile = {
         check: "No 'undefined' values in output",
         rule: (d) => !Object.values(d).some((v) => v === "undefined" || v === "null"),
       },
+      {
+        id: "no_placeholder_text",
+        check: "No placeholder or type-description text in output",
+        rule: (d) => !Object.values(d).some((v) => typeof v === "string" && /^(string|paragraph|statement|name|\.\.\.|PLO#|undefined|null)$/i.test(String(v))),
+      },
     ],
     quality: [
       {
