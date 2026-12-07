@@ -175,5 +175,65 @@ export function validateInputCompleteness(ctx: Partial<CourseContext>): InputIss
     });
   }
 
+  // Check CLO references in topics are consistent with defined CLOs
+  const definedCloIds = new Set(clos.map(c => c.id));
+  const phantomClos = new Set<string>();
+  for (const topic of topics) {
+    if (topic.clo && !definedCloIds.has(topic.clo)) {
+      phantomClos.add(topic.clo);
+    }
+  }
+  if (phantomClos.size > 0) {
+    issues.push({
+      field: "cloConsistency",
+      message: `Weekly topics reference ${[...phantomClos].join(", ")} but only ${[...definedCloIds].join(", ")} are defined. Please verify — is there a missing CLO or should these weeks be remapped?`,
+      severity: "ask",
+    });
+  }
+
+  // Check CLO references in assessments are consistent
+  const phantomAssessmentClos = new Set<string>();
+  for (const assessment of assessments) {
+    for (const cloRef of assessment.clos ?? []) {
+      if (!definedCloIds.has(cloRef)) {
+        phantomAssessmentClos.add(cloRef);
+      }
+    }
+  }
+  if (phantomAssessmentClos.size > 0) {
+    issues.push({
+      field: "cloConsistency",
+      message: `Assessments reference ${[...phantomAssessmentClos].join(", ")} but these CLOs are not defined.`,
+      severity: "ask",
+    });
+  }
+
+  // Check topic-CLO alignment (topics mapped to CLOs that don't match their content)
+  // This is a heuristic — flag if a CLO's key verb appears in a topic mapped to a different CLO
+  for (const clo of clos) {
+    const verb = clo.statement.split(/\s+/)[0]?.toLowerCase() ?? "";
+    if (!verb) continue;
+    for (const topic of topics) {
+      if (topic.clo !== clo.id && topic.title.toLowerCase().includes(verb) && verb.length > 4) {
+        issues.push({
+          field: "cloAlignment",
+          message: `Week ${topic.week} "${topic.title}" contains the verb "${verb}" from ${clo.id} but is mapped to ${topic.clo}. Check alignment.`,
+          severity: "warn",
+        });
+        break; // one warning per CLO is enough
+      }
+    }
+  }
+
+  // Check reference count for postgraduate courses
+  const refs = ctx.references ?? [];
+  if (refs.length < 3) {
+    issues.push({
+      field: "references",
+      message: `Only ${refs.length} reference(s) listed. Postgraduate courses typically need 5+ references including seminal textbooks and journal articles.`,
+      severity: "warn",
+    });
+  }
+
   return issues;
 }

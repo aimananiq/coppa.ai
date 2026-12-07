@@ -125,15 +125,18 @@ export const lessonPlanProfile: StandardProfile = {
         id: "rubric_descriptors_distinct",
         check: "Rubric descriptors are distinct per criterion",
         rule: (d) => {
+          let foundAny = false;
           for (let b = 1; b <= 4; b++) {
             for (let r = 1; r <= 3; r++) {
               const exc = String(d[`brief${b}_rubric${r}_excellent`] ?? "");
               const good = String(d[`brief${b}_rubric${r}_good`] ?? "");
+              if (!exc && !good) continue; // skip unfilled rubric rows
+              foundAny = true;
               if (exc && good && exc === good) return false;
-              if (exc.length < 10 || good.length < 10) return false; // one-word descriptors
+              if ((exc && exc.length < 10) || (good && good.length < 10)) return false;
             }
           }
-          return true;
+          return foundAny; // at least one rubric row must exist
         },
       },
     ],

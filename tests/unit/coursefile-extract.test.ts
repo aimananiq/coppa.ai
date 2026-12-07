@@ -148,11 +148,43 @@ describe("validateInputCompleteness", () => {
     expect(issues.some(i => i.field === "bloomCodes")).toBe(true);
   });
 
+  it("detects phantom CLO references in topics (MBA1123 CLO4 bug)", () => {
+    const issues = validateInputCompleteness({
+      clos: [
+        { id: "CLO1", statement: "Interpret financial statements", bloomCode: "C3", bloomDomain: "Cognitive", bloomLevel: 3, plo: "PLO2", teaching: [], assessment: [] },
+        { id: "CLO2", statement: "Analyze time value of money", bloomCode: "C4", bloomDomain: "Cognitive", bloomLevel: 4, plo: "PLO7", teaching: [], assessment: [] },
+        { id: "CLO3", statement: "Conceptualize investment opportunities", bloomCode: "A4", bloomDomain: "Affective", bloomLevel: 4, plo: "PLO8", teaching: [], assessment: [] },
+      ],
+      topics: [
+        { week: 1, title: "Accounting", subtopics: [], clo: "CLO1" },
+        { week: 12, title: "Agency Costs", subtopics: [], clo: "CLO4" },  // phantom!
+        { week: 13, title: "Time Value", subtopics: [], clo: "CLO4" },    // phantom!
+        { week: 14, title: "Perpetuities", subtopics: [], clo: "CLO4" },  // phantom!
+      ],
+      assessments: [{ name: "Exam", weight: 100, type: "Exam", clos: ["CLO1"], timing: "" }],
+      references: ["Trotman (2022)"],
+    });
+    const cloIssue = issues.find(i => i.field === "cloConsistency");
+    expect(cloIssue).toBeDefined();
+    expect(cloIssue!.message).toContain("CLO4");
+    expect(cloIssue!.severity).toBe("ask");
+  });
+
+  it("flags thin reference lists for postgraduate courses", () => {
+    const issues = validateInputCompleteness({
+      clos: [{ id: "CLO1", statement: "Test", bloomCode: "C2", bloomDomain: "Cognitive", bloomLevel: 2, plo: "PLO1", teaching: [], assessment: [] }],
+      topics: [{ week: 1, title: "Topic", subtopics: [], clo: "CLO1" }],
+      assessments: [{ name: "Exam", weight: 100, type: "Exam", clos: ["CLO1"], timing: "" }],
+      references: ["One ref"],
+    });
+    expect(issues.some(i => i.field === "references")).toBe(true);
+  });
+
   it("returns empty array for complete input", () => {
     const issues = validateInputCompleteness({
       assessments: [
-        { name: "Quiz", weight: 20, type: "Quiz", clos: [], timing: "" },
-        { name: "Exam", weight: 80, type: "Exam", clos: [], timing: "" },
+        { name: "Quiz", weight: 20, type: "Quiz", clos: ["CLO1"], timing: "" },
+        { name: "Exam", weight: 80, type: "Exam", clos: ["CLO1"], timing: "" },
       ],
       clos: [
         {
@@ -167,6 +199,7 @@ describe("validateInputCompleteness", () => {
         },
       ],
       topics: [{ week: 1, title: "Topic 1", subtopics: [], clo: "CLO1" }],
+      references: ["Ref 1", "Ref 2", "Ref 3"],
     });
     expect(issues).toHaveLength(0);
   });
