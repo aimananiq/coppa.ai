@@ -10,9 +10,8 @@ describe("i18n dictionaries", () => {
     }
   });
 
-  it("keeps product names and agent codenames untranslated", () => {
-    expect(ms["landing.p1.body"]).toContain("JARVIS");
-    expect(ms["landing.lead"]).toContain("COPPA.ai");
+  it("keeps product name untranslated in Malay", () => {
+    expect(ms["landing.lead"]).toContain("coursefile.ai");
   });
 
   it("translator and locale guard", () => {
