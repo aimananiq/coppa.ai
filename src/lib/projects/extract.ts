@@ -131,7 +131,14 @@ async function extractXlsx(bytes: Uint8Array): Promise<Extracted> {
       row.eachCell({ includeEmpty: false }, (cell, c) => {
         if (c > maxCol) return;
         const value = cell.value as unknown;
-        cells[c - 1] = clip(clean(cell.text || cellText(value)), 1500);
+        // cell.text returns "[object Object]" for formula cells — prefer cellText(value) in that case.
+        let display: string;
+        try {
+          display = cell.text !== "[object Object]" && cell.text ? cell.text : cellText(value);
+        } catch {
+          display = cellText(value);
+        }
+        cells[c - 1] = clip(clean(display), 1500);
         if (value && typeof value === "object" && ("formula" in (value as object) || "sharedFormula" in (value as object)) && formulaCount < LIMITS.formulas) {
           const f = value as { formula?: string; sharedFormula?: string; result?: unknown };
           formulas.push({ ref: cell.address, formula: clip(f.formula ?? `=shared(${f.sharedFormula})`, 500), result: f.result === undefined ? null : clip(cellText(f.result), 200) });
