@@ -29,6 +29,10 @@ const serverSchema = publicSchema.extend({
   WAHA_SESSION: z.string().min(1).optional(),
   WHATSAPP_WEBHOOK_SECRET: z.string().min(1).optional(),
   WHATSAPP_DEFAULT_INSTITUTION_ID: z.uuid().optional(),
+  // Google OAuth + Drive (all optional — Google Drive features disabled when unset)
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.url().optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;
