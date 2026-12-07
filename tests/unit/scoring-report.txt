@@ -1,0 +1,54 @@
+
+┌─── Table 4 Improvement ───
+│ ✓ At least 1 CLO present
+│ ✓ SLT distribution present (not just total)
+│ ✓ Compliance findings table is not empty
+│ ✓ No 'undefined' values in output
+│ ✓ No placeholder or type-description text in output
+│ SCORE: 100/100 ✓ PASS
+└───
+
+
+┌─── JSU CLO-PLO Analysis ───
+│ ✓ Weighted-mark matrix is present
+│ ✓ Item-level mapping has individual marks
+│ ✓ Assessment weights sum to 100%
+│ ✓ No 'undefined' values
+│ ✓ No placeholder or type-description text in output
+│ ✓ Weighted-mark matrix contains numerical values
+│ ✓ Item-level mapping includes mark allocations
+│ ✓ Coverage analysis includes percentage calculations
+│ SCORE: 100/100 ✓ PASS
+└───
+
+
+┌─── Lesson Plan ───
+│ ✓ All 14 weeks present in weekly plan
+│ ✓ Assessment weights sum to 100%
+│ ✓ No 'undefined' values in output
+│ ✓ At least 1 assessment brief filled
+│ ✓ No placeholder or type-description text in output
+│ ✓ Weekly activities are specific, not generic
+│ ✓ All assessment briefs are filled (not undefined)
+│ ✓ Rubric descriptors are distinct per criterion
+│ SCORE: 100/100 ✓ PASS
+└───
+
+
+┌─── INPUT VALIDATION (MBA1123) ───
+│ ⚠ [ASK] cloConsistency: Weekly topics reference CLO4 but only CLO1, CLO2, CLO3 are defined. Please verify — is there a missing CLO or should these weeks be remapped?
+│ △ [WARN] cloAlignment: Week 4 "Interpreting financial statements" contains the verb "interpret" from CLO1 but is mapped to CLO2. Check alignment.
+│ △ [WARN] references: Only 2 reference(s) listed. Postgraduate courses typically need 5+ references including seminal textbooks and journal articles.
+│ Total issues: 3 (1 ask, 2 warn)
+└───
+
+
+┌─── PROFILE COVERAGE ───
+│ table4                 6 sections  5 struct  3 quality  2 passes
+│ jsu                    7 sections  8 struct  4 quality  3 passes
+│ lesson_plan            6 sections  8 struct  3 quality  3 passes
+│ textbook               3 sections  4 struct  3 quality  2 passes
+│ cap                    4 sections  4 struct  2 quality  3 passes
+│ teaching_activities    6 sections  4 struct  3 quality  3 passes
+│ cqi                    8 sections  5 struct  2 quality  3 passes
+└───

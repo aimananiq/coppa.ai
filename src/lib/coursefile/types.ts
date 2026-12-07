@@ -4,30 +4,34 @@ import { z } from "zod/v4";
 // CourseContext
 // ---------------------------------------------------------------------------
 
+// Helper: coerce null to a default value (LLMs often return explicit nulls)
+const nullStr = (fallback = "") => z.preprocess((v) => (v === null || v === undefined ? fallback : v), z.string().default(fallback));
+const nullNum = () => z.preprocess((v) => (v === null || v === undefined ? null : v), z.number().nullable().default(null));
+
 export const courseContextSchema = z.object({
   course: z.object({
     name: z.string().min(1),
     code: z.string().min(1),
-    credits: z.number().int().positive(),
-    classification: z.string().default(""),
-    synopsis: z.string().default(""),
-    prerequisite: z.string().default("None"),
-    programme: z.string().default(""),
-    semester: z.number().int().positive().nullable().default(null),
-    yearOffered: z.number().int().positive().nullable().default(null),
-    staff: z.array(z.string()).default([]),
+    credits: z.preprocess((v) => (v === null ? 0 : v), z.number().int().nonnegative()),
+    classification: nullStr(""),
+    synopsis: nullStr(""),
+    prerequisite: nullStr("None"),
+    programme: nullStr(""),
+    semester: nullNum(),
+    yearOffered: nullNum(),
+    staff: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
   }),
   clos: z
     .array(
       z.object({
         id: z.string(),
         statement: z.string(),
-        bloomCode: z.string(),
-        bloomDomain: z.string(),
-        bloomLevel: z.number().int().min(1).max(6),
-        plo: z.string(),
-        teaching: z.array(z.string()).default([]),
-        assessment: z.array(z.string()).default([]),
+        bloomCode: nullStr(""),
+        bloomDomain: nullStr(""),
+        bloomLevel: z.preprocess((v) => (v === null ? 0 : v), z.number().int().min(0).max(6)),
+        plo: nullStr(""),
+        teaching: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
+        assessment: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
       }),
     )
     .min(1),
@@ -36,8 +40,8 @@ export const courseContextSchema = z.object({
       z.object({
         week: z.number().int().positive(),
         title: z.string(),
-        subtopics: z.array(z.string()).default([]),
-        clo: z.string(),
+        subtopics: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
+        clo: nullStr(""),
       }),
     )
     .default([]),
@@ -46,9 +50,9 @@ export const courseContextSchema = z.object({
       z.object({
         name: z.string(),
         weight: z.number(),
-        type: z.string(),
-        clos: z.array(z.string()).default([]),
-        timing: z.string().default(""),
+        type: nullStr(""),
+        clos: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
+        timing: nullStr(""),
       }),
     )
     .default([]),

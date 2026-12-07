@@ -263,6 +263,58 @@ describe("Structural scoring — good output must score >= 90", () => {
   });
 });
 
+describe("DIAGNOSTIC — Full scoring report", () => {
+  it("prints detailed scoring for all 3 tested documents", () => {
+    const reports: string[] = [];
+
+    for (const [name, docType, makeData] of [
+      ["Table 4 Improvement", "table4", makeGoodTable4Output],
+      ["JSU CLO-PLO Analysis", "jsu", makeGoodJsuOutput],
+      ["Lesson Plan", "lesson_plan", makeGoodLessonPlanOutput],
+    ] as const) {
+      const profile = getProfile(docType);
+      const data = makeData();
+      const results = runStructuralChecks(data as Record<string, unknown>, profile.validation.structural);
+      const score = computeScore(results, []);
+
+      const lines: string[] = [];
+      lines.push(`\n┌─── ${name} ───`);
+      for (const r of results) {
+        lines.push(`│ ${r.passed ? "✓" : "✗"} ${r.check}${r.passed ? "" : ` → ${r.reason}`}`);
+      }
+      lines.push(`│ SCORE: ${score}/100 ${score >= 90 ? "✓ PASS" : "✗ BELOW TARGET"}`);
+      lines.push(`└───\n`);
+      reports.push(lines.join("\n"));
+    }
+
+    // Input validation
+    const issues = validateInputCompleteness(mba1123Context);
+    const inputLines = ["\n┌─── INPUT VALIDATION (MBA1123) ───"];
+    for (const i of issues) {
+      inputLines.push(`│ ${i.severity === "ask" ? "⚠" : "△"} [${i.severity.toUpperCase()}] ${i.field}: ${i.message}`);
+    }
+    inputLines.push(`│ Total issues: ${issues.length} (${issues.filter(i => i.severity === "ask").length} ask, ${issues.filter(i => i.severity === "warn").length} warn)`);
+    inputLines.push("└───\n");
+    reports.push(inputLines.join("\n"));
+
+    // Profile summary
+    const profileLines = ["\n┌─── PROFILE COVERAGE ───"];
+    for (const p of allProfiles()) {
+      profileLines.push(`│ ${p.docType.padEnd(22)} ${p.sections.length} sections  ${p.validation.structural.length} struct  ${p.validation.quality.length} quality  ${p.generationPasses.length} passes`);
+    }
+    profileLines.push("└───");
+    reports.push(profileLines.join("\n"));
+
+    // This test always passes — it's for output visibility
+    const output = reports.join("\n");
+    expect(output).toContain("SCORE:");
+
+    // Write to a file for the user to see
+    const fs = require("fs");
+    fs.writeFileSync("tests/unit/scoring-report.txt", output);
+  });
+});
+
 describe("All profiles have validation coverage", () => {
   it("every profile has at least 3 structural checks and 2 quality checks", () => {
     for (const profile of allProfiles()) {

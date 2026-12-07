@@ -1,0 +1,211 @@
+/**
+ * Local pipeline test: runs the full standard-driven generation pipeline
+ * against a real Table 4 PDF using OpenRouter GPT-4o-mini.
+ */
+import { readFileSync, writeFileSync, mkdirSync } from "fs";
+import { join } from "path";
+
+const OPENROUTER_KEY = "REDACTED";
+const MODEL = "openai/gpt-4o-mini";
+const OUTPUT_DIR = join(process.env.HOME!, "Desktop/coursefile-test-output");
+
+// --- LLM call wrapper ---
+let callCount = 0;
+let totalInputTokens = 0;
+let totalOutputTokens = 0;
+
+async function llmCall(system: string, user: string): Promise<string> {
+  callCount++;
+  const callNum = callCount;
+  const start = Date.now();
+  console.log(`  [LLM #${callNum}] calling ${MODEL}... (${system.length + user.length} chars input)`);
+
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${OPENROUTER_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+      max_tokens: 8000,
+      temperature: 0.3,
+    }),
+  });
+
+  const data = await res.json() as any;
+  if (data.error) throw new Error(`LLM error: ${JSON.stringify(data.error)}`);
+
+  const content = data.choices?.[0]?.message?.content ?? "";
+  const usage = data.usage ?? {};
+  totalInputTokens += usage.prompt_tokens ?? 0;
+  totalOutputTokens += usage.completion_tokens ?? 0;
+
+  console.log(`  [LLM #${callNum}] done in ${Date.now() - start}ms (${usage.prompt_tokens ?? "?"}→${usage.completion_tokens ?? "?"} tokens, ${content.length} chars)`);
+  return content;
+}
+
+// --- Main pipeline ---
+async function main() {
+  console.log("\n═══════════════════════════════════════════════════════════");
+  console.log("  COURSEFILE.AI — Local Pipeline Test");
+  console.log("  Model: " + MODEL);
+  console.log("  Input: TABLE 4_1123 (MBA1123 - Accounting and Finance)");
+  console.log("═══════════════════════════════════════════════════════════\n");
+
+  mkdirSync(OUTPUT_DIR, { recursive: true });
+
+  // 1. Load extracted text
+  const rawText = readFileSync("/tmp/table4_1123_text.txt", "utf-8");
+  console.log(`[1] Document loaded: ${rawText.length} chars\n`);
+
+  // 2. Extract CourseContext
+  console.log("[2] EXTRACTING CourseContext...");
+  const { extractCourseContext, validateInputCompleteness } = await import("../src/lib/coursefile/extract.js");
+
+  let ctx: any;
+  try {
+    ctx = await extractCourseContext(rawText, { llmCall });
+    console.log(`  ✓ Course: ${ctx.course.code} — ${ctx.course.name} (${ctx.course.credits} credits)`);
+    console.log(`  ✓ CLOs: ${ctx.clos.length} (${ctx.clos.map((c: any) => `${c.id}: ${c.bloomCode}/${c.plo}`).join(", ")})`);
+    console.log(`  ✓ Topics: ${ctx.topics.length} weeks`);
+    console.log(`  ✓ Assessments: ${ctx.assessments.length} (${ctx.assessments.map((a: any) => `${a.name} ${a.weight}%`).join(", ")})`);
+    console.log(`  ✓ SLT total: ${ctx.slt.total ?? "not specified"}`);
+  } catch (err: any) {
+    console.error(`  ✗ Extraction failed: ${err.message}`);
+    writeFileSync(join(OUTPUT_DIR, "extraction-error.txt"), err.message);
+    return;
+  }
+
+  // Save extracted context
+  writeFileSync(join(OUTPUT_DIR, "00_CourseContext.json"), JSON.stringify(ctx, null, 2));
+  console.log(`  → Saved to 00_CourseContext.json\n`);
+
+  // 3. Validate input
+  console.log("[3] VALIDATING input completeness...");
+  const issues = validateInputCompleteness(ctx);
+  if (issues.length === 0) {
+    console.log("  ✓ No issues found\n");
+  } else {
+    for (const issue of issues) {
+      console.log(`  ${issue.severity === "ask" ? "⚠" : "△"} [${issue.severity.toUpperCase()}] ${issue.field}: ${issue.message}`);
+    }
+    console.log("");
+  }
+  writeFileSync(join(OUTPUT_DIR, "00_InputValidation.json"), JSON.stringify(issues, null, 2));
+
+  // 4. Search academic references
+  console.log("[4] SEARCHING OpenAlex for Q1 references...");
+  const { searchAcademicReferences } = await import("../src/lib/coursefile/references.js");
+  let refs: any[] = [];
+  try {
+    refs = await searchAcademicReferences({
+      courseName: ctx.course.name,
+      cloKeywords: ctx.clos.map((c: any) => c.statement.slice(0, 50)),
+    });
+    const q1 = refs.filter((r: any) => r.quartile === "Q1").length;
+    const q2 = refs.filter((r: any) => r.quartile === "Q2").length;
+    console.log(`  ✓ Found ${refs.length} papers (${q1} Q1, ${q2} Q2)`);
+    for (const ref of refs.slice(0, 5)) {
+      console.log(`    - ${ref.authors.slice(0, 40)} (${ref.year}) "${ref.title.slice(0, 60)}..." [${ref.quartile}, ${ref.citations} cit]`);
+    }
+  } catch (err: any) {
+    console.log(`  △ Search failed: ${err.message} — continuing without refs`);
+  }
+  writeFileSync(join(OUTPUT_DIR, "00_AcademicRefs.json"), JSON.stringify(refs, null, 2));
+  console.log("");
+
+  // 5. Generate documents
+  console.log("[5] GENERATING documents with standard profiles...\n");
+  const { generateDocument } = await import("../src/lib/coursefile/generate.js");
+  const { getProfile, hasProfile } = await import("../src/lib/coursefile/profiles/index.js");
+
+  const docTypes = [
+    { docType: "table4", label: "1. Table 4 Improvement" },
+    { docType: "textbook", label: "2. Textbook Outline" },
+    { docType: "lesson_plan", label: "3. Lesson Plan & Assessment Briefs" },
+    { docType: "jsu", label: "4. JSU CLO-PLO Analysis" },
+    { docType: "cap", label: "5. Course Assessment Plan" },
+    { docType: "teaching_activities", label: "6. Teaching Activities" },
+    { docType: "cqi", label: "7. CQI Report" },
+  ];
+
+  const results: any[] = [];
+
+  for (const task of docTypes) {
+    console.log(`  ── ${task.label} ──`);
+
+    if (!hasProfile(task.docType as any)) {
+      console.log(`  ⊘ No profile — skipping\n`);
+      continue;
+    }
+
+    const profile = getProfile(task.docType as any);
+    try {
+      const result = await generateDocument(profile, ctx, refs, { llmCall, maxRetries: 1 });
+
+      // Save assembled JSON
+      const filename = `${task.docType}_assembled.json`;
+      writeFileSync(join(OUTPUT_DIR, filename), JSON.stringify(result.assembled, null, 2));
+
+      // Log validation results
+      const v = result.validation;
+      console.log(`  Score: ${v.score}/100 ${v.passed ? "✓ PASS" : "✗ FAIL"}`);
+      if (!v.passed) {
+        for (const f of v.failures.slice(0, 3)) {
+          console.log(`    ✗ ${f}`);
+        }
+      }
+      for (const r of [...v.structural, ...v.quality]) {
+        if (r.passed) continue;
+        console.log(`    ✗ ${r.check}: ${r.reason.slice(0, 100)}`);
+      }
+
+      results.push({ docType: task.docType, label: task.label, score: v.score, passed: v.passed, failures: v.failures });
+      console.log("");
+    } catch (err: any) {
+      console.log(`  ✗ Generation failed: ${err.message}\n`);
+      results.push({ docType: task.docType, label: task.label, score: 0, passed: false, failures: [err.message] });
+    }
+  }
+
+  // 6. Summary
+  console.log("\n═══════════════════════════════════════════════════════════");
+  console.log("  RESULTS SUMMARY");
+  console.log("═══════════════════════════════════════════════════════════\n");
+
+  for (const r of results) {
+    console.log(`  ${r.passed ? "✓" : "✗"} ${r.label.padEnd(40)} ${r.score}/100`);
+  }
+
+  const avg = results.length > 0 ? Math.round(results.reduce((s: number, r: any) => s + r.score, 0) / results.length) : 0;
+  console.log(`\n  Average: ${avg}/100`);
+  console.log(`  LLM calls: ${callCount}`);
+  console.log(`  Tokens: ${totalInputTokens} input + ${totalOutputTokens} output = ${totalInputTokens + totalOutputTokens} total`);
+
+  // Estimate cost (GPT-4o-mini via OpenRouter)
+  const costInput = (totalInputTokens / 1_000_000) * 0.15;
+  const costOutput = (totalOutputTokens / 1_000_000) * 0.60;
+  console.log(`  Cost: $${(costInput + costOutput).toFixed(4)} (RM${((costInput + costOutput) * 4.4).toFixed(2)})`);
+
+  writeFileSync(join(OUTPUT_DIR, "00_Summary.json"), JSON.stringify({
+    model: MODEL,
+    results,
+    averageScore: avg,
+    llmCalls: callCount,
+    tokens: { input: totalInputTokens, output: totalOutputTokens, total: totalInputTokens + totalOutputTokens },
+    costUSD: costInput + costOutput,
+    costMYR: (costInput + costOutput) * 4.4,
+    issues,
+    refsFound: refs.length,
+  }, null, 2));
+
+  console.log(`\n  All output saved to: ~/Desktop/coursefile-test-output/`);
+  console.log("═══════════════════════════════════════════════════════════\n");
+}
+
+main().catch(e => console.error("FATAL:", e));
