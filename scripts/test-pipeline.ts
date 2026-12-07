@@ -38,6 +38,7 @@ async function llmCall(system: string, user: string): Promise<string> {
     }),
   });
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data = await res.json() as any;
   if (data.error) throw new Error(`LLM error: ${JSON.stringify(data.error)}`);
 
@@ -68,14 +69,18 @@ async function main() {
   console.log("[2] EXTRACTING CourseContext...");
   const { extractCourseContext, validateInputCompleteness } = await import("../src/lib/coursefile/extract.js");
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let ctx: any;
   try {
     ctx = await extractCourseContext(rawText, { llmCall });
     console.log(`  ✓ Course: ${ctx.course.code} — ${ctx.course.name} (${ctx.course.credits} credits)`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     console.log(`  ✓ CLOs: ${ctx.clos.length} (${ctx.clos.map((c: any) => `${c.id}: ${c.bloomCode}/${c.plo}`).join(", ")})`);
     console.log(`  ✓ Topics: ${ctx.topics.length} weeks`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     console.log(`  ✓ Assessments: ${ctx.assessments.length} (${ctx.assessments.map((a: any) => `${a.name} ${a.weight}%`).join(", ")})`);
     console.log(`  ✓ SLT total: ${ctx.slt.total ?? "not specified"}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
     console.error(`  ✗ Extraction failed: ${err.message}`);
     writeFileSync(join(OUTPUT_DIR, "extraction-error.txt"), err.message);
@@ -102,18 +107,23 @@ async function main() {
   // 4. Search academic references
   console.log("[4] SEARCHING OpenAlex for Q1 references...");
   const { searchAcademicReferences } = await import("../src/lib/coursefile/references.js");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let refs: any[] = [];
   try {
     refs = await searchAcademicReferences({
       courseName: ctx.course.name,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       cloKeywords: ctx.clos.map((c: any) => c.statement.slice(0, 50)),
     });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const q1 = refs.filter((r: any) => r.quartile === "Q1").length;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const q2 = refs.filter((r: any) => r.quartile === "Q2").length;
     console.log(`  ✓ Found ${refs.length} papers (${q1} Q1, ${q2} Q2)`);
     for (const ref of refs.slice(0, 5)) {
       console.log(`    - ${ref.authors.slice(0, 40)} (${ref.year}) "${ref.title.slice(0, 60)}..." [${ref.quartile}, ${ref.citations} cit]`);
     }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
     console.log(`  △ Search failed: ${err.message} — continuing without refs`);
   }
@@ -135,16 +145,19 @@ async function main() {
     { docType: "cqi", label: "7. CQI Report" },
   ];
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const results: any[] = [];
 
   for (const task of docTypes) {
     console.log(`  ── ${task.label} ──`);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if (!hasProfile(task.docType as any)) {
       console.log(`  ⊘ No profile — skipping\n`);
       continue;
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const profile = getProfile(task.docType as any);
     try {
       const result = await generateDocument(profile, ctx, refs, { llmCall, maxRetries: 1 });
@@ -168,6 +181,7 @@ async function main() {
 
       results.push({ docType: task.docType, label: task.label, score: v.score, passed: v.passed, failures: v.failures });
       console.log("");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       console.log(`  ✗ Generation failed: ${err.message}\n`);
       results.push({ docType: task.docType, label: task.label, score: 0, passed: false, failures: [err.message] });
@@ -183,6 +197,7 @@ async function main() {
     console.log(`  ${r.passed ? "✓" : "✗"} ${r.label.padEnd(40)} ${r.score}/100`);
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const avg = results.length > 0 ? Math.round(results.reduce((s: number, r: any) => s + r.score, 0) / results.length) : 0;
   console.log(`\n  Average: ${avg}/100`);
   console.log(`  LLM calls: ${callCount}`);

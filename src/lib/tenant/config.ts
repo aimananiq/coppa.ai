@@ -28,6 +28,7 @@ export async function getTenantConfig(
   supabase: AnyClient,
   institutionId: string
 ): Promise<TenantConfig | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("tenant_config")
     .select("*")
@@ -52,6 +53,7 @@ export async function createTenantConfig(
     google_drive_connected: false,
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("tenant_config")
     .insert(insert)
@@ -90,6 +92,7 @@ export async function updateTenantConfig(
 
   if (Object.keys(dbUpdates).length === 0) return;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("tenant_config")
     .update(dbUpdates)

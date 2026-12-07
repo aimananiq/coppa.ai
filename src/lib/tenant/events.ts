@@ -19,6 +19,7 @@ export async function startGenerationEvent(
   supabase: AnyClient,
   input: StartGenerationEventInput
 ): Promise<string> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("generation_events")
     .insert({
@@ -89,6 +90,7 @@ export async function updateGenerationEvent(
 
   if (Object.keys(dbUpdates).length === 0) return;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("generation_events")
     .update(dbUpdates)
@@ -107,6 +109,7 @@ export async function getMonthlyGenerationCount(
   startOfMonth.setDate(1);
   startOfMonth.setHours(0, 0, 0, 0);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { count, error } = await (supabase as any)
     .from("generation_events")
     .select("id", { count: "exact", head: true })

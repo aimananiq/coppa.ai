@@ -6,6 +6,7 @@
  * Quality checks (LLM-based) cannot be tested without API keys.
  */
 import { describe, expect, it } from "vitest";
+import { writeFileSync } from "fs";
 import { validateInputCompleteness, type InputIssue } from "@/lib/coursefile/extract";
 import { runStructuralChecks, computeScore, buildValidationResult } from "@/lib/coursefile/validate";
 import { getProfile, allProfiles } from "@/lib/coursefile/profiles";
@@ -310,8 +311,7 @@ describe("DIAGNOSTIC — Full scoring report", () => {
     expect(output).toContain("SCORE:");
 
     // Write to a file for the user to see
-    const fs = require("fs");
-    fs.writeFileSync("tests/unit/scoring-report.txt", output);
+    writeFileSync("tests/unit/scoring-report.txt", output);
   });
 });
 
