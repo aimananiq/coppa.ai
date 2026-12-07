@@ -54,7 +54,7 @@ export const capProfile: StandardProfile = {
         rule: (d) =>
           hasKeysMatching(
             d,
-            /(?:assessment_details?|assess\d+).*criterion|rubric.*criterion/i,
+            /(?:assessment_details?|assess\d+).*(?:criteri|rubric)|rubric.*criteri/i,
           ) || Boolean(d["assess1_criterion1"]),
       },
       {
