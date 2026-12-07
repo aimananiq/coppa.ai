@@ -34,7 +34,7 @@ export const jsuProfile: StandardProfile = {
       type: "matrix",
       columns: ["Assessment", "CLO1 Marks", "CLO2 Marks", "CLO3 Marks", "CLO4 Marks", "Total"],
       prompt:
-        "Create a weighted-mark matrix showing how many marks each assessment allocates to each CLO. This must be a real numerical matrix, not 'undefined'. Calculate from the item-level mappings.",
+        "Create a numerical weighted-mark matrix. Each cell shows the EXACT marks from that assessment component that are allocated to that CLO.\n\nCalculation method: for each assessment component (A1, A2, …), use the item-level mapping to determine how many raw marks are assigned to each CLO, then scale by that component's course weight to yield weighted marks.\n\nExample: A1 carries 30% of the course (raw basis 50 marks). Items 1-3 worth 4 marks each map to CLO1 (12 raw marks); items 4-5 worth 4 marks each map to CLO2 (8 raw marks). After scaling, A1 contributes 30×12/50 = 7.2 weighted marks to CLO1 and 30×8/50 = 4.8 weighted marks to CLO2.\n\nAll cells must contain numbers. ROW totals must match the component's course weight (tolerance ±0.1). COLUMN totals show the total weighted emphasis on each CLO across all assessments; include the per-CLO percentage share. If the Table 4 does not specify item marks, formulate reasonable allocations from the total marks and CLO mapping — standard JSU practice.",
     },
     {
       id: "coverage_analysis",
@@ -49,7 +49,7 @@ export const jsuProfile: StandardProfile = {
       type: "table",
       columns: ["Item", "Question/Criterion", "Topic", "Primary CLO", "PLO", "Raw Marks", "Weighted Marks"],
       prompt:
-        "Map each individual assessment item (question, criterion, rubric row) to its primary CLO, PLO, topic, and mark allocation. This must be item-level (e.g., A1-Q1, A1-Q2), not just 'A1 maps CLO1'. Formulate item marks from total if not stated explicitly.",
+        "Map EVERY individual assessment item to its CLO. This must be item-level — a single row per question or criterion — NEVER a single row per assessment component.\n\nItem code format:\n- Assignments / coursework: A1-C1, A1-C2 … (C = rubric criterion)\n- Exams / tests: A3-Q1, A3-Q2 … (Q = question)\n- Quizzes: A2-Q1, A2-Q2 …\n\nFor each item provide:\n- Item code (e.g., A1-C1)\n- Description: a noun phrase naming the criterion or question (e.g., 'Problem identification and scoping', 'Compare leadership styles using contingency theory')\n- Topic coverage: the week topic or subtopic this item addresses\n- Primary CLO (e.g., CLO2)\n- PLO (e.g., PLO3)\n- Raw marks: the marks for this item on its native scale\n- Weighted marks: raw marks scaled to the component's course weight\n\nIf the Table 4 / assessment brief does NOT list individual items, FORMULATE them from the assessment description and CLO mapping — this is standard JSU practice. When formulating, distribute marks proportionally across CLOs covered. Mark formulated items with an asterisk (*) in the Item column.\n\nRow count must match or exceed the number of rubric criteria plus exam questions declared in the assessment framework section.",
     },
     {
       id: "conclusion",

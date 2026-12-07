@@ -28,7 +28,7 @@ export const cqiProfile: StandardProfile = {
       columns: ["Student ID", "Assessment 1", "Assessment 2", "Assessment 3", "Assessment 4", "Assessment 5", "Total", "Grade"],
       minFields: ["studentData"],
       prompt:
-        "Create a student performance table using the student marks data provided. Use student ID numbers only — never use student names. Each row is one student. Include a class average row at the bottom. If student data has not been provided, fill each cell with [DATA REQUIRED].",
+        "Create a student performance table using ONLY the student marks data explicitly provided.\n\nIf student marks are NOT available, insert a single-row placeholder at the top of the table:\n'[DATA REQUIRED] Student assessment marks are needed to complete this section. Please provide an Excel file with student scores per assessment component (one row per student, one column per assessment). Do NOT fabricate student names, IDs, marks, or attainment data under any circumstances.'\nLeave all data cells as [DATA REQUIRED].\n\nIf student data IS provided:\n- Use student ID numbers only — NEVER use student names.\n- One row per student; one column per assessment component plus Total and Grade.\n- Add a class average row at the bottom, clearly labelled 'Class Average'.\n- Grade must follow the institution's grading scheme; if unknown, use: A (80-100), B (70-79), C (60-69), D (50-59), F (<50) and mark [TO VERIFY].\n- Do NOT interpolate, estimate, or modify the provided marks in any way.",
     },
     {
       id: "clo_attainment",
