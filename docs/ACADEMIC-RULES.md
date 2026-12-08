@@ -76,6 +76,40 @@ Import format is COPPA.ai's own per-course template (one row per student, one co
 layouts (open item) can be mapped onto it later. CQI reports are pre-filled with facts only; analysis and actions
 are written by people (optionally drafted by TUAH with the attainment summary as context).
 
+## Standards Engine (Sub-project B) — `src/lib/standards/`
+
+Versioned JSON rulesets stored in `src/lib/standards/rulesets/`:
+
+| Ruleset | Version | Status | Clauses | Description |
+|---|---|---|---|---|
+| `baseline-pedagogy` | 1.0.0 | draft_unverified | 9 | Migrated from original validators above |
+| `mqa-coppa` | 1.0.0 | draft_unverified | ~35 | MQA COPPA 2nd Edition (Areas A1, A2, A5, A7) |
+| `ai-policy` | 1.0.0 | draft_unverified | 5 elements | Malaysian university AI policies maturity model |
+
+### Hybrid Validation Engine
+
+Replaces the flat pass/fail percentage with weighted category scoring:
+- **Structural (30%):** Binary data quality checks (sections present, no undefined values)
+- **Standards (40%):** MQA clause compliance — each deduction traced to a specific clause
+- **Quality (20%):** Rubric-scored pedagogical quality (0=Unsatisfactory to 3=Excellent)
+- **Cross-document (10%):** Inter-document consistency (weights match, CLO IDs consistent, SLT aligned)
+
+### Programmatic CQI Triggers
+
+6 of 9 triggers now run as pure functions (no LLM):
+- T2: Assessment weight imbalance (<20% per CLO)
+- T5: CLO coverage gap (CLO without direct assessment)
+- T6: SLT variance (>±10% of credits × 40)
+- T7: Reference currency (no refs within 5 years)
+- T8: Topic-CLO misalignment (<2 weeks per CLO)
+- T9: AI integration readiness (4-level maturity model)
+
+Triggers T1, T3, T4 require student data and remain LLM-judged with `[DATA REQUIRED]` placeholder.
+
+### Standards-Aware Generation
+
+Relevant MQA clauses are injected into LLM prompts at generation time via `formatStandardsForPrompt(docType)`. Typically 15-25 clauses per document type (~500-800 tokens).
+
 ## Items requiring subject-matter-expert input (blocking Phase 2 templates)
 1. **GSU** — the acronym is used in the product brief but its definition (and whether it is regulator- or
    institution-defined) has not been supplied. LEKIR asks users to confirm the definition rather than assuming.

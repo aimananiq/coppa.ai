@@ -1,5 +1,27 @@
 # Progress — COPPA.ai
 
+## Sub-project B — MQA Standards Engine · ✅ Code complete (2026-12-09, branch `feature/v2-improvements`)
+
+### Delivered
+- Standards-as-data engine: 3 versioned JSON rulesets (baseline-pedagogy 9 clauses, MQA COPPA ~35 clauses, AI policy 5 elements)
+- Hybrid scoring engine: weighted categories (structural 30%, standards 40%, quality 20%, cross-doc 10%)
+- 6 programmatic CQI triggers (T2, T5, T6, T7, T8, T9) — pure functions, no LLM calls
+- Cross-document consistency validation (4 checks: assessment weights, CLO definitions, SLT, weekly topics)
+- Standards-aware generation: MQA clauses injected into LLM prompts per document type
+- Pipeline integration: triggers and cross-doc checks run after document generation
+
+### Verification evidence
+| Check | Result |
+|---|---|
+| Unit tests (all) | **396/396** |
+| Standards-specific tests | schema (7), scoring (10), loader (6), triggers (16), cross-validate (6), prompt (3) |
+| Typecheck | 0 errors |
+
+### Pending
+- E2E test with real Table 4 and LLM (needs OPENROUTER_API_KEY)
+- Scoring weight tuning (30/40/20/10 are initial values)
+- Ruleset verification by SME (all 3 rulesets are `draft_unverified`)
+
 ## Phase 6 — Launch preparation (provider-neutral) · ✅ Complete locally (2026-12-01, branch `phase-6`)
 
 ### Delivered
