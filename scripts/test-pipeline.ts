@@ -7,7 +7,7 @@ import { join } from "path";
 
 const OPENROUTER_KEY = process.env.OPENROUTER_API_KEY ?? "";
 if (!OPENROUTER_KEY) { console.error("Set OPENROUTER_API_KEY env var"); process.exit(1); }
-const MODEL = "openai/gpt-4o-mini";
+const MODEL = process.env.COPPA_AI_MODEL ?? "openai/gpt-4o-mini";
 const OUTPUT_DIR = join(process.env.HOME!, "Desktop/coursefile-test-output");
 
 // --- LLM call wrapper ---
