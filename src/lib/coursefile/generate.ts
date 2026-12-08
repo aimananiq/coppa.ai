@@ -3,12 +3,14 @@ import type {
   CourseContext,
   AcademicReference,
   GenerationResult,
+  DocType,
 } from "./types";
 import {
   runStructuralChecks,
   runQualityChecks,
   buildValidationResult,
 } from "./validate";
+import { formatStandardsForPrompt } from "@/lib/standards/prompt";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -165,6 +167,7 @@ export async function generateDocument(
 
   const courseBlock = formatContextForPrompt(ctx);
   const refsBlock = formatRefsForPrompt(refs);
+  const standardsBlock = formatStandardsForPrompt(profile.docType as DocType);
 
   // -------------------------------------------------------------------------
   // 1. Generation passes
@@ -184,6 +187,10 @@ export async function generateDocument(
       "",
       refsBlock,
     ];
+
+    if (standardsBlock) {
+      userParts.push("", standardsBlock);
+    }
 
     if (pass.contextFromPrevious && Object.keys(accumulated).length > 0) {
       const previousJson = JSON.stringify(accumulated);

@@ -25,3 +25,5 @@ export {
 } from "./triggers";
 
 export { crossValidate } from "./cross-validate";
+
+export { formatStandardsForPrompt } from "./prompt";
