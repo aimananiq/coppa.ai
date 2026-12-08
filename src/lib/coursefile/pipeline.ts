@@ -341,9 +341,81 @@ export async function runPipeline(
         `Cross-doc: ${crossDocFailures.length} inconsistency(ies) — ` +
           crossDocFailures.map((c) => c.check).join(", "),
       );
+
+      // 10c. Targeted re-generation for cross-doc failures
+      // For each failure, re-generate the cheaper document with constraints
+      // from the authoritative document. Only attempt one repair cycle.
+      const repairMap: Record<string, { target: DocType; source: DocType }> = {
+        assessment_weights_match: { target: "jsu", source: "cap" },
+        slt_consistent: { target: "lesson_plan", source: "table4" },
+        weekly_topics_match: { target: "teaching_activities", source: "lesson_plan" },
+        clo_definitions_match: { target: "lesson_plan", source: "table4" },
+      };
+
+      for (const failure of crossDocFailures) {
+        const repair = repairMap[failure.check];
+        if (!repair) continue;
+
+        const sourceResult = results.find((r) => r.docType === repair.source);
+        if (!sourceResult) continue;
+
+        await progress(`Repairing ${repair.target} to match ${repair.source} (${failure.check})...`);
+
+        try {
+          const constraintContext = [
+            `<cross_doc_constraint>`,
+            `The ${repair.target} document MUST be consistent with the ${repair.source} document.`,
+            `Specifically: ${failure.reason}`,
+            ``,
+            `Reference data from ${repair.source}:`,
+            JSON.stringify(sourceResult.assembled).slice(0, 4000),
+            `</cross_doc_constraint>`,
+          ].join("\n");
+
+          const repairResult = await generateWithScoringLoop(
+            repair.target,
+            courseContext,
+            refs,
+            {
+              llmCall,
+              maxRetries: 0, // Single attempt for repair
+              qualityTarget: tierLimits.qualityTarget,
+              extraContext: repair.target === "cqi" ? `${cqiTriggerContext}\n${constraintContext}` : constraintContext,
+            },
+          );
+
+          // Replace the original result if repair scored better
+          const originalIdx = results.findIndex((r) => r.docType === repair.target);
+          if (originalIdx >= 0 && repairResult.validation.score >= results[originalIdx]!.score) {
+            const contentSize = JSON.stringify(repairResult.assembled).length;
+            results[originalIdx] = {
+              docType: repair.target,
+              assembled: repairResult.assembled,
+              score: repairResult.validation.score,
+              passed: repairResult.validation.passed,
+              retriesUsed: repairResult.retriesUsed,
+              inputTokens: Math.ceil(contentSize * 0.5),
+              outputTokens: Math.ceil(contentSize * 0.3),
+              failures: repairResult.validation.failures,
+            };
+            // Update docMap for potential subsequent cross-doc re-checks
+            docMap.set(repair.target, repairResult.assembled as unknown as Record<string, unknown>);
+            await progress(`Repaired ${repair.target}: score ${repairResult.validation.score}/100`);
+          } else {
+            await progress(`Repair for ${repair.target} did not improve score, keeping original.`);
+          }
+        } catch (err) {
+          log.error("pipeline: cross-doc repair failed", {
+            target: repair.target,
+            check: failure.check,
+            err: err instanceof Error ? err : new Error(String(err)),
+          });
+          await progress(`Repair for ${repair.target} failed, keeping original.`);
+        }
+      }
     }
 
-    // 10. Generate PDFs from templates
+    // 11. Generate PDFs from templates
     await progress("Generating PDF documents...");
     const pdfBuffers: Array<{ docType: DocType; label: string; buffer: Buffer }> = [];
 
