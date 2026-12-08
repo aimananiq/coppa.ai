@@ -15,7 +15,7 @@ type Generation = {
   id: string;
   course_code: string | null;
   course_name: string | null;
-  credits: number | null;
+  
   status: string | null;
   quality_score: number | null;
   channel: string | null;
@@ -25,10 +25,10 @@ type Generation = {
 type CoursefileDocument = {
   id: string;
   doc_type: string | null;
-  doc_label: string | null;
+  title: string | null;
   quality_score: number | null;
   page_count: number | null;
-  file_id: string | null;
+  file_path: string | null; file_format: string | null;
   created_at: string;
 };
 
@@ -69,7 +69,7 @@ export default async function CoursefileDetailPage({
   const { data: generation } = await (
     supabase
       .from("coursefile_generations" as never)
-      .select("id, course_code, course_name, credits, status, quality_score, channel, created_at")
+      .select("id, course_code, course_name, status, quality_score, channel, created_at")
       .eq("institution_id" as never, membership.institutionId)
       .eq("id" as never, id)
       .single() as unknown as Promise<{ data: Generation | null; error: unknown }>
@@ -80,7 +80,7 @@ export default async function CoursefileDetailPage({
   const { data: documents } = await (
     supabase
       .from("coursefile_documents" as never)
-      .select("id, doc_type, doc_label, quality_score, page_count, file_id, created_at")
+      .select("id, doc_type, title, quality_score, page_count, file_path, file_format, created_at")
       .eq("generation_id" as never, generation.id)
       .order("created_at" as never, { ascending: true }) as unknown as Promise<{
       data: CoursefileDocument[] | null;
@@ -129,11 +129,6 @@ export default async function CoursefileDetailPage({
                 </span>
               ) : null}
             </h1>
-            {generation.credits !== null && (
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {generation.credits} credit{generation.credits !== 1 ? "s" : ""}
-              </p>
-            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {generation.channel && (
@@ -215,7 +210,7 @@ export default async function CoursefileDetailPage({
               {docs.map((doc) => (
                 <tr key={doc.id}>
                   <td className="px-4 py-3 font-medium">
-                    {doc.doc_label ?? doc.doc_type ?? "Document"}
+                    {doc.title ?? doc.doc_type ?? "Document"}
                   </td>
                   <td className="px-4 py-3">{qualityBadge(doc.quality_score)}</td>
                   <td className="px-4 py-3 text-muted-foreground">
@@ -223,10 +218,10 @@ export default async function CoursefileDetailPage({
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-3">
-                      {doc.file_id ? (
+                      {doc.file_path ? (
                         <>
                           <Link
-                            href={`/api/files/${doc.file_id}?inline=1`}
+                            href={`/api/files/${doc.file_path}?inline=1`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -234,7 +229,7 @@ export default async function CoursefileDetailPage({
                             Preview
                           </Link>
                           <Link
-                            href={`/api/files/${doc.file_id}`}
+                            href={`/api/files/${doc.file_path}`}
                             className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             Download
@@ -247,7 +242,7 @@ export default async function CoursefileDetailPage({
                         <Link
                           href={`/workspace/coursefiles/${generation.id}/edit/${doc.doc_type}`}
                           className="inline-flex items-center gap-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          aria-label={`Edit ${doc.doc_label ?? doc.doc_type}`}
+                          aria-label={`Edit ${doc.title ?? doc.doc_type}`}
                         >
                           <FileEdit aria-hidden="true" className="h-3.5 w-3.5" />
                           Edit
@@ -256,7 +251,7 @@ export default async function CoursefileDetailPage({
                       <button
                         type="button"
                         disabled
-                        aria-label={`Re-generate ${doc.doc_label ?? doc.doc_type ?? "document"}`}
+                        aria-label={`Re-generate ${doc.title ?? doc.doc_type ?? "document"}`}
                         className="inline-flex cursor-not-allowed items-center gap-1 text-muted-foreground opacity-50"
                         title="Re-generate (coming soon)"
                       >
