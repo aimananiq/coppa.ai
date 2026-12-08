@@ -26,7 +26,8 @@ type Generation = {
 /** Returns a coloured percentage span based on task thresholds (90+, 70-89, <70). */
 function qualityDisplay(score: number | null) {
   if (score === null) return null;
-  const pct = Math.round(score * 100);
+  // Score is stored as integer 0-100 (not 0-1 decimal)
+  const pct = score > 1 ? Math.round(score) : Math.round(score * 100);
   let colorClass: string;
   if (pct >= 90) {
     colorClass = "text-green-600 dark:text-green-400";
@@ -36,8 +37,8 @@ function qualityDisplay(score: number | null) {
     colorClass = "text-destructive";
   }
   return (
-    <span className={`text-sm font-medium tabular-nums ${colorClass}`} aria-label={`Quality score ${pct}%`}>
-      {pct}%
+    <span className={`text-sm font-medium tabular-nums ${colorClass}`} aria-label={`Quality score ${pct}/100`}>
+      {pct}/100
     </span>
   );
 }
