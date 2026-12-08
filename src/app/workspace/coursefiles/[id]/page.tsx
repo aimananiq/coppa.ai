@@ -44,10 +44,10 @@ type GenerationEvent = {
 
 function qualityBadge(score: number | null) {
   if (score === null) return <span className="text-muted-foreground">—</span>;
-  const pct = Math.round(score * 100);
+  const pct = score > 1 ? Math.round(score) : Math.round(score * 100);
   const variant: "default" | "secondary" | "destructive" =
     pct >= 80 ? "default" : pct >= 60 ? "secondary" : "destructive";
-  return <Badge variant={variant}>{pct}%</Badge>;
+  return <Badge variant={variant}>{pct}/100</Badge>;
 }
 
 function formatDuration(ms: number | null): string {
@@ -219,22 +219,14 @@ export default async function CoursefileDetailPage({
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-3">
                       {doc.file_path ? (
-                        <>
-                          <Link
-                            href={`/api/files/${doc.file_path}?inline=1`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            Preview
-                          </Link>
-                          <Link
-                            href={`/api/files/${doc.file_path}`}
-                            className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            Download
-                          </Link>
-                        </>
+                        <a
+                          href={doc.file_path}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          View in Drive
+                        </a>
                       ) : (
                         <span className="text-muted-foreground">Not available</span>
                       )}
