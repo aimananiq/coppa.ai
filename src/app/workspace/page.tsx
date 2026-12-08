@@ -1,13 +1,16 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { Upload, FileText, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAgent, isAgentId, listAgents } from "@/lib/agents/registry";
+import { getAgent, isAgentId } from "@/lib/agents/registry";
 import { requireMembership, requireUser } from "@/lib/auth/dal";
 import { documentTypeLabel } from "@/lib/documents/types";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/rbac/roles";
 import { getT } from "@/lib/i18n/server";
+import { getMonthlyGenerationCount } from "@/lib/tenant/events";
+import { getTenantConfig } from "@/lib/tenant/config";
+import { TIER_LIMITS } from "@/lib/tenant/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -19,7 +22,7 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const t = await getT();
   const reviewer = can(membership.role, "documents.approve");
-  const [{ data: documents }, { data: conversations }, { data: awaiting }] = await Promise.all([
+  const [{ data: documents }, { data: conversations }, { data: awaiting }, tenantConfig, monthlyCount] = await Promise.all([
     supabase
       .from("documents")
       .select("id, title, doc_type, status, updated_at")
@@ -41,8 +44,14 @@ export default async function DashboardPage() {
           .order("submitted_at", { ascending: true })
           .limit(20)
       : Promise.resolve({ data: [] as { id: string; title: string; doc_type: string; submitted_at: string | null; created_by: string; submitted_by: string | null }[] }),
+    getTenantConfig(supabase, membership.institutionId),
+    getMonthlyGenerationCount(supabase, membership.institutionId).catch(() => 0),
   ]);
   const toReview = (awaiting ?? []).filter((d) => d.created_by !== user.id && d.submitted_by !== user.id);
+
+  const tier = tenantConfig?.tier ?? "free";
+  const limits = TIER_LIMITS[tier];
+  const isUnlimited = limits.maxGenerations === -1;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 p-4 sm:p-8">
@@ -51,27 +60,51 @@ export default async function DashboardPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("dash.welcome")}{user.fullName ? `, ${user.fullName}` : ""}</h1>
       </header>
 
-      <section aria-labelledby="agents-heading" className="grid gap-4">
-        <h2 id="agents-heading" className="font-semibold">
-          {t("dash.agents")}
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {listAgents().map((agent) => (
-            <li key={agent.id}>
-              <Link
-                href={`/workspace/agents/${agent.id}`}
-                className="flex h-full gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted/40"
-              >
-                <AgentAvatar agent={agent} />
-                <span>
-                  <span className="block font-semibold">{agent.codename}</span>
-                  <span className="block text-sm text-primary">{agent.title}</span>
-                  <span className="mt-1 block text-sm text-muted-foreground">{agent.summary}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      {/* Upload CTA */}
+      <section aria-labelledby="upload-cta-heading" className="grid gap-4">
+        <div className="flex flex-col gap-4 rounded-2xl border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="grid gap-1">
+            <h2 id="upload-cta-heading" className="text-lg font-semibold">
+              Generate MQA-quality coursefiles
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Upload a Table 4 to generate 7 MQA-quality coursefiles automatically.
+            </p>
+          </div>
+          <Link
+            href="/workspace/upload"
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Upload aria-hidden="true" className="h-4 w-4" />
+            Upload Table 4
+          </Link>
+        </div>
+
+        {/* Quick stats */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div
+            className="flex items-center justify-between rounded-xl border bg-muted/40 px-4 py-3 text-sm"
+            aria-label="Monthly generation usage"
+          >
+            <span className="text-muted-foreground capitalize">{tier} plan</span>
+            <span className="font-medium tabular-nums">
+              {isUnlimited
+                ? `${monthlyCount} generated this month`
+                : `${monthlyCount} / ${limits.maxGenerations} this month`}
+            </span>
+          </div>
+          <Link
+            href="/workspace/coursefiles"
+            className="flex items-center justify-between rounded-xl border bg-muted/40 px-4 py-3 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="View all coursefiles"
+          >
+            <span className="flex items-center gap-2 text-muted-foreground">
+              <FileText aria-hidden="true" className="h-4 w-4" />
+              View all coursefiles
+            </span>
+            <ArrowRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+          </Link>
+        </div>
       </section>
 
       {reviewer && (
