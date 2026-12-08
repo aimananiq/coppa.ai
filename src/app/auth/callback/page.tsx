@@ -15,10 +15,16 @@ import { useRouter } from "next/navigation";
 export default function AuthCallbackPage() {
   const router = useRouter();
   const [status, setStatus] = useState("Signing you in...");
+  const [debug, setDebug] = useState("");
 
   useEffect(() => {
     const handleCallback = async () => {
+      // Debug: log what we received
+      const fullUrl = window.location.href;
       const hash = window.location.hash.substring(1); // remove #
+      const search = window.location.search;
+      setDebug(`URL: ${fullUrl}\nHash: ${hash ? hash.substring(0, 100) : "(empty)"}\nSearch: ${search || "(empty)"}`);
+
       const params = new URLSearchParams(hash);
 
       const accessToken = params.get("access_token");
@@ -73,6 +79,7 @@ export default function AuthCallbackPage() {
   return (
     <div className="flex min-h-screen items-center justify-center">
       <p className="text-muted-foreground">{status}</p>
+      {debug && <pre className="mt-4 text-xs text-muted-foreground whitespace-pre-wrap max-w-lg">{debug}</pre>}
     </div>
   );
 }
