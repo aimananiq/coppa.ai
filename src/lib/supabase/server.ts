@@ -9,7 +9,12 @@ import type { Database } from "./database.types";
 export async function createClient() {
   const env = publicEnv();
   const cookieStore = await cookies();
+  // Override storageKey to match browser client cookie name
+  const pubUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const storageKey = pubUrl ? `sb-${new URL(pubUrl).hostname.split(".")[0]}-auth-token` : undefined;
+
   return createServerClient<Database>(supabaseServerUrl(), env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    ...(storageKey ? { auth: { storageKey } } : {}),
     cookies: {
       getAll() {
         return cookieStore.getAll();

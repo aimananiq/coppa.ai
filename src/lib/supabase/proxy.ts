@@ -30,7 +30,16 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
     return response; // Not configured: pages render a setup notice.
   }
 
+  // Override storageKey to match the browser client's cookie name.
+  // Browser uses NEXT_PUBLIC_SUPABASE_URL hostname → "sb-coursefile-auth-token"
+  // Server uses SUPABASE_INTERNAL_URL hostname → "sb-supabasekong-...-auth-token" (wrong)
+  const publicUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const browserStorageKey = publicUrl
+    ? `sb-${new URL(publicUrl).hostname.split(".")[0]}-auth-token`
+    : undefined;
+
   const supabase = createServerClient(url, key, {
+    ...(browserStorageKey ? { auth: { storageKey: browserStorageKey } } : {}),
     cookies: {
       getAll() {
         return request.cookies.getAll();
