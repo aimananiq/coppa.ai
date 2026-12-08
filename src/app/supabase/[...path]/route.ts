@@ -46,7 +46,8 @@ async function handler(request: Request, { params }: { params: Promise<{ path: s
     const internalBase = INTERNAL_URL();
     if (location.startsWith(internalBase)) {
       // Rewrite internal URL → public proxy URL
-      const publicBase = `${url.origin}/supabase`;
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || url.origin;
+      const publicBase = `${appUrl}/supabase`;
       responseHeaders.set("location", location.replace(internalBase, publicBase));
     }
   }
