@@ -21,6 +21,11 @@ async function handler(request: Request, { params }: { params: Promise<{ path: s
 
   const headers = new Headers(request.headers);
   headers.set("host", targetUrl.host);
+  // Kong requires the apikey header for all requests
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (anonKey && !headers.has("apikey")) {
+    headers.set("apikey", anonKey);
+  }
   // Remove headers that break the proxy
   headers.delete("connection");
   headers.delete("transfer-encoding");

@@ -28,19 +28,13 @@ export function AuthForm({ mode, next, labels: l }: { mode: "login" | "signup"; 
   const handleGoogleSignIn = async () => {
     const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
-    const { data, error } = await supabase.auth.signInWithOAuth({
+    // NEXT_PUBLIC_SUPABASE_URL is already coursefile.ai/supabase — SDK builds the correct URL
+    await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
-        skipBrowserRedirect: true,
       },
     });
-    if (data?.url) {
-      // Rewrite the OAuth URL to go through our proxy instead of the internal Supabase URL
-      const url = new URL(data.url);
-      const proxyUrl = new URL(`${window.location.origin}/supabase${url.pathname}${url.search}`);
-      window.location.href = proxyUrl.toString();
-    }
   };
 
   return (
