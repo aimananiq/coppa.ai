@@ -19,6 +19,8 @@ import { formatStandardsForPrompt } from "@/lib/standards/prompt";
 export interface GenerateOptions {
   llmCall: (system: string, user: string) => Promise<string>;
   maxRetries?: number;
+  /** Extra context injected into every generation pass (e.g. CQI trigger results). */
+  extraContext?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -163,7 +165,7 @@ export async function generateDocument(
   refs: AcademicReference[],
   options: GenerateOptions,
 ): Promise<GenerationResult> {
-  const { llmCall, maxRetries = 2 } = options;
+  const { llmCall, maxRetries = 2, extraContext } = options;
 
   const courseBlock = formatContextForPrompt(ctx);
   const refsBlock = formatRefsForPrompt(refs);
@@ -190,6 +192,10 @@ export async function generateDocument(
 
     if (standardsBlock) {
       userParts.push("", standardsBlock);
+    }
+
+    if (extraContext) {
+      userParts.push("", extraContext);
     }
 
     if (pass.contextFromPrevious && Object.keys(accumulated).length > 0) {

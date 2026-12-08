@@ -15,6 +15,8 @@ export interface ScoringLoopOptions {
   llmCall: (system: string, user: string) => Promise<string>;
   maxRetries: number;
   qualityTarget: number;
+  /** Extra context injected into generation (e.g. CQI trigger results). */
+  extraContext?: string;
 }
 
 export interface ScoringResult extends GenerationResult {
@@ -39,7 +41,7 @@ export async function generateWithScoringLoop(
   options: ScoringLoopOptions,
 ): Promise<ScoringResult> {
   const profile = getProfile(docType);
-  const { llmCall, maxRetries, qualityTarget } = options;
+  const { llmCall, maxRetries, qualityTarget, extraContext } = options;
 
   let best: GenerationResult | null = null;
   let bestScore = -1;
@@ -50,6 +52,7 @@ export async function generateWithScoringLoop(
       llmCall,
       // On retries, allow the inner generate to do one targeted fix pass
       maxRetries: attempt === 0 ? 1 : 0,
+      extraContext,
     };
 
     const result = await generateDocument(profile, ctx, refs, genOptions);

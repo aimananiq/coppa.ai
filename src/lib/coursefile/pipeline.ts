@@ -21,7 +21,8 @@ import {
   generateDocxFromTemplate,
   convertDocxToPdf,
 } from "@/lib/whatsapp/docx-generator";
-import { crossValidate, runProgrammaticTriggers } from "@/lib/standards";
+import { crossValidate, runProgrammaticTriggers, formatTriggersForPrompt } from "@/lib/standards";
+import type { TriggerResult } from "@/lib/standards";
 import { log } from "@/lib/log";
 import { join } from "node:path";
 
@@ -253,10 +254,22 @@ export async function runPipeline(
       await progress("Reference search failed; continuing without external references.");
     }
 
-    // 8. Update event status to "generating"
+    // 8. Run programmatic CQI triggers (before generation so results feed into CQI doc)
+    await progress("Running MQA compliance triggers...");
+    const triggerResults = runProgrammaticTriggers(courseContext, refs);
+    const triggerFlags = triggerResults.filter((t) => t.status === "flag");
+    if (triggerFlags.length > 0) {
+      await progress(
+        `CQI triggers: ${triggerFlags.length} flag(s) — ` +
+          triggerFlags.map((t) => `T${t.trigger}`).join(", "),
+      );
+    }
+    const cqiTriggerContext = formatTriggersForPrompt(triggerResults);
+
+    // 9. Update event status to "generating"
     await updateGenerationEvent(supabase, eventId, { status: "generating" });
 
-    // 9. Generate documents with scoring loop
+    // 10. Generate documents with scoring loop
     const results: BotResult[] = [];
     let totalInputTokens = 0;
     let totalOutputTokens = 0;
@@ -265,6 +278,8 @@ export async function runPipeline(
     for (const { docType, label } of DOC_TYPES) {
       await progress(`Generating ${label}...`);
       try {
+        // Inject trigger findings as extra context for CQI document
+        const extraContext = docType === "cqi" ? cqiTriggerContext : undefined;
         const scoringResult = await generateWithScoringLoop(
           docType,
           courseContext,
@@ -273,6 +288,7 @@ export async function runPipeline(
             llmCall,
             maxRetries: tierLimits.maxRetries,
             qualityTarget: tierLimits.qualityTarget,
+            extraContext,
           },
         );
 
@@ -312,18 +328,7 @@ export async function runPipeline(
       }
     }
 
-    // 9b. Run programmatic CQI triggers
-    await progress("Running MQA compliance triggers...");
-    const triggerResults = runProgrammaticTriggers(courseContext, refs);
-    const triggerFlags = triggerResults.filter((t) => t.status === "flag");
-    if (triggerFlags.length > 0) {
-      await progress(
-        `CQI triggers: ${triggerFlags.length} flag(s) — ` +
-          triggerFlags.map((t) => `T${t.trigger}`).join(", "),
-      );
-    }
-
-    // 9c. Cross-document consistency check
+    // 10b. Cross-document consistency check
     await progress("Checking cross-document consistency...");
     const docMap = new Map<DocType, Record<string, unknown>>();
     for (const r of results) {
