@@ -50,7 +50,6 @@ export async function updateSession(request: NextRequest, requestHeaders: Header
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
   if (!user && PROTECTED_PREFIXES.some((p) => path.startsWith(p))) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
