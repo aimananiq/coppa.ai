@@ -1,14 +1,35 @@
 import Link from "next/link";
-import { ArrowRight, FileCheck2, ShieldCheck, Workflow } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  CheckSquare,
+  ClipboardCheck,
+  FileCheck2,
+  GitBranch,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 import { Logo } from "@/components/app/logo";
 import { ThemeToggle } from "@/components/app/theme";
-import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { buttonVariants } from "@/components/ui/button";
-import { listAgents } from "@/lib/agents/registry";
 import { LocaleSwitch } from "@/components/app/locale-switch";
 import { themeLabels } from "@/lib/i18n/theme-labels";
 import { getLocale } from "@/lib/i18n/server";
-import { translator } from "@/lib/i18n/dictionaries";
+import { translator, type MessageKey } from "@/lib/i18n/dictionaries";
+
+const DOC_ICONS: LucideIcon[] = [
+  ClipboardCheck,
+  Calendar,
+  GitBranch,
+  CheckSquare,
+  Users,
+  BookOpen,
+  TrendingUp,
+];
 
 export default async function Home() {
   const locale = await getLocale();
@@ -18,7 +39,11 @@ export default async function Home() {
     { icon: ShieldCheck, title: t("landing.p2.title"), body: t("landing.p2.body") },
     { icon: FileCheck2, title: t("landing.p3.title"), body: t("landing.p3.body") },
   ];
-  const agents = listAgents();
+  const DOCS = ([1, 2, 3, 4, 5, 6, 7] as const).map((n) => ({
+    icon: DOC_ICONS[n - 1]!,
+    title: t(`landing.docs.${n}.title` as MessageKey),
+    body: t(`landing.docs.${n}.body` as MessageKey),
+  }));
   return (
     <div className="flex flex-1 flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
@@ -68,17 +93,14 @@ export default async function Home() {
 
         <section className="border-t bg-muted/40">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-            <h2 className="text-2xl font-semibold tracking-tight">{t("landing.agents.title")}</h2>
-            <p className="mt-2 text-muted-foreground">{t("landing.agents.lead")}</p>
+            <h2 className="text-2xl font-semibold tracking-tight">{t("landing.docs.title")}</h2>
+            <p className="mt-2 text-muted-foreground">{t("landing.docs.lead")}</p>
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {agents.map((agent) => (
-                <li key={agent.id} className="flex gap-4 rounded-2xl border bg-card p-5">
-                  <AgentAvatar agent={agent} />
-                  <div>
-                    <p className="font-semibold">{agent.codename}</p>
-                    <p className="text-sm font-medium text-primary">{agent.title}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{agent.summary}</p>
-                  </div>
+              {DOCS.map(({ icon: Icon, title, body }) => (
+                <li key={title} className="rounded-2xl border bg-card p-5">
+                  <Icon className="mb-3 size-5 text-primary" aria-hidden />
+                  <p className="font-semibold">{title}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{body}</p>
                 </li>
               ))}
             </ul>
