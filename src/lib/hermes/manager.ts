@@ -137,8 +137,10 @@ export class HermesManager {
             { role: "system", content: system },
             { role: "user", content: user },
           ],
-          temperature: 0.3,
+          temperature: 0,
           max_tokens: 8192,
+          response_format: { type: "json_object" },
+          reasoning: { effort: "none" },
         }),
       });
 

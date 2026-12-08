@@ -59,7 +59,7 @@ export const courseContextSchema = z.object({
   slt: z
     .object({
       total: z.number().nullable().default(null),
-      breakdown: z.record(z.string(), z.number()).nullable().default(null),
+      breakdown: z.record(z.string(), z.preprocess((v) => (v === null ? 0 : v), z.number())).nullable().default(null),
     })
     .default({ total: null, breakdown: null }),
   mapping: z

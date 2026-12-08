@@ -22,68 +22,38 @@ export interface InputIssue {
 // Prompt constants
 // ---------------------------------------------------------------------------
 
-const SYSTEM_PROMPT =
-  "Extract ONLY what is explicitly in the document. Use null for anything not present. Do NOT infer or invent.";
+// XML-structured prompts for DeepSeek V4 Flash compatibility
+const SYSTEM_PROMPT = `<system_directive>
+You are a headless data extraction API with no conversational capabilities.
+Output ONLY valid JSON matching the schema below. No markdown, no explanation, no code blocks.
+</system_directive>
 
-const USER_PROMPT_TEMPLATE = (rawText: string) => `
-Extract the course context from the following Table 4 document text and return a JSON object with this structure:
+<rules>
+- Extract ONLY what is explicitly in the document
+- Use null for anything not present — do NOT infer or invent
+- Output a single JSON object — nothing else
+- Do NOT wrap output in markdown code blocks
+</rules>`;
 
+const USER_PROMPT_TEMPLATE = (rawText: string) => `<schema>
 {
-  "course": {
-    "name": "string (required)",
-    "code": "string (required)",
-    "credits": "number (required, integer)",
-    "classification": "string or empty string",
-    "synopsis": "string or empty string",
-    "prerequisite": "string, default None",
-    "programme": "string or empty string",
-    "semester": "integer or null",
-    "yearOffered": "integer or null",
-    "staff": ["array of staff name strings"]
-  },
-  "clos": [
-    {
-      "id": "string e.g. CLO1",
-      "statement": "string",
-      "bloomCode": "string e.g. C2",
-      "bloomDomain": "string e.g. Cognitive",
-      "bloomLevel": "integer 1-6",
-      "plo": "string",
-      "teaching": ["array of strings"],
-      "assessment": ["array of strings"]
-    }
-  ],
-  "topics": [
-    {
-      "week": "integer",
-      "title": "string",
-      "subtopics": ["array of strings"],
-      "clo": "string e.g. CLO1"
-    }
-  ],
-  "assessments": [
-    {
-      "name": "string",
-      "weight": "number (percentage)",
-      "type": "string",
-      "clos": ["array of CLO ids"],
-      "timing": "string or empty string"
-    }
-  ],
-  "slt": {
-    "total": "number or null",
-    "breakdown": { "key": "number" } or null
-  },
-  "mapping": {
-    "cloPlo": [{ "clo": "string", "plo": "string" }],
-    "skills": ["array of strings"]
-  },
-  "references": ["array of reference strings"]
+  "course": { "name": "string", "code": "string", "credits": 3, "classification": "", "synopsis": "", "prerequisite": "None", "programme": "", "semester": null, "yearOffered": null, "staff": [] },
+  "clos": [{ "id": "CLO1", "statement": "...", "bloomCode": "C2", "bloomDomain": "Cognitive", "bloomLevel": 2, "plo": "PLO1", "teaching": ["Lecture"], "assessment": ["Quiz"] }],
+  "topics": [{ "week": 1, "title": "...", "subtopics": ["..."], "clo": "CLO1" }],
+  "assessments": [{ "name": "Assignment", "weight": 20, "type": "Individual", "clos": ["CLO1"], "timing": "Week 5" }],
+  "slt": { "total": 120, "breakdown": { "Lecture": 28, "Tutorial": 14, "Independent": 78 } },
+  "mapping": { "cloPlo": [{ "clo": "CLO1", "plo": "PLO1" }], "skills": ["Cognitive skills"] },
+  "references": ["Author (Year). Title. Publisher."]
 }
+</schema>
 
-Document text:
+<document>
 ${rawText}
-`;
+</document>
+
+<task>
+Extract course information from the document above. Return a single JSON object matching the schema. Use actual values from the document — not the example values. Use null for anything not found.
+</task>`;
 
 // ---------------------------------------------------------------------------
 // JSON parsing helpers

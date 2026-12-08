@@ -144,8 +144,11 @@ function createLlmCall(
           { role: "system", content: system },
           { role: "user", content: user },
         ],
-        temperature: 0.3,
+        temperature: 0,
         max_tokens: 8192,
+        response_format: { type: "json_object" },
+        // Disable thinking mode for DeepSeek — prevents JSON corruption
+        reasoning: { effort: "none" },
       }),
     });
 
