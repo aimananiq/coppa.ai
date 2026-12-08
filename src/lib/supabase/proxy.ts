@@ -16,6 +16,14 @@ const AUTH_PAGES = ["/login", "/signup"];
 export async function updateSession(request: NextRequest, requestHeaders: Headers = new Headers(request.headers)) {
   const next = () => NextResponse.next({ request: { headers: requestHeaders } });
   let response = next();
+
+  // Skip session refresh on auth callback — getUser() with the internal Supabase URL
+  // can clear the PKCE verifier cookie that the callback handler needs.
+  const path = request.nextUrl.pathname;
+  if (path.startsWith("/auth/callback") || path.startsWith("/auth/confirm")) {
+    return response;
+  }
+
   const url = supabaseServerUrl() || undefined;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
