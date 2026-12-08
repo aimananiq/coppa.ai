@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getTenantConfig, createTenantConfig } from "@/lib/tenant/config";
 import { getMonthlyGenerationCount } from "@/lib/tenant/events";
 import { TIER_LIMITS } from "@/lib/tenant/types";
+import { FileUpload } from "@/components/app/file-upload";
 
 export const metadata: Metadata = { title: "Upload Table 4" };
 
@@ -80,18 +81,7 @@ export default async function UploadPage() {
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border-2 border-dashed bg-card p-8 text-center">
-          <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-muted">
-            <FileUp className="size-7 text-muted-foreground" aria-hidden />
-          </div>
-          <p className="text-sm font-medium">Drag and drop your Table 4 here</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Word (.docx) or Excel (.xlsx) · max 20 MB
-          </p>
-          <p className="mt-4 text-xs text-muted-foreground">
-            File upload will be enabled in the next release.
-          </p>
-        </div>
+        <FileUpload canGenerate={!overLimit} />
       )}
 
       {!overLimit && remaining !== null && (
