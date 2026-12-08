@@ -20,11 +20,19 @@ export async function GET(request: Request) {
 
   if (code) {
     const cookieStore = await cookies();
-    // Use the PUBLIC Supabase URL — same as the browser client — so PKCE verifier matches
+    // Use SUPABASE_INTERNAL_URL for the actual API call (server can reach Kong directly)
+    // BUT override storageKey to match the browser client's cookie name.
+    // Browser uses NEXT_PUBLIC_SUPABASE_URL hostname ("coursefile") → "sb-coursefile-auth-token"
+    // Server uses SUPABASE_INTERNAL_URL hostname ("supabasekong-...") → different key
+    // The PKCE verifier cookie is stored under the browser's key — server must use the same.
+    const publicUrl = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "https://coursefile.ai");
+    const browserStorageKey = `sb-${publicUrl.hostname.split(".")[0]}-auth-token`;
+
     const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
       {
+        auth: { storageKey: browserStorageKey },
         cookies: {
           getAll() { return cookieStore.getAll(); },
           setAll(cookiesToSet) {
