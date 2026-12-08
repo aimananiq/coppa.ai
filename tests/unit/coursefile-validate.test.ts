@@ -174,7 +174,9 @@ describe("buildValidationResult", () => {
     const result = buildValidationResult(structural, quality);
 
     expect(result.passed).toBe(false);
-    expect(result.score).toBe(67);
+    // Hybrid scoring: structural 1/2 pass = 15/30, quality 1/1 pass = 20/20,
+    // empty standards = 40/40, empty crossDoc = 10/10 → total 85/100
+    expect(result.score).toBe(85);
     expect(result.structural).toHaveLength(2);
     expect(result.quality).toHaveLength(1);
     expect(result.failures).toContain("Has code");
