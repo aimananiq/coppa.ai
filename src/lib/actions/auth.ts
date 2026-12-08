@@ -58,7 +58,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.fullName, phone: parsed.data.phone || undefined },
-      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_APP_URL}/auth/callback${
+      emailRedirectTo: `${publicEnv().NEXT_PUBLIC_APP_URL}/auth/confirm${
         typeof formData.get("next") === "string" && formData.get("next")
           ? `?next=${encodeURIComponent(safeNext(formData.get("next")))}`
           : ""
