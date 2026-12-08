@@ -37,13 +37,17 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   redirect(next);
 }
 
-const signUpSchema = credentials.extend({ fullName: z.string().trim().min(2, "Enter your full name").max(120) });
+const signUpSchema = credentials.extend({
+  fullName: z.string().trim().min(2, "Enter your full name").max(120),
+  phone: z.string().trim().max(20).optional().default(""),
+});
 
 export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = signUpSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
     fullName: formData.get("fullName"),
+    phone: formData.get("phone") ?? "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const limited = await rateLimit("signUp", (await clientAddress()) ?? "unattributed");
@@ -53,7 +57,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: { full_name: parsed.data.fullName },
+      data: { full_name: parsed.data.fullName, phone: parsed.data.phone || undefined },
       emailRedirectTo: `${publicEnv().NEXT_PUBLIC_APP_URL}/auth/callback${
         typeof formData.get("next") === "string" && formData.get("next")
           ? `?next=${encodeURIComponent(safeNext(formData.get("next")))}`

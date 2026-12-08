@@ -13,5 +13,8 @@ export function authLabels(t: (k: MessageKey) => string): AuthLabels {
     createLink: t("auth.createLink"),
     haveAccount: t("auth.haveAccount"),
     signInLink: t("auth.signInLink"),
+    googleButton: t("auth.googleButton"),
+    orContinue: t("auth.orContinue"),
+    phone: t("auth.phone"),
   };
 }
