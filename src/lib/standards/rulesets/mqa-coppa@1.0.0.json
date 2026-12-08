@@ -1,0 +1,347 @@
+{
+  "id": "mqa-coppa",
+  "version": "1.0.0",
+  "status": "draft_unverified",
+  "sourceReference": "MQA COPPA 2nd Edition (2021, updated guidelines 2024) — clause numbers use area code + sequential index where exact sub-clause numbers are unverified",
+  "areas": [
+    {
+      "code": "A1",
+      "name": "Programme Development and Delivery",
+      "standards": [
+        {
+          "clause": "A1.S1",
+          "statement": "Programme Educational Objectives (PEOs) must be clearly stated and aligned to the institution's mission and vision",
+          "docTypes": ["table4", "jsu"],
+          "checkType": "rubric",
+          "validator": "peo_stated_and_aligned",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A1.S2",
+          "statement": "Programme Learning Outcomes (PLOs) must be derived from and traceable to the stated PEOs",
+          "docTypes": ["table4", "jsu"],
+          "checkType": "binary",
+          "validator": "plo_traces_to_peo",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A1.S3",
+          "statement": "PLOs must be written using measurable action verbs at the programme level",
+          "docTypes": ["table4", "jsu"],
+          "checkType": "binary",
+          "validator": "plo_uses_measurable_verbs",
+          "category": "standards",
+          "weight": 1
+        },
+        {
+          "clause": "A1.S4",
+          "statement": "Course Learning Outcomes (CLOs) must be explicitly mapped to Programme Learning Outcomes (PLOs)",
+          "docTypes": ["table4", "jsu"],
+          "checkType": "binary",
+          "validator": "clo_plo_mapping_present",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A1.S5",
+          "statement": "Constructive alignment must be demonstrated: CLOs, teaching-learning activities, and assessments must be coherently linked",
+          "docTypes": ["table4", "jsu", "lesson_plan"],
+          "checkType": "rubric",
+          "validator": "constructive_alignment_check",
+          "category": "quality",
+          "weight": 2
+        },
+        {
+          "clause": "A1.S6",
+          "statement": "Bloom's Taxonomy cognitive levels must be distributed across CLOs to cover lower- and higher-order thinking skills",
+          "docTypes": ["table4", "jsu"],
+          "checkType": "rubric",
+          "validator": "bloom_level_distribution",
+          "category": "standards",
+          "weight": 1
+        },
+        {
+          "clause": "A1.S7",
+          "statement": "Teaching and learning methods must be appropriate to the declared Bloom taxonomy level of each CLO",
+          "docTypes": ["table4", "jsu", "lesson_plan"],
+          "checkType": "rubric",
+          "validator": "teaching_method_level_match",
+          "category": "quality",
+          "weight": 1
+        },
+        {
+          "clause": "A1.S8",
+          "statement": "Curriculum structure must show adequate student learning time (SLT) distributed across face-to-face, guided, and independent study",
+          "docTypes": ["table4", "jsu", "lesson_plan"],
+          "checkType": "binary",
+          "validator": "slt_distribution_present",
+          "category": "structural",
+          "weight": 1
+        },
+        {
+          "clause": "A1.S9",
+          "statement": "Credit hours assigned to the course must correspond to actual SLT totals based on MQF credit hour definition (1 credit = 40 notional hours)",
+          "docTypes": ["table4", "jsu"],
+          "checkType": "binary",
+          "validator": "credit_hour_slt_ratio",
+          "category": "structural",
+          "weight": 2
+        },
+        {
+          "clause": "A1.S10",
+          "statement": "Topics and subtopics must comprehensively cover the stated CLOs without significant gaps",
+          "docTypes": ["table4", "jsu", "lesson_plan"],
+          "checkType": "rubric",
+          "validator": "topic_clo_coverage",
+          "category": "standards",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "code": "A2",
+      "name": "Assessment of Student Learning",
+      "standards": [
+        {
+          "clause": "A2.S1",
+          "statement": "Assessment methods must be aligned to the CLOs they are intended to measure",
+          "docTypes": ["table4", "jsu", "cap"],
+          "checkType": "binary",
+          "validator": "assessment_clo_alignment",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A2.S2",
+          "statement": "Assessment component weightings must be clearly stated and sum to 100%",
+          "docTypes": ["table4", "jsu", "cap"],
+          "checkType": "binary",
+          "validator": "assessment_weights_sum_100",
+          "category": "structural",
+          "weight": 2
+        },
+        {
+          "clause": "A2.S3",
+          "statement": "A balance of formative and summative assessments must be present to support continuous learning",
+          "docTypes": ["table4", "jsu", "cap", "lesson_plan"],
+          "checkType": "rubric",
+          "validator": "formative_summative_balance",
+          "category": "standards",
+          "weight": 1
+        },
+        {
+          "clause": "A2.S4",
+          "statement": "Assessment rubrics or marking schemes must be defined for each major assessment component",
+          "docTypes": ["table4", "cap"],
+          "checkType": "binary",
+          "validator": "rubric_defined_per_assessment",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A2.S5",
+          "statement": "Rubric descriptors must distinguish performance at multiple levels (e.g., excellent, satisfactory, needs improvement)",
+          "docTypes": ["cap"],
+          "checkType": "rubric",
+          "validator": "rubric_has_performance_levels",
+          "category": "quality",
+          "weight": 1
+        },
+        {
+          "clause": "A2.S6",
+          "statement": "Assessment tasks must require cognitive operations consistent with the Bloom level of the mapped CLO",
+          "docTypes": ["table4", "jsu", "cap"],
+          "checkType": "rubric",
+          "validator": "assessment_bloom_level_match",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A2.S7",
+          "statement": "Every CLO must be assessed by at least one assessment component",
+          "docTypes": ["table4", "jsu", "cap"],
+          "checkType": "binary",
+          "validator": "clo_has_assessment",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A2.S8",
+          "statement": "Moderation or peer review process for assessments must be documented or referenced",
+          "docTypes": ["table4", "cap"],
+          "checkType": "binary",
+          "validator": "assessment_moderation_referenced",
+          "category": "standards",
+          "weight": 1
+        },
+        {
+          "clause": "A2.S9",
+          "statement": "Attainment threshold for each CLO must be explicitly stated (minimum passing benchmark)",
+          "docTypes": ["table4", "jsu", "cqi"],
+          "checkType": "binary",
+          "validator": "clo_attainment_threshold_stated",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A2.S10",
+          "statement": "Assessment diversity must include at least two distinct assessment types (e.g., not exclusively final examination)",
+          "docTypes": ["table4", "jsu", "cap"],
+          "checkType": "binary",
+          "validator": "assessment_type_diversity",
+          "category": "quality",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "code": "A5",
+      "name": "Educational Resources",
+      "standards": [
+        {
+          "clause": "A5.S1",
+          "statement": "Main references must include at least one primary textbook with publication year within the last 10 years",
+          "docTypes": ["table4", "jsu", "textbook"],
+          "checkType": "binary",
+          "validator": "reference_currency_check",
+          "category": "standards",
+          "weight": 1
+        },
+        {
+          "clause": "A5.S2",
+          "statement": "References must include complete bibliographic information (author, title, year, publisher or DOI)",
+          "docTypes": ["table4", "jsu", "textbook"],
+          "checkType": "binary",
+          "validator": "reference_bibliographic_completeness",
+          "category": "structural",
+          "weight": 1
+        },
+        {
+          "clause": "A5.S3",
+          "statement": "References must be relevant to the course content and stated CLOs",
+          "docTypes": ["table4", "jsu", "textbook"],
+          "checkType": "rubric",
+          "validator": "reference_relevance_to_clos",
+          "category": "quality",
+          "weight": 1
+        },
+        {
+          "clause": "A5.S4",
+          "statement": "A minimum of three references must be listed, covering foundational, current, and supplementary materials",
+          "docTypes": ["table4", "jsu"],
+          "checkType": "binary",
+          "validator": "reference_minimum_count",
+          "category": "standards",
+          "weight": 1
+        },
+        {
+          "clause": "A5.S5",
+          "statement": "Teaching materials (slides, handouts, case studies) must be listed or referenced in the course plan",
+          "docTypes": ["table4", "jsu", "lesson_plan"],
+          "checkType": "binary",
+          "validator": "teaching_materials_listed",
+          "category": "standards",
+          "weight": 1
+        },
+        {
+          "clause": "A5.S6",
+          "statement": "Digital or online learning resources must be accessible and appropriate for the stated learning outcomes",
+          "docTypes": ["table4", "jsu", "lesson_plan"],
+          "checkType": "rubric",
+          "validator": "digital_resources_accessibility",
+          "category": "quality",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "code": "A7",
+      "name": "Programme Monitoring, Review and Continual Quality Improvement",
+      "standards": [
+        {
+          "clause": "A7.S1",
+          "statement": "CLO attainment data must be collected and recorded for each offering of the course",
+          "docTypes": ["cqi"],
+          "checkType": "binary",
+          "validator": "cqi_attainment_data_present",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A7.S2",
+          "statement": "CQI report must analyse CLO attainment against the declared threshold and identify underperforming CLOs",
+          "docTypes": ["cqi"],
+          "checkType": "rubric",
+          "validator": "cqi_threshold_analysis",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A7.S3",
+          "statement": "Action plans must be provided for each CLO that did not meet the attainment threshold",
+          "docTypes": ["cqi"],
+          "checkType": "binary",
+          "validator": "cqi_action_plan_for_failed_clos",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A7.S4",
+          "statement": "Action plans must be specific, measurable, and time-bound (not generic statements such as 'improve teaching')",
+          "docTypes": ["cqi"],
+          "checkType": "rubric",
+          "validator": "cqi_action_plan_specificity",
+          "category": "quality",
+          "weight": 2
+        },
+        {
+          "clause": "A7.S5",
+          "statement": "CQI report must reference feedback sources (student feedback, peer review, external examiner) as evidence",
+          "docTypes": ["cqi"],
+          "checkType": "rubric",
+          "validator": "cqi_feedback_sources_cited",
+          "category": "standards",
+          "weight": 1
+        },
+        {
+          "clause": "A7.S6",
+          "statement": "Follow-up on previous CQI action plans must be documented, showing whether prior actions were implemented",
+          "docTypes": ["cqi"],
+          "checkType": "binary",
+          "validator": "cqi_prior_action_followup",
+          "category": "standards",
+          "weight": 2
+        },
+        {
+          "clause": "A7.S7",
+          "statement": "PLO attainment trends must be tracked across multiple offerings to demonstrate programme-level improvement",
+          "docTypes": ["cqi"],
+          "checkType": "rubric",
+          "validator": "cqi_plo_trend_analysis",
+          "category": "quality",
+          "weight": 1
+        },
+        {
+          "clause": "A7.S8",
+          "statement": "CQI evidence must be data-driven, referencing quantitative attainment percentages rather than qualitative assertions alone",
+          "docTypes": ["cqi"],
+          "checkType": "rubric",
+          "validator": "cqi_data_driven_evidence",
+          "category": "quality",
+          "weight": 2
+        },
+        {
+          "clause": "A7.S9",
+          "statement": "Curriculum review cycle must be documented, with the last review date stated",
+          "docTypes": ["table4", "jsu", "cqi"],
+          "checkType": "binary",
+          "validator": "curriculum_review_date_stated",
+          "category": "standards",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

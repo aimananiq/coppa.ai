@@ -1,0 +1,138 @@
+{
+  "id": "ai-policy",
+  "version": "1.0.0",
+  "status": "draft_unverified",
+  "sourceReference": "Malaysian University AI Policies 2024-2026 (UM Academic Policy on AI 2025, UKM GenAI Guidelines 2026, UTM Guidelines for Generative AI in Teaching and Learning, MOHE GenAI Framework 2024)",
+  "elements": [
+    {
+      "id": "ai_enhanced_activities",
+      "name": "AI-Enhanced Learning Activities",
+      "description": "Course includes activities where students use AI tools (prompt engineering, AI-assisted analysis, AI-mediated collaboration)",
+      "scanFields": ["topics.subtopics", "topics.title", "assessments.name"],
+      "keywords": [
+        "AI",
+        "artificial intelligence",
+        "machine learning",
+        "prompt engineering",
+        "ChatGPT",
+        "generative AI",
+        "AI-assisted",
+        "AI-mediated",
+        "AI tool",
+        "large language model",
+        "LLM",
+        "Copilot",
+        "Gemini",
+        "AI literacy",
+        "responsible AI use"
+      ],
+      "sources": [
+        "UM Academic Policy on Artificial Intelligence 2025",
+        "UKM Garis Panduan GenAI 2026",
+        "MOHE Guidelines on Generative AI in Higher Education 2024"
+      ]
+    },
+    {
+      "id": "digital_competency_outcomes",
+      "name": "Digital Competency Outcomes",
+      "description": "At least one CLO or learning objective addresses AI literacy or computational thinking",
+      "scanFields": ["clos.statement"],
+      "keywords": [
+        "AI literacy",
+        "computational thinking",
+        "digital competency",
+        "data analytics",
+        "algorithmic",
+        "digital literacy",
+        "technology fluency",
+        "data-driven",
+        "digital skills",
+        "information literacy",
+        "critical evaluation of AI",
+        "AI tools proficiency"
+      ],
+      "sources": [
+        "UTM Graduate Attributes Framework",
+        "MQF 2nd Edition Domain 4 (Digital Competency)",
+        "UPM Graduate Capabilities Framework"
+      ]
+    },
+    {
+      "id": "tech_mediated_assessment",
+      "name": "Technology-Mediated Assessment",
+      "description": "At least one assessment involves students using or evaluating AI tools",
+      "scanFields": ["assessments.name", "assessments.type"],
+      "keywords": [
+        "AI tool",
+        "digital portfolio",
+        "online assessment",
+        "technology-enhanced",
+        "simulation",
+        "AI-generated",
+        "automated",
+        "e-assessment",
+        "AI-assisted project",
+        "prompt engineering task",
+        "AI output evaluation",
+        "AI reflection"
+      ],
+      "sources": [
+        "UM Assessment Guidelines for the AI Era 2025",
+        "UTM Guidelines for Generative AI in Teaching and Learning",
+        "UiTM AI-Assisted Learning Assessment Framework"
+      ]
+    },
+    {
+      "id": "academic_integrity_ai",
+      "name": "Academic Integrity in AI Context",
+      "description": "Course materials reference AI-generated content policies, ethical use guidelines, or citation requirements for AI-assisted work",
+      "scanFields": ["topics.title", "topics.subtopics", "references"],
+      "keywords": [
+        "AI ethics",
+        "academic integrity",
+        "plagiarism",
+        "AI-generated content",
+        "citation policy",
+        "ethical use",
+        "responsible AI",
+        "AI disclosure",
+        "turnitin",
+        "AI declaration",
+        "originality",
+        "AI acknowledgement",
+        "undisclosed AI use",
+        "AI-assisted writing"
+      ],
+      "sources": [
+        "UM Academic Policy on Artificial Intelligence 2025",
+        "UKM Academic Integrity Guidelines on AI 2026",
+        "UTM AI Use Policy for Students",
+        "USM Declaration of Generative AI Policy",
+        "UPM Academic Integrity Framework"
+      ]
+    },
+    {
+      "id": "faculty_ai_readiness",
+      "name": "Faculty AI Readiness",
+      "description": "Evidence of instructor preparation for AI-integrated teaching",
+      "scanFields": ["course.staff", "clos.teaching"],
+      "keywords": [
+        "AI training",
+        "digital pedagogy",
+        "technology integration",
+        "AI tools in teaching",
+        "AI-enhanced instruction",
+        "faculty development",
+        "professional development AI",
+        "GenAI competency",
+        "AI-informed curriculum design",
+        "educator AI skills"
+      ],
+      "sources": [
+        "UPM Teaching and Learning Policy 2024",
+        "MOHE Guidelines on Generative AI in Higher Education 2024",
+        "UTM Centre for Academic Excellence AI Readiness Framework"
+      ]
+    }
+  ]
+}
