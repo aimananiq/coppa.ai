@@ -110,6 +110,14 @@ export default async function Home() {
 
       <footer className="border-t py-8 text-center text-sm text-muted-foreground">
         © {new Date().getFullYear()} coursefile.ai · {t("landing.footer")}
+        {" · "}
+        <Link href="/privacy" className="underline-offset-4 hover:underline">
+          Privacy Policy
+        </Link>
+        {" · "}
+        <Link href="/terms" className="underline-offset-4 hover:underline">
+          Terms of Service
+        </Link>
       </footer>
     </div>
   );
