@@ -1,50 +1,40 @@
 import { NextResponse } from "next/server";
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import { safeRedirectPath } from "@/lib/http/safe-redirect";
+import { createClient } from "@/lib/supabase/server";
 
 /**
- * Server-side OAuth / PKCE callback.
- *
- * Uses the PUBLIC Supabase URL (not internal) to match the PKCE verifier
- * that the browser-side SDK stored. The server proxies requests anyway,
- * so using the public URL still works.
+ * OAuth / PKCE callback — official Supabase pattern.
+ * See: https://supabase.com/docs/guides/auth/social-sign-in/auth-google
  */
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || url.origin;
-  const code = url.searchParams.get("code");
-  const next = safeRedirectPath(url.searchParams.get("next"));
+  const { searchParams, origin } = new URL(request.url);
+  const code = searchParams.get("code");
+  let next = searchParams.get("next") ?? "/workspace";
 
-  if (code) {
-    const cookieStore = await cookies();
-    // Use the PUBLIC URL (same as browser client) so PKCE verifier matches
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "";
-
-    const supabase = createServerClient(supabaseUrl, supabaseKey, {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          try {
-            for (const { name, value, options } of cookiesToSet) {
-              cookieStore.set(name, value, options);
-            }
-          } catch {
-            // Called from route handler — cookies may be read-only in some contexts
-          }
-        },
-      },
-    });
-
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      return NextResponse.redirect(new URL(next, appUrl));
-    }
-    console.error("Auth callback error:", error.message);
+  if (!next.startsWith("/")) {
+    next = "/workspace";
   }
 
-  return NextResponse.redirect(new URL("/login?error=auth_callback", appUrl));
+  if (code) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+
+    if (!error) {
+      const forwardedHost = request.headers.get("x-forwarded-host");
+      const isLocalEnv = process.env.NODE_ENV === "development";
+
+      if (isLocalEnv) {
+        return NextResponse.redirect(`${origin}${next}`);
+      } else if (forwardedHost) {
+        return NextResponse.redirect(`https://${forwardedHost}${next}`);
+      } else {
+        return NextResponse.redirect(`${origin}${next}`);
+      }
+    }
+    console.error("Auth callback exchange error:", error.message);
+  }
+
+  // Redirect using forwarded host to avoid 0.0.0.0
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const base = forwardedHost ? `https://${forwardedHost}` : (process.env.NEXT_PUBLIC_APP_URL || origin);
+  return NextResponse.redirect(`${base}/login?error=auth_callback`);
 }
