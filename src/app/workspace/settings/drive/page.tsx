@@ -8,6 +8,7 @@ import { createTenantConfig, getTenantConfig } from "@/lib/tenant/config";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DriveDisconnect } from "@/components/app/drive-disconnect";
 
 export const metadata: Metadata = { title: "Google Drive settings" };
 
@@ -87,16 +88,19 @@ export default async function DriveSettingsPage({
           </div>
 
           {isConnected && (
-            <dl className="grid gap-1.5 text-sm">
-              {config.googleDriveFolderId && (
-                <div className="flex gap-2">
-                  <dt className="text-muted-foreground">Folder ID</dt>
-                  <dd>
-                    <code className="text-xs">{config.googleDriveFolderId}</code>
-                  </dd>
-                </div>
-              )}
-            </dl>
+            <>
+              <dl className="grid gap-1.5 text-sm">
+                {config.googleDriveFolderId && (
+                  <div className="flex gap-2">
+                    <dt className="text-muted-foreground">Folder ID</dt>
+                    <dd>
+                      <code className="text-xs">{config.googleDriveFolderId}</code>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <DriveDisconnect />
+            </>
           )}
 
           {!isConnected && authUrl && (
