@@ -159,6 +159,34 @@ export interface ValidationResult {
 }
 
 // ---------------------------------------------------------------------------
+// Hybrid Validation (Standards Engine)
+// ---------------------------------------------------------------------------
+
+export interface HybridCheckResult {
+  check: string;
+  passed: boolean;
+  /** 0=Unsatisfactory, 1=Satisfactory, 2=Good, 3=Excellent. Binary checks use 0 or 1. */
+  score: 0 | 1 | 2 | 3;
+  /** MQA clause reference (e.g. "A1.3.1") or null for non-MQA checks. */
+  clause: string | null;
+  reason: string;
+  category: "structural" | "standards" | "quality" | "cross_doc";
+}
+
+export interface HybridScoreResult {
+  score: number;
+  passed: boolean;
+  breakdown: {
+    structural: number;
+    standards: number;
+    quality: number;
+    crossDoc: number;
+  };
+  failures: HybridCheckResult[];
+  clauseMap: Record<string, HybridCheckResult>;
+}
+
+// ---------------------------------------------------------------------------
 // Generation
 // ---------------------------------------------------------------------------
 
