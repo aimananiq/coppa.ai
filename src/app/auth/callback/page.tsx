@@ -1,46 +1,70 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 /**
  * Client-side OAuth callback page.
  *
- * GoTrue server-side OAuth passes tokens in the URL hash fragment (#access_token=...).
- * Hash fragments never reach the server, so we need a client page to detect them.
- * The Supabase JS client automatically picks up tokens from the hash on page load.
+ * GoTrue server-side OAuth redirects here with tokens in the URL hash:
+ *   /auth/callback#access_token=XXX&refresh_token=XXX&...
+ *
+ * The Supabase JS client auto-detects hash tokens on createClient(),
+ * but we need to explicitly call setSession for server-side OAuth flows.
  */
 export default function AuthCallbackPage() {
   const router = useRouter();
+  const [status, setStatus] = useState("Signing you in...");
 
   useEffect(() => {
     const handleCallback = async () => {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
+      const hash = window.location.hash.substring(1); // remove #
+      const params = new URLSearchParams(hash);
 
-      // Check if there's an error in the hash
-      const hash = window.location.hash;
-      if (hash.includes("error=")) {
-        router.replace("/login?error=auth_callback");
+      const accessToken = params.get("access_token");
+      const refreshToken = params.get("refresh_token");
+
+      // Check for errors in hash
+      const error = params.get("error");
+      if (error) {
+        const desc = params.get("error_description") || error;
+        setStatus(`Error: ${desc}`);
+        setTimeout(() => router.replace("/login?error=auth_callback"), 2000);
         return;
       }
 
-      // The Supabase client automatically detects tokens in the URL hash
-      // and sets up the session. We just need to wait for it.
-      const { data: { session } } = await supabase.auth.getSession();
-
-      if (session) {
-        router.replace("/workspace");
-      } else {
-        // Give it a moment — the client may still be processing the hash
-        await new Promise((r) => setTimeout(r, 1000));
-        const { data: { session: retrySession } } = await supabase.auth.getSession();
-        if (retrySession) {
+      if (!accessToken || !refreshToken) {
+        // No tokens in hash — might be a code-based flow or direct navigation
+        // Try checking if session already exists
+        const { createClient } = await import("@/lib/supabase/client");
+        const supabase = createClient();
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
           router.replace("/workspace");
-        } else {
-          router.replace("/login?error=auth_callback");
+          return;
         }
+        setStatus("No authentication tokens found.");
+        setTimeout(() => router.replace("/login?error=auth_callback"), 2000);
+        return;
       }
+
+      // Set the session explicitly using the tokens from the hash
+      const { createClient } = await import("@/lib/supabase/client");
+      const supabase = createClient();
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+
+      if (sessionError) {
+        setStatus(`Session error: ${sessionError.message}`);
+        setTimeout(() => router.replace("/login?error=auth_callback"), 2000);
+        return;
+      }
+
+      // Clear the hash from URL for security
+      window.history.replaceState(null, "", window.location.pathname);
+      router.replace("/workspace");
     };
 
     handleCallback();
@@ -48,7 +72,7 @@ export default function AuthCallbackPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center">
-      <p className="text-muted-foreground">Signing you in...</p>
+      <p className="text-muted-foreground">{status}</p>
     </div>
   );
 }
