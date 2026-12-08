@@ -21,6 +21,7 @@ import {
   generateDocxFromTemplate,
   convertDocxToPdf,
 } from "@/lib/whatsapp/docx-generator";
+import { crossValidate, runProgrammaticTriggers } from "@/lib/standards";
 import { log } from "@/lib/log";
 import { join } from "node:path";
 
@@ -309,6 +310,32 @@ export async function runPipeline(
         });
         await progress(`${label}: generation failed, skipping.`);
       }
+    }
+
+    // 9b. Run programmatic CQI triggers
+    await progress("Running MQA compliance triggers...");
+    const triggerResults = runProgrammaticTriggers(courseContext, refs);
+    const triggerFlags = triggerResults.filter((t) => t.status === "flag");
+    if (triggerFlags.length > 0) {
+      await progress(
+        `CQI triggers: ${triggerFlags.length} flag(s) — ` +
+          triggerFlags.map((t) => `T${t.trigger}`).join(", "),
+      );
+    }
+
+    // 9c. Cross-document consistency check
+    await progress("Checking cross-document consistency...");
+    const docMap = new Map<DocType, Record<string, unknown>>();
+    for (const r of results) {
+      docMap.set(r.docType as DocType, r.assembled as unknown as Record<string, unknown>);
+    }
+    const crossDocResults = crossValidate(docMap);
+    const crossDocFailures = crossDocResults.filter((c) => !c.passed);
+    if (crossDocFailures.length > 0) {
+      await progress(
+        `Cross-doc: ${crossDocFailures.length} inconsistency(ies) — ` +
+          crossDocFailures.map((c) => c.check).join(", "),
+      );
     }
 
     // 10. Generate PDFs from templates
