@@ -34,10 +34,7 @@ async function llmCall(system: string, user: string): Promise<string> {
         { role: "user", content: user },
       ],
       max_tokens: 8000,
-      temperature: 0,
-      response_format: { type: "json_object" },
-      // Disable thinking mode — prevents JSON corruption on DeepSeek V4 Flash
-      reasoning: { effort: "none" },
+      temperature: 0.3,
     }),
   });
 

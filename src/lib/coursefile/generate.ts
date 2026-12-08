@@ -144,33 +144,14 @@ function flattenSections(sections: Record<string, unknown>): Record<string, stri
 // Main orchestrator
 // ---------------------------------------------------------------------------
 
-const GENERATION_SYSTEM = `<system_directive>
-You are a headless academic document generation API. Output ONLY valid JSON.
-</system_directive>
-<rules>
-- Generate MQA-quality coursefile content as valid JSON
-- Every field must contain real data — no placeholders, no "string", no "..."
-- Do NOT wrap output in markdown code blocks
-- Do NOT include explanatory text
-</rules>`;
+const GENERATION_SYSTEM =
+  "You are an academic document generator producing MQA-quality coursefile documents. Generate ONLY valid JSON. Every field must contain real data.";
 
-const ASSEMBLY_SYSTEM = `<system_directive>
-You are a JSON consistency checker. Output ONLY valid JSON.
-</system_directive>
-<rules>
-- Fix contradictions between sections
-- Ensure mark totals match, CLO codes are consistent, percentages add up
-- Return the corrected JSON object — nothing else
-</rules>`;
+const ASSEMBLY_SYSTEM =
+  "Fix contradictions between sections. Return corrected JSON only.";
 
-const RETRY_SYSTEM = `<system_directive>
-You are a JSON repair API. Output ONLY valid JSON.
-</system_directive>
-<rules>
-- Fix ONLY the fields related to the failures described
-- Keep all other fields unchanged
-- Return the complete corrected JSON object — nothing else
-</rules>`;
+const RETRY_SYSTEM =
+  "Fix specific quality issues. Only change fields related to the failures.";
 
 const MAX_CONTEXT_CHARS = 8_000;
 

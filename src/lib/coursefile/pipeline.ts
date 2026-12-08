@@ -128,15 +128,17 @@ function resolveModel(): string {
 function createLlmCall(
   apiKey: string,
   model: string,
-): (system: string, user: string) => Promise<string> {
-  return async (system: string, user: string): Promise<string> => {
+): (system: string, user: string, mode?: "extract" | "generate") => Promise<string> {
+  const isDeepSeek = model.includes("deepseek");
+  return async (system: string, user: string, mode: "extract" | "generate" = "extract"): Promise<string> => {
+    const isExtract = mode === "extract";
     const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://coppa.ai",
-        "X-Title": "COPPA.ai",
+        "HTTP-Referer": "https://coursefile.ai",
+        "X-Title": "coursefile.ai",
       },
       body: JSON.stringify({
         model,
@@ -144,11 +146,8 @@ function createLlmCall(
           { role: "system", content: system },
           { role: "user", content: user },
         ],
-        temperature: 0,
+        temperature: 0.3,
         max_tokens: 8192,
-        response_format: { type: "json_object" },
-        // Disable thinking mode for DeepSeek — prevents JSON corruption
-        reasoning: { effort: "none" },
       }),
     });
 

@@ -19,7 +19,7 @@ export const courseContextSchema = z.object({
     programme: nullStr(""),
     semester: nullNum(),
     yearOffered: nullNum(),
-    staff: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
+    staff: z.preprocess((v) => (v === null ? [] : v), z.array(z.preprocess((v) => (v === null ? "" : v), z.string())).default([])),
   }),
   clos: z
     .array(
@@ -30,8 +30,8 @@ export const courseContextSchema = z.object({
         bloomDomain: nullStr(""),
         bloomLevel: z.preprocess((v) => (v === null ? 0 : v), z.number().int().min(0).max(6)),
         plo: nullStr(""),
-        teaching: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
-        assessment: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
+        teaching: z.preprocess((v) => (v === null ? [] : v), z.array(z.preprocess((v) => (v === null ? "" : v), z.string())).default([])),
+        assessment: z.preprocess((v) => (v === null ? [] : v), z.array(z.preprocess((v) => (v === null ? "" : v), z.string())).default([])),
       }),
     )
     .min(1),
@@ -40,7 +40,7 @@ export const courseContextSchema = z.object({
       z.object({
         week: z.number().int().positive(),
         title: z.string(),
-        subtopics: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
+        subtopics: z.preprocess((v) => (v === null ? [] : v), z.array(z.preprocess((v) => (v === null ? "" : v), z.string())).default([])),
         clo: nullStr(""),
       }),
     )
@@ -51,7 +51,7 @@ export const courseContextSchema = z.object({
         name: z.string(),
         weight: z.number(),
         type: nullStr(""),
-        clos: z.preprocess((v) => (v === null ? [] : v), z.array(z.string()).default([])),
+        clos: z.preprocess((v) => (v === null ? [] : v), z.array(z.preprocess((v) => (v === null ? "" : v), z.string())).default([])),
         timing: nullStr(""),
       }),
     )
@@ -67,10 +67,10 @@ export const courseContextSchema = z.object({
       cloPlo: z
         .array(z.object({ clo: z.string(), plo: z.string() }))
         .default([]),
-      skills: z.array(z.string()).default([]),
+      skills: z.array(z.preprocess((v) => (v === null ? "" : v), z.string())).default([]),
     })
     .default({ cloPlo: [], skills: [] }),
-  references: z.array(z.string()).default([]),
+  references: z.array(z.preprocess((v) => (v === null ? "" : v), z.string())).default([]),
   raw: z.string().default(""),
 });
 

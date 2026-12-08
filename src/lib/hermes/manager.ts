@@ -121,10 +121,12 @@ export class HermesManager {
    * Returns an `(system, user) => Promise<string>` function that calls
    * the configured LLM endpoint (OpenRouter by default).
    */
-  private makeLlmCall(): (system: string, user: string) => Promise<string> {
+  private makeLlmCall(): (system: string, user: string, mode?: "extract" | "generate") => Promise<string> {
     const { apiUrl, apiKey, model } = this.config;
+    const isDeepSeek = model.includes("deepseek");
 
-    return async (system: string, user: string): Promise<string> => {
+    return async (system: string, user: string, mode: "extract" | "generate" = "extract"): Promise<string> => {
+      const isExtract = mode === "extract";
       const response = await fetch(`${apiUrl}/chat/completions`, {
         method: "POST",
         headers: {
@@ -137,10 +139,8 @@ export class HermesManager {
             { role: "system", content: system },
             { role: "user", content: user },
           ],
-          temperature: 0,
+          temperature: 0.3,
           max_tokens: 8192,
-          response_format: { type: "json_object" },
-          reasoning: { effort: "none" },
         }),
       });
 
