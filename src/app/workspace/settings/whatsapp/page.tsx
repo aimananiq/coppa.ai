@@ -6,6 +6,8 @@ import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { createTenantConfig, getTenantConfig } from "@/lib/tenant/config";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { WhatsAppPair } from "@/components/app/whatsapp-pair";
+import { WhatsAppDisconnect } from "@/components/app/whatsapp-disconnect";
 
 export const metadata: Metadata = { title: "WhatsApp settings" };
 
@@ -80,17 +82,21 @@ export default async function WhatsAppSettingsPage() {
             </dl>
           )}
 
-          {!isConnected && !isPairing && (
+          {isPairing && (
             <p className="text-sm text-muted-foreground">
-              To connect a WhatsApp number, start the WAHA session from your server and scan the QR
-              code. Once paired, the status above will update automatically.
+              Enter the pairing code in WhatsApp on your phone. Once linked, the status above will
+              update automatically.
             </p>
           )}
 
+          {isConnected && <WhatsAppDisconnect />}
+
+          {!isConnected && !isPairing && <WhatsAppPair />}
+
           {isPairing && (
-            <p className="text-sm text-muted-foreground">
-              Scan the QR code displayed in your WAHA dashboard to complete pairing.
-            </p>
+            <div className="border-t pt-4">
+              <WhatsAppDisconnect />
+            </div>
           )}
         </CardContent>
       </Card>
