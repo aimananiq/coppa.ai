@@ -19,16 +19,19 @@ async function handler(request: Request, { params }: { params: Promise<{ path: s
   const targetUrl = new URL(target);
   targetUrl.search = url.search;
 
-  const headers = new Headers(request.headers);
+  const headers = new Headers();
+  // Only forward essential headers — NOT cookies (they cause "header too large" on Kong)
   headers.set("host", targetUrl.host);
-  // Kong requires the apikey header for all requests
+  const contentType = request.headers.get("content-type");
+  if (contentType) headers.set("content-type", contentType);
+  const authorization = request.headers.get("authorization");
+  if (authorization) headers.set("authorization", authorization);
+  // Kong requires the apikey header
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (anonKey && !headers.has("apikey")) {
-    headers.set("apikey", anonKey);
-  }
-  // Remove headers that break the proxy
-  headers.delete("connection");
-  headers.delete("transfer-encoding");
+  if (anonKey) headers.set("apikey", anonKey);
+  // Forward apikey if client sent it
+  const clientApiKey = request.headers.get("apikey");
+  if (clientApiKey) headers.set("apikey", clientApiKey);
 
   const res = await fetch(targetUrl.toString(), {
     method: request.method,
