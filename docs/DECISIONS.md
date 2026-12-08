@@ -173,3 +173,10 @@ institution AI keys through the existing `loadAiConfig` (CLAUDE.md rule 4 except
 textbook's institution. The worker runs with `--conditions=react-server` to reuse server-only modules. Compilation runs in the web
 process from persisted chapters with raised size limits. **Consequences:** reliable resume and honest progress; one more
 service-role path to keep reviewed; compile time/size are bounded by caps; sections are generated sequentially for continuity.
+
+## ADR-025 Built-in academic guidance as curated, versioned code records (2026-12-08) — Accepted
+**Context:** Every agent needs MQA good-practice guidance with exact page citations, without loading the whole
+document and without an embedding provider (B-3). **Decision:** Hand-written paraphrased records per source in
+`src/lib/academic-intelligence/`, reviewed like code, searched by deterministic keyword scoring, returned only through
+a tool that attaches the source's historical-status caveat. The PDF is not committed. **Consequences:** citations are
+testable and cannot be mixed with tenant data; adding a source is manual; recall is limited to wording and keywords.

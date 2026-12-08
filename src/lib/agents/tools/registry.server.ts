@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
+import { formatHits, searchKnowledge } from "@/lib/academic-intelligence/search";
 import { detectVerb, validateAssessmentPlan, validateMapping, validateOutcome, validateSlt } from "@/lib/academic/validators";
 import { formatCourseContext } from "@/lib/agents/course-context";
 import { loadCourseContext } from "@/lib/agents/course-context.server";
@@ -90,6 +91,11 @@ async function execute(name: ToolName, input: unknown, ctx: ToolContext): Promis
           : "No matching approved knowledge was found for this query. Do not invent institutional requirements; mark them [TO VERIFY].",
         summary: `Searched the knowledge base (${refs.length} source${refs.length === 1 ? "" : "s"})`,
       };
+    }
+    case "search_mqa_guidance": {
+      const { query, category } = input as z.infer<(typeof TOOL_INPUTS)["search_mqa_guidance"]>;
+      const hits = searchKnowledge(query, { category });
+      return { content: formatHits(hits), summary: `Searched MQA guidance MR-CIIQ 2014 (${hits.length} match${hits.length === 1 ? "" : "es"})` };
     }
     case "get_active_ruleset": {
       const active = await loadActiveRuleset(supabase, institutionId);

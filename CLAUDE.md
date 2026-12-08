@@ -47,6 +47,13 @@ Zod 4 · BullMQ + ioredis · Tiptap 3 · ExcelJS · docx · Vitest 5 · Playwrig
 14. Proceed autonomously on safe, reversible development decisions.
 15. Never claim zero errors or production readiness without test evidence (paste the command output).
 
+## Academic quality principles (permanent, all current and future agents)
+- Every agent has its own SKILL.md, offers `search_mqa_guidance`, and inherits the quality principles in `ACADEMIC_CHARTER`.
+- MR-CIIQ (2014) is a versioned reference, never a substitute for current regulatory requirements (docs/MR-CIIQ-KNOWLEDGE.md).
+- No fabricated evidence, results, completed CQI, benchmark data, agent consultations or files. Simulated reviews are
+  labelled; AI never claims accreditation, approval or panel activity.
+- Do not remove these capabilities without the owner's authorisation.
+
 ## Conventions
 - Schema changes: new file in `supabase/migrations/` (never edit an applied migration) → `pnpm db:types`.
 - Server-only modules import `"server-only"`. Client components are leaf components marked `"use client"`.

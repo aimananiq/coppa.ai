@@ -1,5 +1,24 @@
 # Progress — Coursefile.ai
 
+## Academic intelligence enhancement (MR-CIIQ) — increment 1 (2026-12-08, branch `academic-intelligence`)
+
+Delivered: page-cited MR-CIIQ records (docs/MR-CIIQ-KNOWLEDGE.md), tool `search_mqa_guidance` for all seven agents,
+four shared skill modules, quality principles in the shared charter, a short guidance section in each SKILL.md.
+Verification: `pnpm verify` clean with unit 250/250; `E2E_WORKER=1 pnpm test:e2e` 55/55; `pnpm test:db` 232/232.
+Not verified with a live AI model.
+
+| Brief phases | Status |
+|---|---|
+| 1 Audit | Partial: agent, skill, tool and engine paths reviewed |
+| 2 Study of MR-CIIQ | Done |
+| 3–4 Extraction, versioned repository | Done as code records; PDF not committed |
+| 5 Runtime retrieval | Partial: keyword retrieval; no embeddings, no original passages |
+| 16 Shared modular skills | Partial: 4 modules |
+| 17–23 Per-agent enhancement | Partial: guidance rules only |
+| 6–15 Engines (evidence, CQI, monitoring, review, benchmarking, gap, corrective action) | Not built (skill instructions only, no code or data model) |
+| 24–26 Closed-loop review, reporting, database, UI | Not built |
+| 27–30 Security review, 210-scenario evaluation, acceptance tests A–G | Not done |
+
 ## Phase 6 — Launch preparation (provider-neutral) · ✅ Complete locally (2026-12-01, branch `phase-6`)
 
 ### Delivered

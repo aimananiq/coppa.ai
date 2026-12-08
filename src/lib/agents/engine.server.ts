@@ -44,6 +44,7 @@ export interface TurnOptions {
 }
 
 const DEFAULT_ROUNDS = 8;
+const MAX_SHARED_MODULES = 2;
 /** Per-reply caps (security review GF-M1): tool calls per round and files per reply. */
 export const MAX_CALLS_PER_ROUND = 6;
 export const MAX_FILES_PER_TURN = 3;
@@ -59,7 +60,11 @@ export async function agentSystemPrompt(
   intent?: TurnOptions["intent"],
 ): Promise<string> {
   const skill = await loadSkill(agentId);
-  const modules = intent ? selectModules(await loadModules(agentId), intent.userText, new Set(intent.conditions)) : [];
+  const conditions = new Set(intent?.conditions);
+  // The agent's own modules, plus the quality modules every agent shares.
+  const modules = intent
+    ? [...selectModules(await loadModules(agentId), intent.userText, conditions), ...selectModules(await loadModules("shared"), intent.userText, conditions, MAX_SHARED_MODULES)]
+    : [];
   return buildSystemPrompt(agentId, { ...context, skillInstructions: skill?.instructions ?? null, moduleInstructions: modules.map((m) => `### Module: ${m.name}\n${m.instructions}`), tools });
 }
 
@@ -72,7 +77,7 @@ export async function toolsFor(agentId: AgentId, allowConsult: boolean): Promise
 
 /** A real, one-level-deep consultation of another agent (no tools, bounded output). */
 async function consultAgent(opts: TurnOptions, target: AgentId, task: string): Promise<string> {
-  const system = await agentSystemPrompt(target, { ...opts.context, delegatedBy: undefined, consultedBy: opts.agentId }, []);
+  const system = await agentSystemPrompt(target, { ...opts.context, delegatedBy: undefined, consultedBy: opts.agentId }, [], { userText: task, conditions: [] });
   let text = "";
   for await (const ev of opts.provider.streamChat({ system, messages: [{ role: "user", content: task }], maxTokens: CONSULT_MAX_TOKENS, signal: opts.signal })) {
     if (ev.type === "text") text += ev.text;

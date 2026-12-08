@@ -112,7 +112,7 @@ export function parseModule(source: string, label = "module"): SkillModule {
 const moduleCache = new Map<string, { mtimeMs: number; module: SkillModule }>();
 
 /** Load every valid module of an agent (invalid ones are logged and skipped; last good version is kept). */
-export async function loadModules(id: AgentId): Promise<SkillModule[]> {
+export async function loadModules(id: AgentId | "shared"): Promise<SkillModule[]> {
   const dir = path.join(skillsDirectory(), id, "modules");
   let names: string[];
   try {
