@@ -4,11 +4,9 @@ import { Logo } from "@/components/app/logo";
 import { InstitutionSwitcher } from "@/components/app/institution-switcher";
 import { NavLink } from "@/components/app/nav-link";
 import { ThemeToggle } from "@/components/app/theme";
-import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/actions/auth";
-import { listAgents } from "@/lib/agents/registry";
 import type { ActiveMembership, SessionUser } from "@/lib/auth/dal";
 import { ROLE_LABELS } from "@/lib/rbac/roles";
 import { LocaleSwitch } from "@/components/app/locale-switch";
@@ -63,21 +61,6 @@ export function Sidebar({
           <Settings className="size-4" aria-hidden /> {t("nav.settings")}
         </NavLink>
       </nav>
-
-      <div className="grid gap-1">
-        <p className="px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("nav.agents")}</p>
-        <nav className="grid gap-0.5" aria-label={t("nav.agents")}>
-          {listAgents().map((agent) => (
-            <NavLink key={agent.id} href={`/workspace/agents/${agent.id}`}>
-              <AgentAvatar agent={agent} size="sm" />
-              <span className="truncate">
-                <span className="font-medium">{agent.codename}</span>
-                <span className="block truncate text-xs text-muted-foreground">{agent.title}</span>
-              </span>
-            </NavLink>
-          ))}
-        </nav>
-      </div>
 
       <div className="mt-auto grid gap-2 border-t pt-4 text-sm">
         <Link href="/account/security" className="truncate font-medium hover:underline">{user.fullName ?? user.email}</Link>
