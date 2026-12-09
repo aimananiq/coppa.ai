@@ -27,17 +27,38 @@ export function ConversationHistory({ agentId, initial, activeId }: { agentId: s
     return () => window.removeEventListener(CONVERSATION_CREATED, onCreated);
   }, [agentId]);
 
-  if (items.length === 0) return <p className="text-sm text-muted-foreground">No conversations yet.</p>;
+  if (items.length === 0) {
+    return (
+      <p className="px-4 py-3 type-body-small text-[--md-sys-color-on-surface-variant]">
+        No conversations yet.
+      </p>
+    );
+  }
+
   return (
-    <ul className="grid gap-1">
+    <ul className="grid gap-0.5 px-2 py-1">
       {items.map((c) => (
         <li key={c.id}>
           <Link
             href={`/workspace/agents/${agentId}?c=${c.id}`}
-            className={cn("block truncate rounded-md px-2 py-1.5 text-sm hover:bg-muted", c.id === current && "bg-muted font-medium")}
+            className={cn(
+              "flex flex-col gap-0.5 px-3 py-2.5 rounded-xl transition-colors",
+              c.id === current
+                ? "bg-[--md-sys-color-secondary-container] text-[--md-sys-color-on-secondary-container]"
+                : "hover:bg-[--md-sys-color-surface-container-high] text-[--md-sys-color-on-surface]"
+            )}
           >
-            {c.title}
-            {c.courseCode && <span className="block text-xs text-muted-foreground">{c.courseCode}</span>}
+            <span className="type-title-small truncate">{c.title ?? "New conversation"}</span>
+            {c.courseCode && (
+              <span
+                className={cn(
+                  "type-label-medium mt-0.5",
+                  c.id === current ? "text-[--md-sys-color-on-secondary-container]" : "text-[--md-sys-color-secondary]"
+                )}
+              >
+                {c.courseCode}
+              </span>
+            )}
           </Link>
         </li>
       ))}

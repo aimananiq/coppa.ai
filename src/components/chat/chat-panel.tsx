@@ -2,17 +2,15 @@
 import { ModelOptions, type ModelChoice } from "@/components/ai/model-options";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { motion } from "motion/react";
-import { Check, Copy, FileSpreadsheet, FileText, FileType2, Loader2, SendHorizontal, Square, Wrench } from "lucide-react";
 import { FileCard, type FileCardData } from "@/components/files/file-card";
 import { CONVERSATION_CREATED, type ConversationCreatedDetail } from "./conversation-history";
 import { PROJECT_REFRESH_EVENT, PROJECT_STATE_EVENT, type ProjectStateDetail } from "@/components/projects/project-panel";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { getAgent, isAgentId, type AgentId } from "@/lib/agents/registry";
 import { cn } from "@/lib/utils";
 import { Markdown } from "./markdown";
 import { useHydrated } from "@/lib/use-hydrated";
+import { Icon, IconButton } from "@/components/m3";
 
 export interface UiSource {
   label: string;
@@ -74,9 +72,10 @@ function ExportButtons({ message, agentId, conversationId }: { message: UiMessag
     }
   }
 
-  const btn = "inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50";
+  const btn =
+    "inline-flex h-6 items-center gap-1 rounded-md border border-[--md-sys-color-outline-variant] px-1.5 type-label-small text-[--md-sys-color-on-surface-variant] hover:bg-[--md-sys-color-surface-container-high] hover:text-[--md-sys-color-on-surface] disabled:opacity-50 transition-colors";
   return (
-    <div className="mt-2 grid gap-2 border-t pt-2">
+    <div className="mt-2 grid gap-2 border-t border-[--md-sys-color-outline-variant] pt-2">
       <div className="flex flex-wrap gap-1.5" aria-label="Answer actions">
         <button
           type="button"
@@ -88,21 +87,25 @@ function ExportButtons({ message, agentId, conversationId }: { message: UiMessag
             });
           }}
         >
-          {copied ? <Check className="size-3" aria-hidden /> : <Copy className="size-3" aria-hidden />} {copied ? "Copied" : "Copy"}
+          <Icon name={copied ? "check" : "content_copy"} size={18} aria-hidden />
+          {copied ? "Copied" : "Copy"}
         </button>
         <button type="button" className={btn} disabled={busy !== null} onClick={() => exportAs("pdf")}>
-          {busy === "pdf" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <FileText className="size-3" aria-hidden />} PDF
+          <Icon name={busy === "pdf" ? "progress_activity" : "description"} size={18} aria-hidden className={busy === "pdf" ? "animate-spin" : ""} />
+          PDF
         </button>
         <button type="button" className={btn} disabled={busy !== null} onClick={() => exportAs("docx")}>
-          {busy === "docx" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <FileType2 className="size-3" aria-hidden />} Word
+          <Icon name={busy === "docx" ? "progress_activity" : "article"} size={18} aria-hidden className={busy === "docx" ? "animate-spin" : ""} />
+          Word
         </button>
         {hasTable && (
           <button type="button" className={btn} disabled={busy !== null} onClick={() => exportAs("xlsx")}>
-            {busy === "xlsx" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <FileSpreadsheet className="size-3" aria-hidden />} Excel
+            <Icon name={busy === "xlsx" ? "progress_activity" : "table_chart"} size={18} aria-hidden className={busy === "xlsx" ? "animate-spin" : ""} />
+            Excel
           </button>
         )}
       </div>
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" className="type-body-small text-[--md-sys-color-error]">{error}</p>}
       {files.map((f) => (
         <FileCard key={f.id} file={f} />
       ))}
@@ -292,20 +295,24 @@ export function ChatPanel({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* Message list */}
       <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6" aria-live="polite">
         {messages.length === 0 ? (
           <div className="mx-auto mt-16 max-w-md text-center">
             <div className="mb-4 flex justify-center">
               <AgentAvatar agent={agent} size="lg" />
             </div>
-            <h2 className="text-lg font-semibold">Ask {agent.codename}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{agent.summary}</p>
+            <h2 className="type-title-large font-semibold">{agent.codename}</h2>
+            <p className="mt-2 type-body-medium text-[--md-sys-color-on-surface-variant]">{agent.summary}</p>
             {welcome && !hasTable4 && (
-              <div className="mt-6 rounded-2xl border bg-card p-4 text-left text-sm" data-testid="jebat-welcome">
-                <p>{welcome.en}</p>
-                <p className="mt-3 text-muted-foreground">{welcome.ms}</p>
-                <p className="mt-3 text-xs text-muted-foreground">
+              <div
+                className="mt-6 rounded-[16px] border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container] p-4 text-left"
+                data-testid="jebat-welcome"
+              >
+                <p className="type-body-medium">{welcome.en}</p>
+                <p className="mt-3 type-body-medium text-[--md-sys-color-on-surface-variant]">{welcome.ms}</p>
+                <p className="mt-3 type-body-small text-[--md-sys-color-on-surface-variant]">
                   {projectId ? "Use the upload area in the Academic project panel." : "Create a project in the Academic project panel first, then upload your Table 4."}
                 </p>
               </div>
@@ -318,7 +325,7 @@ export function ChatPanel({
                       type="button"
                       disabled={!hydrated || busy}
                       onClick={() => void send(undefined, q)}
-                      className="w-full rounded-xl border bg-card px-3 py-2 text-left text-sm hover:bg-muted"
+                      className="w-full rounded-[12px] border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container] px-4 py-3 text-left type-body-medium hover:bg-[--md-sys-color-surface-container-high] disabled:opacity-50 transition-colors"
                     >
                       {q}
                     </button>
@@ -328,7 +335,7 @@ export function ChatPanel({
             )}
           </div>
         ) : (
-          <ul className="mx-auto grid max-w-3xl gap-5">
+          <ul className="mx-auto grid max-w-3xl gap-4">
             {messages.map((m) => {
               const speaker = m.agentId ? getAgent(m.agentId) : agent;
               return (
@@ -342,25 +349,40 @@ export function ChatPanel({
                   {m.role === "assistant" && <AgentAvatar agent={speaker} size="sm" />}
                   <div
                     className={cn(
-                      "max-w-[85%] min-w-0 rounded-2xl px-4 py-3 text-sm leading-relaxed",
-                      m.role === "user" ? "bg-primary whitespace-pre-wrap text-primary-foreground" : "border bg-card",
+                      "max-w-[75%] min-w-0 px-4 py-3 type-body-large",
+                      m.role === "user"
+                        ? "rounded-[12px_12px_4px_12px] bg-[--md-sys-color-primary-container] text-[--md-sys-color-on-primary-container] whitespace-pre-wrap"
+                        : "rounded-[4px_12px_12px_12px] bg-[--md-sys-color-surface-container] text-[--md-sys-color-on-surface]"
                     )}
                   >
                     {m.role === "assistant" && (
-                      <p className="mb-1 text-xs font-semibold text-muted-foreground">{speaker.codename}</p>
+                      <p className="mb-1 type-label-medium text-[--md-sys-color-on-surface-variant]">{speaker.codename}</p>
                     )}
                     {m.role === "assistant" && m.activities && m.activities.length > 0 && (
                       <ul className="mb-2 grid gap-1" aria-label="Tool activity">
                         {m.activities.map((a) => (
-                          <li key={a.id} className={cn("flex items-center gap-1.5 text-xs", a.status === "error" ? "text-destructive" : "text-muted-foreground")}>
-                            {a.status === "running" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Wrench className="size-3" aria-hidden />}
+                          <li
+                            key={a.id}
+                            className={cn(
+                              "flex items-center gap-1.5 type-body-small",
+                              a.status === "error" ? "text-[--md-sys-color-error]" : "text-[--md-sys-color-on-surface-variant]"
+                            )}
+                          >
+                            <Icon
+                              name={a.status === "running" ? "progress_activity" : "build"}
+                              size={18}
+                              aria-hidden
+                              className={a.status === "running" ? "animate-spin" : ""}
+                            />
                             {a.label}
                           </li>
                         ))}
                       </ul>
                     )}
                     {!m.content && !m.files?.length ? (
-                      <span className="animate-pulse text-muted-foreground">{m.activities?.some((a) => a.status === "running") ? "Working…" : "Thinking…"}</span>
+                      <span className="animate-pulse text-[--md-sys-color-on-surface-variant]">
+                        {m.activities?.some((a) => a.status === "running") ? "Working…" : "Thinking…"}
+                      </span>
                     ) : m.role === "assistant" ? (
                       <Markdown>{m.content}</Markdown>
                     ) : (
@@ -374,7 +396,7 @@ export function ChatPanel({
                       </div>
                     )}
                     {m.role === "assistant" && m.sources && m.sources.length > 0 && (
-                      <p className="mt-2 border-t pt-2 text-xs text-muted-foreground">
+                      <p className="mt-2 border-t border-[--md-sys-color-outline-variant] pt-2 type-body-small text-[--md-sys-color-on-surface-variant]">
                         Sources: {m.sources.map((s) => `[${s.label}] ${s.title}`).join(" · ")}
                       </p>
                     )}
@@ -390,39 +412,54 @@ export function ChatPanel({
         <div ref={endRef} />
       </div>
 
-      <form method="post" onSubmit={send} className="border-t bg-background p-4 sm:px-6">
+      {/* Input area */}
+      <form
+        method="post"
+        onSubmit={send}
+        className="shrink-0 border-t border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface] px-4 py-3 sm:px-6"
+      >
         <div className="mx-auto grid max-w-3xl gap-2">
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="type-body-small text-[--md-sys-color-error]">
               {error}
             </p>
           )}
           {projectId && hasTable4 && models.length > 0 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick actions">
               {QUICK_ACTIONS.map((q) => (
-                <button key={q.label} type="button" disabled={busy || !hydrated} onClick={() => void send(undefined, q.prompt)} className="rounded-full border bg-card px-2.5 py-1 text-xs hover:bg-muted disabled:opacity-50">
+                <button
+                  key={q.label}
+                  type="button"
+                  disabled={busy || !hydrated}
+                  onClick={() => void send(undefined, q.prompt)}
+                  className="rounded-full border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container] px-3 py-1 type-label-medium hover:bg-[--md-sys-color-surface-container-high] disabled:opacity-50 transition-colors"
+                >
                   {q.label}
                 </button>
               ))}
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label htmlFor="chat-model" className="text-muted-foreground">Model</label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="chat-model" className="type-label-medium text-[--md-sys-color-on-surface-variant]">
+              Model
+            </label>
             {models.length > 0 ? (
               <select
                 id="chat-model"
                 value={model ?? ""}
                 onChange={(e) => setModel(e.target.value)}
                 disabled={busy}
-                className="h-7 max-w-full rounded-md border bg-background px-2 text-xs"
+                className="h-7 max-w-full rounded-md border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container] px-2 type-label-medium focus:outline-[--md-sys-color-primary]"
               >
                 <ModelOptions models={models} />
               </select>
             ) : (
-              <span className="text-muted-foreground">
+              <span className="type-body-small text-[--md-sys-color-on-surface-variant]">
                 No models available.{" "}
                 {canConfigureAi ? (
-                  <a href="/workspace/settings/ai" className="text-primary underline">Add an API key in Settings → AI</a>
+                  <a href="/workspace/settings/ai" className="text-[--md-sys-color-primary] underline">
+                    Add an API key in Settings → AI
+                  </a>
                 ) : (
                   "Ask an owner or admin to add an API key in Settings → AI."
                 )}
@@ -433,27 +470,41 @@ export function ChatPanel({
             <label htmlFor="chat-input" className="sr-only">
               Message {agent.codename}
             </label>
-            <Textarea
+            <textarea
               id="chat-input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={`Message ${agent.codename}…`}
+              placeholder={`Ask ${agent.codename}…`}
               rows={2}
               maxLength={8000}
-              className="max-h-48 min-h-12 resize-none"
+              className={cn(
+                "flex-1 max-h-48 min-h-12 resize-none rounded-[12px] px-4 py-3",
+                "border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container-low]",
+                "type-body-large text-[--md-sys-color-on-surface]",
+                "placeholder:text-[--md-sys-color-on-surface-variant]",
+                "focus:outline-2 focus:outline-[--md-sys-color-primary] focus:outline-offset-0",
+                "transition-colors"
+              )}
             />
             {busy ? (
-              <Button type="button" variant="outline" size="icon-lg" onClick={() => abortRef.current?.abort()} aria-label="Stop generating">
-                <Square aria-hidden />
-              </Button>
+              <IconButton
+                icon="stop_circle"
+                label="Stop generating"
+                onClick={() => abortRef.current?.abort()}
+              />
             ) : (
-              <Button type="submit" size="icon-lg" disabled={!hydrated || !input.trim()} aria-label="Send message">
-                <SendHorizontal aria-hidden />
-              </Button>
+              <IconButton
+                icon="send"
+                label="Send message"
+                disabled={!hydrated || !input.trim()}
+                type="submit"
+              />
             )}
           </div>
-          <p className="text-xs text-muted-foreground">AI drafts can be wrong. Verify requirements against your official sources.</p>
+          <p className="type-body-small text-[--md-sys-color-on-surface-variant]">
+            AI drafts can be wrong. Verify requirements against your official sources.
+          </p>
         </div>
       </form>
     </div>

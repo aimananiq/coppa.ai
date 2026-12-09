@@ -13,7 +13,7 @@ import { chooseModel } from "@/lib/ai/models";
 import { loadSkill } from "@/lib/agents/skills/loader.server";
 import { ProjectPanel } from "@/components/projects/project-panel";
 import { can } from "@/lib/rbac/roles";
-import { cn } from "@/lib/utils";
+import { Icon, SearchBar } from "@/components/m3";
 
 const storedFileSchema = z.object({
   id: z.uuid(),
@@ -126,20 +126,59 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
   const initialModel = chooseModel(aiConfig.models, conversationModel, aiConfig.defaultModel);
 
   return (
-    <div className="flex h-full min-h-[calc(100dvh-1px)] flex-col lg:flex-row">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b px-4 py-3 sm:px-6">
-          <AgentAvatar agent={agent} />
-          <div>
-            <h1 className="font-semibold">{agent.codename}</h1>
-            <p className="text-sm text-muted-foreground">{agent.title}</p>
+    <div className="flex h-[calc(100dvh-var(--appshell-topbar-height,0px))] overflow-hidden">
+      {/* Conversation list sidebar */}
+      <aside
+        className="hidden w-[280px] shrink-0 flex-col border-r border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container-low] overflow-hidden sm:flex"
+        aria-label="Conversation history"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-3 py-3 border-b border-[--md-sys-color-outline-variant]">
+          <div className="flex items-center gap-2">
+            <AgentAvatar agent={agent} size="sm" />
+            <div>
+              <p className="type-title-small font-semibold">{agent.codename}</p>
+              <p className="type-body-small text-[--md-sys-color-on-surface-variant]">{agent.title}</p>
+            </div>
           </div>
-          {course && (
-            <span className="ml-auto rounded-full border bg-accent px-3 py-1 text-xs text-accent-foreground" title="Course data shared with the agent">
+          <Link
+            href={`/workspace/agents/${agent.id}`}
+            className="type-label-medium text-[--md-sys-color-primary] hover:underline"
+          >
+            New
+          </Link>
+        </div>
+        {/* Search */}
+        <div className="p-3">
+          <SearchBar placeholder="Search conversations…" className="w-full" />
+        </div>
+        {/* History */}
+        <div className="flex-1 overflow-y-auto">
+          <ConversationHistory
+            agentId={agent.id}
+            activeId={conversationId}
+            initial={(conversations ?? []).map((c) => ({ id: c.id, title: c.title, courseCode: c.course?.code ?? null }))}
+          />
+        </div>
+        {/* JEBAT project panel */}
+        {isJebat && (
+          <div className="border-t border-[--md-sys-color-outline-variant] p-3">
+            <ProjectPanel projects={projects} activeId={activeProjectId} />
+          </div>
+        )}
+      </aside>
+
+      {/* Chat area */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Context chip */}
+        {course && (
+          <div className="px-4 pt-3 shrink-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[--md-sys-color-secondary-container] text-[--md-sys-color-on-secondary-container] px-3 py-1 type-label-medium">
+              <Icon name="menu_book" size={18} aria-hidden />
               Context: {course.code}
             </span>
-          )}
-        </header>
+          </div>
+        )}
         <ChatPanel
           key={conversationId ?? `new-${course?.id ?? ""}-${activeProjectId ?? ""}`}
           agentId={agent.id}
@@ -155,22 +194,6 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
           welcome={isJebat ? JEBAT_WELCOME : null}
         />
       </div>
-      <aside className={cn("grid content-start gap-6 border-t p-4 lg:border-t-0 lg:border-l", isJebat ? "lg:w-80" : "lg:w-72")} aria-label="Conversation history">
-        {isJebat && <ProjectPanel projects={projects} activeId={activeProjectId} />}
-        <div>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">History</h2>
-          <Link href={`/workspace/agents/${agent.id}`} className="text-xs text-primary hover:underline">
-            New chat
-          </Link>
-        </div>
-        <ConversationHistory
-          agentId={agent.id}
-          activeId={conversationId}
-          initial={(conversations ?? []).map((c) => ({ id: c.id, title: c.title, courseCode: c.course?.code ?? null }))}
-        />
-        </div>
-      </aside>
     </div>
   );
 }
