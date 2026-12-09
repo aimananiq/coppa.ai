@@ -2,8 +2,7 @@
 
 import { useRef, useState, type DragEvent, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { FileUp, Loader2, AlertCircle, CheckCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Icon, IconButton, Button } from "@/components/m3";
 
 interface FileUploadProps {
   canGenerate: boolean;
@@ -132,87 +131,124 @@ export function FileUpload({ canGenerate }: FileUploadProps) {
 
   return (
     <div className="grid gap-4">
-      {/* Drop zone */}
-      <div
-        role="button"
-        tabIndex={canGenerate && !isUploading ? 0 : -1}
-        aria-label="Upload file: click or drag and drop"
-        aria-disabled={!canGenerate || isUploading}
-        onClick={() => canGenerate && !isUploading && inputRef.current?.click()}
-        onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === " ") && canGenerate && !isUploading) {
-            e.preventDefault();
-            inputRef.current?.click();
-          }
-        }}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
-        className={[
-          "rounded-2xl border-2 border-dashed p-8 text-center transition-colors",
-          canGenerate && !isUploading
-            ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            : "cursor-not-allowed opacity-50",
-          isDragOver && canGenerate
-            ? "border-primary bg-primary/5"
-            : "border-border bg-card hover:border-primary/60 hover:bg-muted/50",
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPTED}
-          className="sr-only"
-          aria-hidden="true"
-          tabIndex={-1}
-          onChange={onInputChange}
-          disabled={!canGenerate || isUploading}
-        />
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPTED}
+        className="sr-only"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={onInputChange}
+        disabled={!canGenerate || isUploading}
+      />
 
-        {hasFile && selectedFile ? (
-          <div className="flex flex-col items-center gap-2">
-            <FileUp className="size-7 text-primary" aria-hidden />
-            <p className="text-sm font-medium break-all">{selectedFile.name}</p>
-            <p className="text-xs text-muted-foreground">{formatBytes(selectedFile.size)}</p>
+      {hasFile && selectedFile ? (
+        <>
+          {/* File selected state */}
+          <div className="rounded-[28px] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-6 flex items-center gap-4">
+            <Icon name="description" size={40} className="text-[var(--md-sys-color-primary)] shrink-0" aria-hidden />
+            <div className="flex-1 min-w-0">
+              <p className="text-[16px] leading-[24px] font-medium truncate">{selectedFile.name}</p>
+              <p className="text-[12px] leading-[16px] text-[var(--md-sys-color-on-surface-variant)]">{formatBytes(selectedFile.size)}</p>
+            </div>
             {!isUploading && (
-              <button
-                type="button"
+              <IconButton
+                icon="close"
+                label="Remove file"
                 onClick={(e) => {
                   e.stopPropagation();
                   onReset();
                 }}
-                className="mt-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Remove
-              </button>
+              />
             )}
           </div>
-        ) : (
-          <div className="flex flex-col items-center gap-2">
-            <div className="mx-auto mb-2 flex size-14 items-center justify-center rounded-full bg-muted">
-              <FileUp className="size-7 text-muted-foreground" aria-hidden />
+
+          {/* Generate button */}
+          {(state.status === "selected" || state.status === "uploading") && (
+            <div className="flex justify-end">
+              <Button
+                variant="filled"
+                icon={isUploading ? "progress_activity" : "arrow_forward"}
+                onClick={onGenerate}
+                disabled={state.status !== "selected" || !canGenerate}
+                aria-label={
+                  isUploading
+                    ? "Generating coursefiles, please wait"
+                    : "Generate coursefiles from uploaded file"
+                }
+              >
+                {isUploading ? "Generating… this takes 3–5 minutes" : "Generate 7 coursefiles"}
+              </Button>
             </div>
-            <p className="text-sm font-medium">
-              {isDragOver ? "Drop to upload" : "Drag and drop your Table 4 here"}
+          )}
+        </>
+      ) : (
+        /* Drop zone — empty state */
+        <div
+          role="button"
+          tabIndex={canGenerate && !isUploading ? 0 : -1}
+          aria-label="Upload file: click or drag and drop"
+          aria-disabled={!canGenerate || isUploading}
+          data-dragover={isDragOver || undefined}
+          onClick={() => canGenerate && !isUploading && inputRef.current?.click()}
+          onKeyDown={(e) => {
+            if ((e.key === "Enter" || e.key === " ") && canGenerate && !isUploading) {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          className={[
+            "rounded-[28px] border-2 border-dashed flex flex-col items-center gap-4 p-10 text-center transition-colors",
+            canGenerate && !isUploading
+              ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] focus-visible:ring-offset-2"
+              : "cursor-not-allowed opacity-50",
+            isDragOver && canGenerate
+              ? "border-[var(--md-sys-color-primary)] bg-[color-mix(in_srgb,var(--md-sys-color-primary-container)_20%,transparent)]"
+              : "border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)]",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        >
+          <Icon
+            name="upload_file"
+            size={48}
+            className="text-[var(--md-sys-color-on-surface-variant)]"
+            aria-hidden
+          />
+          <div className="grid gap-1">
+            <p className="text-[22px] leading-[28px] text-[var(--md-sys-color-on-surface)]">
+              {isDragOver ? "Drop to upload" : "Drop your Table 4 here"}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[14px] leading-[20px] text-[var(--md-sys-color-on-surface-variant)]">
               PDF, Word (.docx) or Excel (.xlsx/.xlsm) · max 10 MB
             </p>
-            <p className="mt-1 text-xs text-primary font-medium">or click to browse</p>
           </div>
-        )}
-      </div>
+          <Button
+            variant="tonal"
+            icon="folder_open"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (canGenerate && !isUploading) inputRef.current?.click();
+            }}
+            disabled={!canGenerate || isUploading}
+            type="button"
+          >
+            Browse files
+          </Button>
+        </div>
+      )}
 
       {/* Error message */}
       {state.status === "error" && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          className="flex items-start gap-3 rounded-[12px] bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] p-4"
         >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>{state.message}</span>
+          <Icon name="error" size={20} aria-hidden />
+          <span className="text-[14px] leading-[20px]">{state.message}</span>
         </div>
       )}
 
@@ -220,35 +256,11 @@ export function FileUpload({ canGenerate }: FileUploadProps) {
       {state.status === "done" && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-xl border border-green-500/30 bg-green-500/5 px-4 py-3 text-sm text-green-700 dark:text-green-400"
+          className="flex items-center gap-3 rounded-[12px] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] p-4"
         >
-          <CheckCircle className="size-4 shrink-0" aria-hidden />
-          Generation complete. Redirecting to your coursefiles…
+          <Icon name="check_circle" size={20} aria-hidden />
+          <span className="text-[14px] leading-[20px]">Generation complete. Redirecting to your coursefiles…</span>
         </div>
-      )}
-
-      {/* Generate button */}
-      {state.status !== "done" && (
-        <Button
-          type="button"
-          onClick={onGenerate}
-          disabled={state.status !== "selected" || !canGenerate}
-          className="w-full"
-          aria-label={
-            isUploading
-              ? "Generating coursefiles, please wait"
-              : "Generate coursefiles from uploaded file"
-          }
-        >
-          {isUploading ? (
-            <>
-              <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-              Generating… this takes 3–5 minutes
-            </>
-          ) : (
-            "Generate 7 coursefiles"
-          )}
-        </Button>
       )}
     </div>
   );
