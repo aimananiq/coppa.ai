@@ -30,11 +30,15 @@ import {
   PageBreak,
   ImageRun,
 } from "docx";
-import {
-  renderCloWeightDistributionChart,
-  renderSltDistributionChart,
-  renderAssessmentAttainmentChart,
-} from "./charts";
+// Chart imports are optional — canvas may not be available in Docker
+async function tryRenderChart(fn: string, ...args: unknown[]): Promise<Buffer | null> {
+  try {
+    const charts = await import("./charts");
+    const render = (charts as Record<string, (...a: unknown[]) => Promise<Buffer>>)[fn];
+    if (render) return await render(...args);
+  } catch { /* canvas not available */ }
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // Design tokens
@@ -701,7 +705,7 @@ async function buildTable4Content(data: Record<string, string>): Promise<Paragra
         return match ? Number(match[1]) : Number(cell) || 0;
       });
       if (sltLabels.length > 0 && sltHours.some((h) => h > 0)) {
-        const chartBuf = await renderSltDistributionChart(sltLabels, sltHours);
+        const chartBuf = await tryRenderChart("renderSltDistributionChart", sltLabels, sltHours);
         content.push(new Paragraph({
           alignment: AlignmentType.CENTER,
           spacing: { after: 100 },
@@ -829,7 +833,7 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
       if (hasData && chartLabels.length > 0) {
         const safeLabels = chartLabels.filter((_, i) => chartPcts[i]! >= 0);
         const safePcts = chartPcts.filter((p) => p >= 0);
-        const chartBuf = await renderAssessmentAttainmentChart(safeLabels, safePcts, 65);
+        const chartBuf = await tryRenderChart("renderAssessmentAttainmentChart", safeLabels, safePcts, 65);
         content.push(emptyPara(60));
         content.push(new Paragraph({
           alignment: AlignmentType.CENTER,
@@ -1296,7 +1300,7 @@ async function buildJSUContent(data: Record<string, string>): Promise<Paragraph[
       if (chartLabels.length > 0 && chartWeights.some((w) => w > 0)) {
         const totalWeight = chartWeights.reduce((s, w) => s + w, 0);
         const equalShare = totalWeight > 0 ? Math.round(totalWeight / chartLabels.length) : 100 / chartLabels.length;
-        const chartBuf = await renderCloWeightDistributionChart(chartLabels, chartWeights, equalShare);
+        const chartBuf = await tryRenderChart("renderCloWeightDistributionChart", chartLabels, chartWeights, equalShare);
         content.push(emptyPara(60));
         content.push(new Paragraph({
           alignment: AlignmentType.CENTER,

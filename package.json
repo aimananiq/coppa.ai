@@ -97,9 +97,5 @@
   },
   "engines": {
     "node": ">=22.12"
-  },
-  "optionalDependencies": {
-    "chartjs-node-canvas": "^5.0.0",
-    "chart.js": "^4.6.3"
   }
 }
