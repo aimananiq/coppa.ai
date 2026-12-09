@@ -1,13 +1,26 @@
 /**
  * Local pipeline test: runs the full standard-driven generation pipeline
- * against a real Table 4 PDF using OpenRouter GPT-4o-mini.
+ * against a real Table 4 PDF.
+ *
+ * Supports:
+ *   OPENROUTER_API_KEY + COPPA_AI_MODEL=openai/gpt-4o-mini  (OpenRouter)
+ *   DEEPSEEK_API_KEY   + COPPA_AI_MODEL=deepseek-chat        (DeepSeek native)
  */
 import { readFileSync, writeFileSync, mkdirSync } from "fs";
 import { join } from "path";
 
+// --- Resolve provider ---
+const ARIASETA_KEY = process.env.ARIASETA_API_KEY ?? "";
 const OPENROUTER_KEY = process.env.OPENROUTER_API_KEY ?? "";
-if (!OPENROUTER_KEY) { console.error("Set OPENROUTER_API_KEY env var"); process.exit(1); }
-const MODEL = process.env.COPPA_AI_MODEL ?? "openai/gpt-4o-mini";
+const API_KEY = ARIASETA_KEY || OPENROUTER_KEY;
+if (!API_KEY) { console.error("Set ARIASETA_API_KEY or OPENROUTER_API_KEY env var"); process.exit(1); }
+
+const ARIASETA_URL = process.env.ARIASETA_ROUTER_URL ?? "https://router.ariaseta.com/api/v1";
+const API_URL = ARIASETA_KEY
+  ? `${ARIASETA_URL}/chat/completions`
+  : "https://openrouter.ai/api/v1/chat/completions";
+const PROVIDER = ARIASETA_KEY ? "Ariaseta" : "OpenRouter";
+const MODEL = process.env.COPPA_AI_MODEL ?? (ARIASETA_KEY ? "deepseek-flash" : "openai/gpt-4o-mini");
 const OUTPUT_DIR = join(process.env.HOME!, "Desktop/coursefile-test-output");
 
 // --- LLM call wrapper ---
@@ -19,12 +32,12 @@ async function llmCall(system: string, user: string): Promise<string> {
   callCount++;
   const callNum = callCount;
   const start = Date.now();
-  console.log(`  [LLM #${callNum}] calling ${MODEL}... (${system.length + user.length} chars input)`);
+  console.log(`  [LLM #${callNum}] calling ${MODEL} via ${PROVIDER}... (${system.length + user.length} chars input)`);
 
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  const res = await fetch(API_URL, {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${OPENROUTER_KEY}`,
+      "Authorization": `Bearer ${API_KEY}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -33,8 +46,10 @@ async function llmCall(system: string, user: string): Promise<string> {
         { role: "system", content: system },
         { role: "user", content: user },
       ],
-      max_tokens: 8000,
+      max_tokens: 16000,
       temperature: 0.3,
+      // Suppress reasoning for DeepSeek models to avoid consuming all tokens on thinking
+      ...(MODEL.includes("deepseek") ? { reasoning: { effort: "none" } } : {}),
     }),
   });
 

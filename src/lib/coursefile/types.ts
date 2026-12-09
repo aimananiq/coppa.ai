@@ -6,7 +6,11 @@ import { z } from "zod/v4";
 
 // Helper: coerce null to a default value (LLMs often return explicit nulls)
 const nullStr = (fallback = "") => z.preprocess((v) => (v === null || v === undefined ? fallback : v), z.string().default(fallback));
-const nullNum = () => z.preprocess((v) => (v === null || v === undefined ? null : v), z.number().nullable().default(null));
+const nullNum = () => z.preprocess((v) => {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "string") { const n = Number(v); return isNaN(n) ? null : n; }
+  return v;
+}, z.number().nullable().default(null));
 
 export const courseContextSchema = z.object({
   course: z.object({
