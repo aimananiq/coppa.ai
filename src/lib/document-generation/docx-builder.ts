@@ -30,13 +30,10 @@ import {
   PageBreak,
   ImageRun,
 } from "docx";
-// Chart imports are optional — canvas may not be available in Docker
-async function tryRenderChart(fn: string, ...args: unknown[]): Promise<Buffer | null> {
-  try {
-    const charts = await import("./charts");
-    const render = (charts as Record<string, (...a: unknown[]) => Promise<Buffer>>)[fn];
-    if (render) return await render(...args);
-  } catch { /* canvas not available */ }
+// Chart generation disabled in production (canvas native module incompatible with Alpine/Node 24).
+// Charts render locally via scripts/test-pipeline.ts where canvas is installed.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+async function tryRenderChart(_fn: string, ..._args: unknown[]): Promise<Buffer | null> {
   return null;
 }
 
