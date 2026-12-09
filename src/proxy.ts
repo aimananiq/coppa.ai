@@ -14,6 +14,14 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
   const response = await updateSession(request, requestHeaders);
   response.headers.set("Content-Security-Policy", csp);
+  // Prevent Cloudflare from injecting email obfuscation / minification scripts
+  // (they violate strict-dynamic CSP and break React hydration)
+  const cc = response.headers.get("Cache-Control");
+  if (cc && !cc.includes("no-transform")) {
+    response.headers.set("Cache-Control", `${cc}, no-transform`);
+  } else if (!cc) {
+    response.headers.set("Cache-Control", "no-transform");
+  }
   return response;
 }
 
