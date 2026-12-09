@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>coursefile.ai Home, Material 3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-variant-numeric:tabular-nums}
+button{font-family:inherit}
+input{font-family:inherit}
+button,a{transition:background-color .15s,box-shadow .15s}
+button:hover,a:hover{background-image:linear-gradient(rgba(65,95,145,.08),rgba(65,95,145,.08)) !important}
+button:active,a:active{background-image:linear-gradient(rgba(65,95,145,.14),rgba(65,95,145,.14)) !important}
+button:focus-visible,a:focus-visible{outline:3px solid #415F91;outline-offset:2px}
+input:focus-visible{outline:none}
+.field:focus-within{outline:3px solid #415F91;outline-offset:2px}
+@keyframes ringIn{from{stroke-dasharray:0 100}}
+.ring{animation:ringIn .7s cubic-bezier(.2,0,0,1) both}
+@media (prefers-reduced-motion:reduce){.ring{animation:none}button,a{transition:none}}
+</style>
+</helmet>
+<div style="min-height: 1420px; box-sizing: border-box; background: #F9F9FF; font-family: Roboto, system-ui, sans-serif; color: #191C20; display: flex; flex-wrap: wrap; position: relative">
+
+<!-- Navigation drawer -->
+<nav aria-label="Main navigation" style="flex: 0 0 280px; box-sizing: border-box; padding: 20px 12px 24px 12px; background: #F3F3FA; display: flex; flex-direction: column; gap: 4px; min-height: 1420px">
+<div style="padding: 4px 16px 20px 16px; font-size: 22px; line-height: 28px; font-weight: 500; color: #415F91">coursefile.ai</div>
+<a href="UploadStep1.dc.html" style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 20px; margin: 0 4px 16px 4px; border: none; border-radius: 16px; background: #D6E3FF; color: #001B3E; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer; box-shadow: 0 1px 3px 1px rgba(0,0,0,0.15), 0 1px 2px rgba(0,0,0,0.3)">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#001B3E"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+New Coursefile
+</a>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+<sc-if value="{{n.active}}" hint-placeholder-val="{{ false }}">
+<a href="{{n.href}}" aria-current="page" style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; border-radius: 28px; background: #DAE2F9; color: #131C2B; text-decoration: none; font-size: 14px; line-height: 20px; font-weight: 500">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#131C2B"><path d="{{n.d}}"/></svg>
+<span style="flex: 1">{{n.label}}</span>
+</a>
+</sc-if>
+<sc-if value="{{n.inactive}}" hint-placeholder-val="{{ true }}">
+<a href="{{n.href}}" style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; border-radius: 28px; color: #44474E; text-decoration: none; font-size: 14px; line-height: 20px; font-weight: 500">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#44474E"><path d="{{n.d}}"/></svg>
+<span style="flex: 1">{{n.label}}</span>
+<span style="font-size: 12px; line-height: 16px; color: #44474E">{{n.trail}}</span>
+</a>
+</sc-if>
+</sc-for>
+<div style="padding: 16px 16px 4px 16px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; color: #44474E">Recent coursefiles</div>
+<sc-for list="{{recent}}" as="r" hint-placeholder-count="3">
+<a href="CoursefileDetail.dc.html" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border-radius: 24px; color: #191C20; text-decoration: none; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px">
+<svg width="28" height="28" viewBox="0 0 36 36" aria-hidden="true" style="transform: rotate(-90deg)"><circle cx="18" cy="18" r="15.9155" fill="none" stroke="#C4C6D0" stroke-width="5"/><circle class="ring" cx="18" cy="18" r="15.9155" fill="none" stroke="{{r.color}}" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="{{r.score}} 100"/></svg>
+<span style="flex: 1">{{r.code}}</span>
+<span style="color: #44474E; font-weight: 400">{{r.score}}</span>
+</a>
+</sc-for>
+<div style="flex: 1"></div>
+<div style="margin: 8px 16px; height: 1px; background: #C4C6D0"></div>
+<a href="SettingsMembers.dc.html" style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; border-radius: 28px; color: #44474E; text-decoration: none; font-size: 14px; line-height: 20px; font-weight: 500">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#44474E"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+Settings
+</a>
+</nav>
+
+<!-- Main content -->
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 16px 24px 112px 24px; display: flex; flex-direction: column; gap: 24px">
+
+<!-- Top app bar: search + actions -->
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div class="field" style="flex: 1 1 320px; max-width: 720px; height: 56px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-radius: 28px; background: #E7E8EE">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#44474E"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+<input type="text" aria-label="Search" placeholder="Search coursefiles, documents, conversations" style="flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 16px; line-height: 24px; color: #191C20">
+</div>
+<div style="flex: 1"></div>
+<button aria-label="Notifications" style="width: 48px; height: 48px; border: none; border-radius: 24px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#44474E"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+</button>
+<div role="img" aria-label="Account: Eman" style="width: 40px; height: 40px; border-radius: 20px; background: #D6E3FF; color: #001B3E; display: flex; align-items: center; justify-content: center; font-size: 16px; line-height: 24px; font-weight: 500">E</div>
+</div>
+
+<!-- Greeting -->
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 400; color: #191C20">Good morning, Eman</h1>
+<div style="font-size: 16px; line-height: 24px; letter-spacing: 0.5px; color: #44474E">Innovative University College</div>
+</div>
+<div style="height: 32px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; border: 1px solid #C4C6D0; border-radius: 8px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; color: #44474E">Sample data</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px">
+
+<!-- Left column -->
+<div style="flex: 2 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center">
+<h2 style="margin: 0; flex: 1; font-size: 22px; line-height: 28px; font-weight: 400">Active coursefiles</h2>
+<button style="height: 40px; padding: 0 12px; border: none; border-radius: 20px; background: transparent; color: #415F91; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">View all</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<sc-for list="{{coursefiles}}" as="c" hint-placeholder-count="4">
+<div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; padding: 15px; border: 1px solid {{c.cardBorder}}; border-radius: 12px; background: #EDEDF4; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div>
+<div style="font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: 0.15px">{{c.code}}</div>
+<div style="font-size: 14px; line-height: 20px; letter-spacing: 0.25px; color: #44474E">{{c.name}}</div>
+</div>
+<div style="align-self: flex-start; height: 28px; box-sizing: border-box; padding: 0 10px 0 6px; display: flex; align-items: center; gap: 4px; border-radius: 8px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; background: {{c.chipBg}}; color: {{c.chipFg}}">
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="{{c.chipFg}}"><path d="{{c.iconD}}"/></svg>{{c.band}}</div>
+</div>
+<div role="img" aria-label="{{c.aria}}" style="position: relative; width: 72px; height: 72px; flex: none">
+<svg width="72" height="72" viewBox="0 0 36 36" aria-hidden="true" style="transform: rotate(-90deg)">
+<circle cx="18" cy="18" r="15.9155" fill="none" stroke="#C4C6D0" stroke-width="3.5"/>
+<circle class="ring" cx="18" cy="18" r="15.9155" fill="none" stroke="{{c.color}}" stroke-width="3.5" stroke-linecap="round" pathLength="100" stroke-dasharray="{{c.dash}} 100"/>
+</svg>
+<div style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; line-height: 28px; font-weight: 500">{{c.score}}</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; color: #44474E">{{c.docsLabel}}</div>
+<div style="height: 4px; border-radius: 2px; background: #D6E3FF; overflow: hidden"><div style="height: 4px; border-radius: 2px; background: #415F91; width: {{c.docPct}}"></div></div>
+</div>
+<div style="font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #44474E">{{c.updated}}</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px">
+<button style="height: 40px; padding: 0 24px; border: none; border-radius: 20px; background: #DAE2F9; color: #131C2B; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">View</button>
+<button style="height: 40px; padding: 0 12px; border: none; border-radius: 20px; background: transparent; color: #415F91; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">Re-generate</button>
+<button style="height: 40px; padding: 0 12px; border: none; border-radius: 20px; background: transparent; color: #415F91; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">Share</button>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<!-- Pending reviews -->
+<div style="box-sizing: border-box; padding: 16px 16px 16px 20px; border-radius: 16px; background: #FAD8FD; color: #28132E; display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: 0.15px">2 documents await your review</div>
+<div style="font-size: 14px; line-height: 20px; letter-spacing: 0.25px">Lesson Plan (MBA1123), Assessment Plan (DBA1033)</div>
+</div>
+<div style="display: flex; gap: 8px">
+<button style="height: 40px; padding: 0 16px; border: none; border-radius: 20px; background: transparent; color: #28132E; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">Reject</button>
+<button style="height: 40px; padding: 0 24px; border: none; border-radius: 20px; background: #705575; color: #FFFFFF; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">Approve</button>
+</div>
+</div>
+
+<!-- Recent documents -->
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center">
+<h2 style="margin: 0; flex: 1; font-size: 22px; line-height: 28px; font-weight: 400">Recent documents</h2>
+<button style="height: 40px; padding: 0 12px; border: none; border-radius: 20px; background: transparent; color: #415F91; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">All documents</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button style="height: 32px; padding: 0 12px 0 8px; display: flex; align-items: center; gap: 8px; border: none; border-radius: 8px; background: #DAE2F9; color: #131C2B; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="#131C2B"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>All</button>
+<button style="height: 32px; padding: 0 16px; border: 1px solid #74777F; border-radius: 8px; background: transparent; color: #44474E; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">Needs review</button>
+<button style="height: 32px; padding: 0 16px; border: 1px solid #74777F; border-radius: 8px; background: transparent; color: #44474E; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">Completed</button>
+<button style="height: 32px; padding: 0 16px; border: 1px solid #74777F; border-radius: 8px; background: transparent; color: #44474E; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer">Processing</button>
+</div>
+<div style="border: 1px solid #C4C6D0; border-radius: 12px; overflow: hidden; background: #FFFFFF">
+<sc-for list="{{docs}}" as="d" hint-placeholder-count="5">
+<div style="min-height: 72px; box-sizing: border-box; padding: 8px 16px; display: flex; align-items: center; gap: 16px; border-top: {{d.border}}">
+<div style="width: 40px; height: 40px; flex: none; border-radius: 20px; background: #D6E3FF; display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#001B3E"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+</div>
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 16px; line-height: 24px; letter-spacing: 0.5px">{{d.title}}</div>
+<div style="font-size: 14px; line-height: 20px; letter-spacing: 0.25px; color: #44474E">{{d.meta}}</div>
+</div>
+<div style="height: 28px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; border-radius: 8px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; background: {{d.statusBg}}; color: {{d.statusFg}}">{{d.status}}</div>
+<div style="width: 32px; text-align: right; font-size: 14px; line-height: 20px; font-weight: 500; color: {{d.scoreColor}}">{{d.score}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+</div>
+
+<!-- Right column -->
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+<div style="box-sizing: border-box; padding: 16px; border-radius: 12px; background: #EDEDF4; display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: 0.15px">Quality overview</div>
+<div style="display: flex; align-items: center; gap: 20px">
+<div role="img" aria-label="Average quality score: 83 out of 100" style="position: relative; width: 120px; height: 120px; flex: none">
+<svg width="120" height="120" viewBox="0 0 36 36" aria-hidden="true" style="transform: rotate(-90deg)">
+<circle cx="18" cy="18" r="15.9155" fill="none" stroke="#C4C6D0" stroke-width="3"/>
+<circle class="ring" cx="18" cy="18" r="15.9155" fill="none" stroke="#8A6500" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="83 100"/>
+</svg>
+<div style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 36px; line-height: 44px; font-weight: 400">83</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+<div style="font-size: 14px; line-height: 20px; letter-spacing: 0.25px; color: #44474E">Average across 4 coursefiles</div>
+<div style="align-self: flex-start; height: 32px; box-sizing: border-box; padding: 0 12px 0 8px; display: flex; align-items: center; gap: 4px; border-radius: 8px; background: #C2F0C9; color: #00210C; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px">
+<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="#00210C"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>
++4 vs last month
+</div>
+</div>
+</div>
+</div>
+
+<div style="box-sizing: border-box; padding: 16px; border-radius: 12px; background: #EDEDF4; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline">
+<div style="flex: 1; font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: 0.15px">Generations this month</div>
+<div style="font-size: 14px; line-height: 20px; color: #44474E">3 of 10</div>
+</div>
+<div style="height: 4px; border-radius: 2px; background: #D6E3FF; overflow: hidden"><div style="width: 30%; height: 4px; border-radius: 2px; background: #415F91"></div></div>
+<div style="font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #44474E">7 remaining. An upgrade prompt appears after 8 are used.</div>
+</div>
+
+<div style="box-sizing: border-box; padding: 16px; border-radius: 12px; background: #EDEDF4; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: 0.15px">Activity</div>
+<sc-for list="{{activity}}" as="a" hint-placeholder-count="4">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<div style="width: 8px; height: 8px; margin-top: 6px; flex: none; border-radius: 4px; background: #415F91"></div>
+<div style="flex: 1; min-width: 0; font-size: 14px; line-height: 20px; letter-spacing: 0.25px">{{a.text}}</div>
+<div style="flex: none; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: #44474E">{{a.time}}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="box-sizing: border-box; padding: 16px; border-radius: 12px; background: #D6E3FF; color: #001B3E; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#001B3E"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg>
+<div style="font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: 0.15px">Ask JEBAT</div>
+</div>
+<div class="field" style="height: 48px; box-sizing: border-box; padding: 0 8px 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 24px; background: #FFFFFF">
+<input type="text" aria-label="Ask JEBAT anything" placeholder="Ask JEBAT anything" style="flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 16px; line-height: 24px; color: #191C20">
+<button aria-label="Send" style="width: 40px; height: 40px; flex: none; border: none; border-radius: 20px; background: #415F91; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="#FFFFFF"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
+</button>
+</div>
+</div>
+
+</div>
+</div>
+
+</main>
+
+<!-- JEBAT floating button -->
+<button style="position: absolute; right: 24px; bottom: 24px; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border: none; border-radius: 16px; background: #FAD8FD; color: #28132E; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; cursor: pointer; box-shadow: 0 1px 3px 1px rgba(0,0,0,0.15), 0 1px 2px rgba(0,0,0,0.3)">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#28132E"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg>
+JEBAT
+</button>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1420}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const IC = {
+      ok: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+      info: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
+      warn: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z'
+    };
+    const band = (s) => s >= 90
+      ? { color: '#1B6B35', chipBg: '#C2F0C9', chipFg: '#00210C', band: 'Excellent', iconD: IC.ok, cardBorder: '#EDEDF4' }
+      : s >= 70
+        ? { color: '#8A6500', chipBg: '#FFDFA0', chipFg: '#261A00', band: 'Good, can improve', iconD: IC.info, cardBorder: '#EDEDF4' }
+        : { color: '#BA1A1A', chipBg: '#FFDAD6', chipFg: '#410002', band: 'Needs attention', iconD: IC.warn, cardBorder: '#BA1A1A' };
+    const cf = (code, name, score, done, updated) => {
+      const b = band(score);
+      return {
+        code, name, score: String(score), dash: String(score),
+        aria: 'Quality score: ' + score + ' out of 100',
+        docsLabel: done + ' of 7 documents at 90+',
+        docPct: Math.round((done / 7) * 100) + '%',
+        updated, ...b
+      };
+    };
+    const coursefiles = [
+      cf('MBA1123', 'Organisational Behaviour', 86, 5, 'Updated 2 hours ago'),
+      cf('BBA2013', 'Marketing Principles', 94, 7, 'Updated yesterday'),
+      cf('DBA1033', 'Business Statistics', 62, 2, 'Updated 3 days ago'),
+      cf('MBA1213', 'Financial Management', 91, 6, 'Updated last week')
+    ];
+    const st = {
+      done: { status: 'Completed', statusBg: '#DAE2F9', statusFg: '#131C2B' },
+      proc: { status: 'Processing', statusBg: '#E2E2E9', statusFg: '#191C20' },
+      rev: { status: 'Needs review', statusBg: '#FAD8FD', statusFg: '#28132E' }
+    };
+    const mk = (title, meta, s, score, first) => ({
+      title, meta, ...s,
+      score: score ? String(score) : '',
+      scoreColor: score ? band(score).color : '#44474E',
+      border: first ? 'none' : '1px solid #E2E2E9'
+    });
+    const docs = [
+      mk('Lesson Plan', 'MBA1123, Organisational Behaviour', st.rev, 88, true),
+      mk('Assessment Plan', 'DBA1033, Business Statistics', st.rev, 64, false),
+      mk('Course Information', 'BBA2013, Marketing Principles', st.done, 96, false),
+      mk('CLO-PLO Mapping', 'MBA1213, Financial Management', st.done, 92, false),
+      mk('Quality Report', 'MBA1123, Organisational Behaviour', st.proc, 0, false)
+    ];
+    const P = {
+      home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+      folder: 'M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
+      books: 'M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9H9V9h10v2zm-4 4H9v-2h6v2zm4-8H9V5h10v2z',
+      doc: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z',
+      spark: 'M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z'
+    };
+    const nav = [
+      { href: 'Main.dc.html', label: 'Home', d: P.home, active: true, inactive: false, trail: '' },
+      { href: 'Programmes.dc.html', label: 'Programmes & Courses', d: P.folder, active: false, inactive: true, trail: '' },
+      { href: 'Coursefiles.dc.html', label: 'Coursefiles', d: P.books, active: false, inactive: true, trail: '2 generating' },
+      { href: 'Documents.dc.html', label: 'Documents', d: P.doc, active: false, inactive: true, trail: '' },
+      { href: 'Chat.dc.html', label: 'JEBAT', d: P.spark, active: false, inactive: true, trail: '' }
+    ];
+    const activity = [
+      { text: 'MBA1123 coursefile generated', time: '09:12' },
+      { text: 'Dr. Ahmad reviewed Lesson Plan', time: '08:40' },
+      { text: 'DBA1033 validation found 3 issues', time: 'Yesterday' },
+      { text: 'BBA2013 files saved to Drive', time: 'Yesterday' }
+    ];
+    const recent = coursefiles.slice(0, 3).map((c) => ({ code: c.code, score: c.score, color: c.color }));
+    return { nav, coursefiles, docs, activity, recent };
+  }
+}
+</script>
+</body>
+</html>

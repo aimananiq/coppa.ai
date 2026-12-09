@@ -1,0 +1,321 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-09T01:40:00Z"
+ },
+ "title": "coursefile.ai Material 3 Mockup",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1420,
+   "expand": "fill",
+   "title": "Home (desktop, light)",
+   "is_interactive": true
+  },
+  "Mobile.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Home (mobile, light)",
+   "is_interactive": true
+  },
+  "Dark.dc.html": {
+   "x": 0,
+   "y": 1500,
+   "w": 1440,
+   "h": 1420,
+   "expand": "fill",
+   "title": "Home (desktop, dark)",
+   "is_interactive": true
+  },
+  "MobileDark.dc.html": {
+   "x": 1520,
+   "y": 924,
+   "w": 390,
+   "h": 844,
+   "title": "Home (mobile, dark)",
+   "is_interactive": true
+  },
+  "Coursefiles.dc.html": {
+   "x": 0,
+   "y": 3340,
+   "w": 1440,
+   "h": 1040,
+   "title": "Coursefiles",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "CoursefileDetail.dc.html": {
+   "x": 1520,
+   "y": 3340,
+   "w": 1440,
+   "h": 1380,
+   "title": "MBA1123 coursefile",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Documents.dc.html": {
+   "x": 0,
+   "y": 4840,
+   "w": 1440,
+   "h": 1260,
+   "title": "Documents",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "DocumentsNew.dc.html": {
+   "x": 1520,
+   "y": 4840,
+   "w": 1440,
+   "h": 1260,
+   "title": "New document sheet",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Editor.dc.html": {
+   "x": 0,
+   "y": 6220,
+   "w": 1440,
+   "h": 1560,
+   "title": "Document editor",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Programmes.dc.html": {
+   "x": 1520,
+   "y": 6220,
+   "w": 1440,
+   "h": 1100,
+   "title": "Programmes and courses",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "UploadStep1.dc.html": {
+   "x": 0,
+   "y": 8260,
+   "w": 1440,
+   "h": 1120,
+   "title": "Upload step 1",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "UploadStep2.dc.html": {
+   "x": 1520,
+   "y": 8260,
+   "w": 1440,
+   "h": 1100,
+   "title": "Upload step 2",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "UploadStep3.dc.html": {
+   "x": 0,
+   "y": 9500,
+   "w": 1440,
+   "h": 1060,
+   "title": "Upload step 3",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Chat.dc.html": {
+   "x": 0,
+   "y": 11040,
+   "w": 1440,
+   "h": 1160,
+   "title": "JEBAT full page",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "ChatHistory.dc.html": {
+   "x": 1520,
+   "y": 11040,
+   "w": 1440,
+   "h": 1160,
+   "title": "JEBAT conversation history",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "ChatPanel.dc.html": {
+   "x": 0,
+   "y": 12320,
+   "w": 460,
+   "h": 700,
+   "title": "JEBAT floating panel",
+   "is_interactive": true
+  },
+  "SettingsOverview.dc.html": {
+   "x": 0,
+   "y": 13500,
+   "w": 1440,
+   "h": 900,
+   "title": "Settings: Overview",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsMembers.dc.html": {
+   "x": 1520,
+   "y": 13500,
+   "w": 1440,
+   "h": 960,
+   "title": "Settings: Members",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsSubscription.dc.html": {
+   "x": 0,
+   "y": 14580,
+   "w": 1440,
+   "h": 1260,
+   "title": "Settings: Subscription",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsRulesets.dc.html": {
+   "x": 1520,
+   "y": 14580,
+   "w": 1440,
+   "h": 1060,
+   "title": "Settings: Rulesets",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsTemplates.dc.html": {
+   "x": 0,
+   "y": 15960,
+   "w": 1440,
+   "h": 1060,
+   "title": "Settings: Templates",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsKnowledge.dc.html": {
+   "x": 1520,
+   "y": 15960,
+   "w": 1440,
+   "h": 900,
+   "title": "Settings: Knowledge Base",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsAI.dc.html": {
+   "x": 0,
+   "y": 17140,
+   "w": 1440,
+   "h": 1200,
+   "title": "Settings: AI Configuration",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsWhatsApp.dc.html": {
+   "x": 1520,
+   "y": 17140,
+   "w": 1440,
+   "h": 1000,
+   "title": "Settings: WhatsApp",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsDrive.dc.html": {
+   "x": 0,
+   "y": 18460,
+   "w": 1440,
+   "h": 800,
+   "title": "Settings: Google Drive",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsAudit.dc.html": {
+   "x": 1520,
+   "y": 18460,
+   "w": 1440,
+   "h": 1000,
+   "title": "Settings: Audit Log",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "SettingsSecurity.dc.html": {
+   "x": 0,
+   "y": 19580,
+   "w": 1440,
+   "h": 900,
+   "title": "Settings: Security",
+   "is_interactive": true,
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Mobile.dc.html",
+  "Dark.dc.html",
+  "MobileDark.dc.html",
+  "Coursefiles.dc.html",
+  "CoursefileDetail.dc.html",
+  "Documents.dc.html",
+  "DocumentsNew.dc.html",
+  "Editor.dc.html",
+  "Programmes.dc.html",
+  "UploadStep1.dc.html",
+  "UploadStep2.dc.html",
+  "UploadStep3.dc.html",
+  "Chat.dc.html",
+  "ChatHistory.dc.html",
+  "ChatPanel.dc.html",
+  "SettingsOverview.dc.html",
+  "SettingsMembers.dc.html",
+  "SettingsSubscription.dc.html",
+  "SettingsRulesets.dc.html",
+  "SettingsTemplates.dc.html",
+  "SettingsKnowledge.dc.html",
+  "SettingsAI.dc.html",
+  "SettingsWhatsApp.dc.html",
+  "SettingsDrive.dc.html",
+  "SettingsAudit.dc.html",
+  "SettingsSecurity.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -260,
+   "text": "coursefile.ai in Material 3: Home",
+   "kind": "title1",
+   "maxW": 1910
+  },
+  "s2": {
+   "x": 0,
+   "y": 3080,
+   "text": "Coursefiles and documents",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "s3": {
+   "x": 0,
+   "y": 8000,
+   "text": "Upload flow",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "s4": {
+   "x": 0,
+   "y": 10780,
+   "text": "JEBAT",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "s5": {
+   "x": 0,
+   "y": 13240,
+   "text": "Settings",
+   "kind": "title1",
+   "maxW": 2960
+  }
+ },
+ "designSystems": []
+}
