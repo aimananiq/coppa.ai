@@ -201,20 +201,40 @@ async function main() {
     }
   }
 
-  // 6. Generate DOCX and PDF from templates
-  console.log("[6] GENERATING DOCX & PDF documents...\n");
-  const { generateDocxFromTemplate, convertDocxToPdf } = await import("../src/lib/whatsapp/docx-generator.js");
-  const { join: joinPath } = await import("node:path");
+  // 5b. Run CQI triggers
+  console.log("[5b] RUNNING MQA compliance triggers...");
+  const { runProgrammaticTriggers } = await import("../src/lib/standards/triggers.js");
+  const triggerResults = runProgrammaticTriggers(ctx, refs);
+  const triggerFlags = triggerResults.filter((t: { status: string }) => t.status === "flag");
+  console.log(`  ${triggerFlags.length} flag(s), ${triggerResults.length - triggerFlags.length} pass(es)\n`);
 
-  const templateDir = joinPath(process.cwd(), "src", "lib", "whatsapp", "templates");
-  const templateMap: Record<string, string> = {
-    table4: "table4-review-template.docx",
-    textbook: "textbook-template.docx",
-    lesson_plan: "lesson-plan-template.docx",
-    jsu: "jsu-cloplo-template.docx",
-    cap: "cap-template.docx",
-    teaching_activities: "teaching-activities-template.docx",
-    cqi: "cqi-template.docx",
+  // 5c. Cross-document consistency check
+  console.log("[5c] CHECKING cross-document consistency...");
+  const { crossValidate } = await import("../src/lib/standards/cross-validate.js");
+  const docMap = new Map();
+  for (const r of results) {
+    if (r.score > 0) {
+      const assembled = JSON.parse(readFileSync(join(OUTPUT_DIR, `${r.docType}_assembled.json`), "utf-8"));
+      docMap.set(r.docType, assembled);
+    }
+  }
+  const crossDocResults = crossValidate(docMap);
+  const crossDocFails = crossDocResults.filter((c: { passed: boolean }) => !c.passed);
+  console.log(`  ${crossDocFails.length} failure(s), ${crossDocResults.length - crossDocFails.length} pass(es)\n`);
+
+  // 6. Generate content-driven DOCX documents
+  console.log("[6] GENERATING content-driven DOCX documents...\n");
+  const { buildDocx, buildSummaryReport } = await import("../src/lib/document-generation/docx-builder.js");
+  const { convertDocxToPdf } = await import("../src/lib/whatsapp/docx-generator.js");
+
+  const docTitles: Record<string, string> = {
+    table4: "Table 4: Course Information Review",
+    textbook: "Textbook Outline",
+    lesson_plan: "Lesson Plan & Assessment Briefs",
+    jsu: "JSU CLO-PLO Analysis",
+    cap: "Course Assessment Plan",
+    teaching_activities: "Teaching Activities Proposal",
+    cqi: "Continuous Quality Improvement Report",
   };
 
   for (const r of results) {
@@ -223,17 +243,19 @@ async function main() {
       continue;
     }
 
-    const templateFile = templateMap[r.docType];
-    if (!templateFile) continue;
-
     try {
-      // Load assembled JSON
       const assembledPath = join(OUTPUT_DIR, `${r.docType}_assembled.json`);
       const assembled = JSON.parse(readFileSync(assembledPath, "utf-8"));
 
-      // Generate DOCX
-      const templatePath = joinPath(templateDir, templateFile);
-      const docxBuffer = await generateDocxFromTemplate(templatePath, assembled);
+      const docxBuffer = await buildDocx({
+        courseCode: ctx.course.code,
+        courseName: ctx.course.name,
+        docType: r.docType,
+        docTitle: docTitles[r.docType] ?? r.label,
+        data: assembled,
+        triggers: r.docType === "cqi" ? triggerResults : undefined,
+      });
+
       const docxFilename = `${r.docType}.docx`;
       writeFileSync(join(OUTPUT_DIR, docxFilename), docxBuffer);
       console.log(`  ✓ ${r.label}: ${docxFilename} (${(docxBuffer.length / 1024).toFixed(0)} KB)`);
@@ -245,12 +267,42 @@ async function main() {
         writeFileSync(join(OUTPUT_DIR, pdfFilename), pdfBuffer);
         console.log(`    → ${pdfFilename} (${(pdfBuffer.length / 1024).toFixed(0)} KB)`);
       } else {
-        console.log(`    △ PDF conversion not available (needs LibreOffice)`);
+        console.log(`    △ PDF conversion skipped (needs LibreOffice)`);
       }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       console.log(`  ✗ ${r.label}: DOCX failed — ${err.message}`);
     }
+  }
+
+  // Generate summary report
+  try {
+    const summaryBuffer = await buildSummaryReport({
+      courseCode: ctx.course.code,
+      courseName: ctx.course.name,
+      triggers: triggerResults,
+      crossDocResults: crossDocResults.map((c: { check: string; passed: boolean; reason: string }) => ({
+        check: c.check, passed: c.passed, reason: c.reason,
+      })),
+      scores: results.map((r: { docType: string; label: string; score: number; passed: boolean }) => ({
+        docType: r.docType, label: r.label, score: r.score, passed: r.passed,
+      })),
+      avgScore: results.length > 0
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ? Math.round(results.reduce((s: number, r: any) => s + r.score, 0) / results.length)
+        : 0,
+    });
+    writeFileSync(join(OUTPUT_DIR, "00_MQA_Summary_Report.docx"), summaryBuffer);
+    console.log(`\n  ✓ MQA Summary Report: 00_MQA_Summary_Report.docx (${(summaryBuffer.length / 1024).toFixed(0)} KB)`);
+
+    const summaryPdf = await convertDocxToPdf(summaryBuffer);
+    if (summaryPdf) {
+      writeFileSync(join(OUTPUT_DIR, "00_MQA_Summary_Report.pdf"), summaryPdf);
+      console.log(`    → 00_MQA_Summary_Report.pdf (${(summaryPdf.length / 1024).toFixed(0)} KB)`);
+    }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (err: any) {
+    console.log(`  ✗ Summary report failed: ${err.message}`);
   }
   console.log("");
 
