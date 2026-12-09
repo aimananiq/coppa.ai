@@ -90,6 +90,9 @@
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.25.1",
+  "pnpm": {
+    "onlyBuiltDependencies": ["canvas", "esbuild", "@esbuild/*"]
+  },
   "engines": {
     "node": ">=22.12"
   }
