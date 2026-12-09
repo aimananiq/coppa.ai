@@ -1,13 +1,12 @@
-import Link from "next/link";
+import "server-only";
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/app/action-form";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { createCourse, createProgramme } from "@/lib/actions/academic";
 import { requireMembership } from "@/lib/auth/dal";
 import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
+import { TextField, Button } from "@/components/m3";
+import { ProgrammesList } from "@/components/programmes/programmes-list";
 
 export const metadata: Metadata = { title: "Curriculum" };
 
@@ -15,10 +14,11 @@ export default async function ProgrammesPage() {
   const membership = await requireMembership();
   const canWrite = can(membership.role, "academic_structure.write");
   const supabase = await createClient();
-  const [{ data: programmes }, { data: courses }] = await Promise.all([
+
+  const [{ data: programmesRaw }, { data: courses }] = await Promise.all([
     supabase
       .from("programmes")
-      .select("id, code, name, level, programme_outcomes(count), courses(count)")
+      .select("id, code, name, level, courses(id, code, name, credits)")
       .eq("institution_id", membership.institutionId)
       .order("code"),
     supabase
@@ -28,124 +28,145 @@ export default async function ProgrammesPage() {
       .order("code"),
   ]);
 
+  // Map programmes, averageScore is null (no direct join available without a view)
+  const programmes = (programmesRaw ?? []).map((p) => {
+    type CourseRow = { id: string; code: string; name: string; credits: number | null };
+    const courseList = (p.courses as CourseRow[]).map((c) => ({
+      id: c.id,
+      code: c.code,
+      name: c.name,
+      credits: c.credits,
+    }));
+
+    return {
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      level: p.level,
+      courseList,
+      averageScore: null as number | null,
+    };
+  });
+
   return (
     <div className="mx-auto grid max-w-6xl gap-6 p-4 sm:p-8">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Curriculum</h1>
-        <p className="text-sm text-muted-foreground">Programmes, programme learning outcomes (PLOs) and courses.</p>
+        <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">
+          Programmes &amp; Courses
+        </h1>
+        <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
+          Programmes, programme learning outcomes (PLOs) and courses.
+        </p>
       </header>
 
       <section aria-labelledby="programmes-heading" className="grid gap-3">
-        <h2 id="programmes-heading" className="font-semibold">Programmes</h2>
-        {programmes && programmes.length > 0 ? (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {programmes.map((p) => (
-              <li key={p.id}>
-                <Link href={`/workspace/programmes/${p.id}`} className="block h-full rounded-2xl border bg-card p-4 hover:border-primary/40">
-                  <p className="text-xs font-medium text-primary">{p.code}</p>
-                  <p className="font-semibold">{p.name}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {p.level ? `${p.level} · ` : ""}
-                    {p.programme_outcomes[0]?.count ?? 0} PLOs · {p.courses[0]?.count ?? 0} courses
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">No programmes yet.</p>
-        )}
+        <h2
+          id="programmes-heading"
+          className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]"
+        >
+          Programmes
+        </h2>
+
+        <ProgrammesList programmes={programmes} />
+
         {canWrite && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Add programme</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ActionForm action={createProgramme} submitLabel="Add programme" ariaLabel="Add programme">
-                <div className="grid gap-3 sm:grid-cols-[10rem_1fr_12rem]">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="programme-code">Code</Label>
-                    <Input id="programme-code" name="code" required maxLength={20} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="programme-name">Name</Label>
-                    <Input id="programme-name" name="name" required maxLength={200} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="programme-level">Level (optional)</Label>
-                    <Input id="programme-level" name="level" maxLength={60} placeholder="e.g. Bachelor" />
-                  </div>
-                </div>
-              </ActionForm>
-            </CardContent>
-          </Card>
+          <div className="rounded-[12px] border border-[var(--md-sys-color-outline-variant)] p-6 grid gap-4 bg-[var(--md-sys-color-surface-container-lowest)]">
+            <p className="text-[16px] leading-[24px] font-medium text-[var(--md-sys-color-on-surface)]">
+              Add programme
+            </p>
+            <ActionForm action={createProgramme} submitLabel="Add programme" ariaLabel="Add programme">
+              <div className="grid gap-3 sm:grid-cols-[10rem_1fr_12rem]">
+                <TextField label="Code" name="code" required maxLength={20} />
+                <TextField label="Name" name="name" required maxLength={200} />
+                <TextField label="Level (optional)" name="level" maxLength={60} placeholder="e.g. Bachelor" />
+              </div>
+            </ActionForm>
+          </div>
         )}
       </section>
 
       <section aria-labelledby="courses-heading" className="grid gap-3">
-        <h2 id="courses-heading" className="font-semibold">Courses</h2>
+        <h2
+          id="courses-heading"
+          className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]"
+        >
+          Courses
+        </h2>
+
         {courses && courses.length > 0 ? (
-          <div className="overflow-x-auto rounded-2xl border bg-card">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted/50 text-left text-muted-foreground">
+          <div className="rounded-[12px] border border-[var(--md-sys-color-outline-variant)] overflow-hidden">
+            <table className="w-full text-[14px] leading-[20px]">
+              <thead className="border-b bg-[var(--md-sys-color-surface-container)] text-left text-[var(--md-sys-color-on-surface-variant)]">
                 <tr>
-                  <th className="px-4 py-2 font-medium">Code</th>
-                  <th className="px-4 py-2 font-medium">Name</th>
-                  <th className="px-4 py-2 font-medium">Credits</th>
-                  <th className="px-4 py-2 font-medium">Programme</th>
+                  <th className="px-4 py-3 font-medium">Code</th>
+                  <th className="px-4 py-3 font-medium">Name</th>
+                  <th className="px-4 py-3 font-medium">Credits</th>
+                  <th className="px-4 py-3 font-medium">Programme</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-[var(--md-sys-color-outline-variant)]">
                 {courses.map((c) => (
-                  <tr key={c.id}>
-                    <td className="px-4 py-2">
-                      <Link href={`/workspace/courses/${c.id}`} className="font-medium hover:underline">{c.code}</Link>
+                  <tr key={c.id} className="hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors">
+                    <td className="px-4 py-3">
+                      <a
+                        href={`/workspace/courses/${c.id}`}
+                        className="font-medium text-[var(--md-sys-color-primary)] hover:underline"
+                      >
+                        {c.code}
+                      </a>
                     </td>
-                    <td className="px-4 py-2">{c.name}</td>
-                    <td className="px-4 py-2">{c.credits ?? "—"}</td>
-                    <td className="px-4 py-2 text-muted-foreground">{c.programme?.code ?? "Unassigned"}</td>
+                    <td className="px-4 py-3 text-[var(--md-sys-color-on-surface)]">{c.name}</td>
+                    <td className="px-4 py-3 text-[var(--md-sys-color-on-surface-variant)]">{c.credits ?? "—"}</td>
+                    <td className="px-4 py-3 text-[var(--md-sys-color-on-surface-variant)]">
+                      {c.programme?.code ?? "Unassigned"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">No courses yet.</p>
+          <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">No courses yet.</p>
         )}
+
         {canWrite && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Add course</CardTitle>
-              <CardDescription>Assign a programme to enable CLO–PLO mapping.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ActionForm action={createCourse} submitLabel="Add course" ariaLabel="Add course">
-                <div className="grid gap-3 sm:grid-cols-[10rem_1fr_7rem_12rem]">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="course-code">Code</Label>
-                    <Input id="course-code" name="code" required maxLength={20} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="course-name">Name</Label>
-                    <Input id="course-name" name="name" required maxLength={200} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="course-credits">Credits</Label>
-                    <Input id="course-credits" name="credits" type="number" min={0.5} step={0.5} max={60} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="course-programme">Programme</Label>
-                    <select id="course-programme" name="programmeId" className="h-8 rounded-lg border bg-background px-2 text-sm">
-                      <option value="">Unassigned</option>
-                      {(programmes ?? []).map((p) => (
-                        <option key={p.id} value={p.id}>{p.code}</option>
-                      ))}
-                    </select>
-                  </div>
+          <div className="rounded-[12px] border border-[var(--md-sys-color-outline-variant)] p-6 grid gap-4 bg-[var(--md-sys-color-surface-container-lowest)]">
+            <div>
+              <p className="text-[16px] leading-[24px] font-medium text-[var(--md-sys-color-on-surface)]">
+                Add course
+              </p>
+              <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+                Assign a programme to enable CLO–PLO mapping.
+              </p>
+            </div>
+            <ActionForm action={createCourse} submitLabel="Add course" ariaLabel="Add course">
+              <div className="grid gap-3 sm:grid-cols-[10rem_1fr_7rem_12rem]">
+                <TextField label="Code" name="code" required maxLength={20} />
+                <TextField label="Name" name="name" required maxLength={200} />
+                <TextField label="Credits" name="credits" type="number" min={0.5} step={0.5} max={60} />
+                <div className="grid gap-1.5">
+                  <label
+                    className="text-[12px] leading-[16px] text-[var(--md-sys-color-on-surface-variant)]"
+                    htmlFor="course-programme"
+                  >
+                    Programme
+                  </label>
+                  <select
+                    id="course-programme"
+                    name="programmeId"
+                    className="h-14 rounded-[4px] border border-[var(--md-sys-color-outline)] bg-transparent px-4 text-[16px] text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-2 focus:border-[var(--md-sys-color-primary)]"
+                  >
+                    <option value="">Unassigned</option>
+                    {(programmesRaw ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              </ActionForm>
-            </CardContent>
-          </Card>
+              </div>
+            </ActionForm>
+          </div>
         )}
       </section>
     </div>
