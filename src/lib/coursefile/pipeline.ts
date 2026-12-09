@@ -17,14 +17,11 @@ import {
   updateGenerationEvent,
 } from "@/lib/tenant/events";
 import { DriveManager } from "@/lib/google/drive";
-import {
-  generateDocxFromTemplate,
-  convertDocxToPdf,
-} from "@/lib/whatsapp/docx-generator";
+import { convertDocxToPdf } from "@/lib/whatsapp/docx-generator";
+import { buildDocx } from "@/lib/document-generation/docx-builder";
 import { crossValidate, runProgrammaticTriggers, formatTriggersForPrompt } from "@/lib/standards";
 import type { TriggerResult } from "@/lib/standards";
 import { log } from "@/lib/log";
-import { join } from "node:path";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -94,14 +91,6 @@ const DOC_TYPES: Array<{ docType: DocType; label: string; template: string }> =
       template: "cqi-template.docx",
     },
   ];
-
-const TEMPLATE_DIR = join(
-  process.cwd(),
-  "src",
-  "lib",
-  "whatsapp",
-  "templates",
-);
 
 // OpenRouter cost per million tokens (approximate for deepseek models)
 const COST_PER_MILLION_INPUT = 0.14; // USD
@@ -415,30 +404,45 @@ export async function runPipeline(
       }
     }
 
-    // 11. Generate PDFs from templates
-    await progress("Generating PDF documents...");
-    const pdfBuffers: Array<{ docType: DocType; label: string; buffer: Buffer }> = [];
+    // 11. Generate DOCX + PDF documents (content-driven, not template-filling)
+    await progress("Generating DOCX & PDF documents...");
+    const docTitles: Record<string, string> = {
+      table4: "Table 4: Course Information Review",
+      textbook: "Textbook Outline",
+      lesson_plan: "Lesson Plan & Assessment Briefs",
+      jsu: "JSU CLO-PLO Analysis",
+      cap: "Course Assessment Plan",
+      teaching_activities: "Teaching Activities Proposal",
+      cqi: "Continuous Quality Improvement Report",
+    };
+    const pdfBuffers: Array<{ docType: DocType; label: string; buffer: Buffer; docxBuffer: Buffer }> = [];
 
-    for (const { docType, label, template } of DOC_TYPES) {
+    for (const { docType, label } of DOC_TYPES) {
       const result = results.find((r) => r.docType === docType);
       if (!result) continue;
 
       try {
-        const templatePath = join(TEMPLATE_DIR, template);
-        const docxBuffer = await generateDocxFromTemplate(
-          templatePath,
-          result.assembled as Record<string, unknown>,
-        );
+        const docxBuffer = await buildDocx({
+          courseCode: courseContext.course.code,
+          courseName: courseContext.course.name,
+          institution: undefined, // Uses default from buildDocx
+          programme: courseContext.course.programme || undefined,
+          docType,
+          docTitle: docTitles[docType] ?? label,
+          data: result.assembled as unknown as Record<string, string>,
+          triggers: docType === "cqi" ? triggerResults : undefined,
+        });
+
         const pdfBuffer = await convertDocxToPdf(docxBuffer);
         if (pdfBuffer) {
-          pdfBuffers.push({ docType, label, buffer: pdfBuffer });
+          pdfBuffers.push({ docType, label, buffer: pdfBuffer, docxBuffer });
         } else {
-          log.warn("pipeline: PDF conversion returned null, skipping upload", {
-            docType,
-          });
+          // PDF conversion unavailable — still keep the DOCX
+          pdfBuffers.push({ docType, label, buffer: docxBuffer, docxBuffer });
+          log.warn("pipeline: PDF conversion returned null, uploading DOCX instead", { docType });
         }
       } catch (err) {
-        log.error("pipeline: PDF generation failed", {
+        log.error("pipeline: document generation failed", {
           docType,
           err: err instanceof Error ? err : new Error(String(err)),
         });
