@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/app/action-form";
 import { FileCard } from "@/components/files/file-card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { deleteGeneratedFile, renameGeneratedFile } from "@/lib/actions/files";
 import { getAgent, isAgentId } from "@/lib/agents/registry";
 import { requireMembership } from "@/lib/auth/dal";
@@ -26,45 +24,45 @@ export default async function FilesPage() {
     <div className="mx-auto grid max-w-4xl gap-6 p-4 sm:p-8">
       <div>
         <h1 className="text-2xl font-semibold">Generated files</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
           PDF, Word and Excel files created by the academic agents or exported from chat answers. Only you can see them. Every file is a
           draft for academic review.
         </p>
       </div>
       {!files || files.length === 0 ? (
-        <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">
-          No files yet. Ask an agent to “generate a PDF”, or use the PDF / Word / Excel buttons under any answer.
+        <p className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-6 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          No files yet. Ask an agent to "generate a PDF", or use the PDF / Word / Excel buttons under any answer.
         </p>
       ) : (
         <ul className="grid gap-4" aria-label="Generated files">
           {files.map((f) => {
             const format = f.format as GeneratedFormat;
             return (
-              <li key={f.id} className="grid gap-2 rounded-2xl border bg-card p-4" aria-label={f.title}>
+              <li key={f.id} className="grid gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-4" aria-label={f.title}>
                 <FileCard
                   file={{ id: f.id, title: f.title, fileName: safeFileName(f.title, format), format, sizeBytes: f.size_bytes, pageCount: f.page_count, documentType: f.document_type }}
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   {new Date(f.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
                   {f.agent_id && isAgentId(f.agent_id) ? ` · ${getAgent(f.agent_id).codename}` : ""}
                   {f.source === "message_export" ? " · exported from a chat answer" : ""}
                   {f.conversation_id && f.agent_id ? (
                     <>
                       {" · "}
-                      <Link href={`/workspace/agents/${f.agent_id}?c=${f.conversation_id}`} className="text-primary hover:underline">
+                      <Link href={`/workspace/agents/${f.agent_id}?c=${f.conversation_id}`} className="text-[var(--md-sys-color-primary)] hover:underline">
                         open conversation
                       </Link>
                     </>
                   ) : null}
                 </p>
                 <details className="text-sm">
-                  <summary className="cursor-pointer text-xs text-muted-foreground">Rename or delete</summary>
+                  <summary className="cursor-pointer text-xs text-[var(--md-sys-color-on-surface-variant)]">Rename or delete</summary>
                   <div className="mt-2 grid gap-3 sm:grid-cols-2">
                     <ActionForm action={renameGeneratedFile} submitLabel="Rename" size="sm" variant="outline" ariaLabel={`Rename ${f.title}`} resetOnSuccess={false}>
                       <input type="hidden" name="fileId" value={f.id} />
                       <div className="grid gap-1">
-                        <Label htmlFor={`rename-${f.id}`}>New name</Label>
-                        <Input id={`rename-${f.id}`} name="title" defaultValue={f.title} minLength={3} maxLength={200} required />
+                        <label htmlFor={`rename-${f.id}`} className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">New name</label>
+                        <input id={`rename-${f.id}`} name="title" defaultValue={f.title} minLength={3} maxLength={200} required className="h-9 w-full rounded-md border border-[var(--md-sys-color-outline)] bg-transparent px-3 text-sm text-[var(--md-sys-color-on-surface)] outline-none focus:border-[var(--md-sys-color-primary)]" />
                       </div>
                     </ActionForm>
                     <ActionForm action={deleteGeneratedFile} submitLabel="Delete file" size="sm" variant="destructive" ariaLabel={`Delete ${f.title}`} confirmMessage="Delete this file permanently.">

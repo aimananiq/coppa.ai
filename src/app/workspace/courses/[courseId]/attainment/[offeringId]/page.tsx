@@ -4,7 +4,6 @@ import { z } from "zod";
 import { Icon } from "@/components/m3/icon";
 import { ActionForm } from "@/components/app/action-form";
 import { AttainmentMeter, StatusLabel } from "@/components/academic/attainment-meter";
-import { Badge } from "@/components/ui/badge";
 import { createCqiReport, deleteOffering } from "@/lib/actions/attainment";
 import { loadOfferingAttainment } from "@/lib/attainment/load.server";
 import { requireMembership } from "@/lib/auth/dal";
@@ -27,37 +26,37 @@ export default async function OfferingPage({ params }: PageProps<"/workspace/cou
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6 p-4 sm:p-8">
-      <Link href={`/workspace/courses/${a.course.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href={`/workspace/courses/${a.course.id}`} className="inline-flex items-center gap-1 text-sm text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]">
         <Icon name="arrow_back" size={18} aria-hidden /> {a.course.code}
       </Link>
       <header className="grid gap-1">
-        <p className="text-sm font-medium text-primary">{a.course.code} — {a.course.name}</p>
+        <p className="text-sm font-medium text-[var(--md-sys-color-primary)]">{a.course.code} — {a.course.name}</p>
         <h1 className="text-2xl font-semibold tracking-tight">Attainment · {a.offering.session}</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {a.offering.students} students · imported {dateFmt.format(new Date(a.offering.importedAt))}
         </p>
       </header>
 
-      <div className="grid gap-2 rounded-2xl border bg-card p-4 text-sm">
+      <div className="grid gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-4 text-sm">
         <p>
           Ruleset <span className="font-medium">{a.active.ruleset.key}@{a.active.ruleset.version}</span>{" "}
-          <Badge variant={a.active.ruleset.status === "verified" ? "default" : "outline"}>{a.active.ruleset.status.replace("_", " ")}</Badge>
+          <span className={`inline-flex items-center rounded-[6px] px-2 py-0.5 text-xs font-medium ${a.active.ruleset.status === "verified" ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]" : "border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)]"}`}>{a.active.ruleset.status.replace("_", " ")}</span>
         </p>
-        <p className="text-muted-foreground">
-          A student attains a CLO at a score of <span className="font-medium text-foreground">{r.cloAttainmentThresholdPercent ?? "[TO VERIFY — not set]"}{r.cloAttainmentThresholdPercent !== null && "%"}</span>;
-          a CLO is met when at least <span className="font-medium text-foreground">{target ?? "[TO VERIFY — not set]"}{target !== null && "%"}</span> of students attain it.
+        <p className="text-[var(--md-sys-color-on-surface-variant)]">
+          A student attains a CLO at a score of <span className="font-medium text-[var(--md-sys-color-on-surface)]">{r.cloAttainmentThresholdPercent ?? "[TO VERIFY — not set]"}{r.cloAttainmentThresholdPercent !== null && "%"}</span>;
+          a CLO is met when at least <span className="font-medium text-[var(--md-sys-color-on-surface)]">{target ?? "[TO VERIFY — not set]"}{target !== null && "%"}</span> of students attain it.
           {(r.cloAttainmentThresholdPercent === null || target === null) && (
-            <> Set these in <Link href="/workspace/settings/rulesets" className="text-primary hover:underline">Settings → Rulesets</Link>.</>
+            <> Set these in <Link href="/workspace/settings/rulesets" className="text-[var(--md-sys-color-primary)] hover:underline">Settings → Rulesets</Link>.</>
           )}
         </p>
-        <p className="text-muted-foreground">PLO attainment = average attainment of the CLOs mapped to each PLO (method [TO VERIFY] against your institution&apos;s policy).</p>
+        <p className="text-[var(--md-sys-color-on-surface-variant)]">PLO attainment = average attainment of the CLOs mapped to each PLO (method [TO VERIFY] against your institution&apos;s policy).</p>
       </div>
 
       <section aria-labelledby="clo-att" className="grid gap-2">
-        <h2 id="clo-att" className="font-semibold">CLO attainment {target !== null && <span className="text-sm font-normal text-muted-foreground">· tick = target</span>}</h2>
-        <div className="overflow-x-auto rounded-2xl border bg-card">
+        <h2 id="clo-att" className="font-semibold">CLO attainment {target !== null && <span className="text-sm font-normal text-[var(--md-sys-color-on-surface-variant)]">· tick = target</span>}</h2>
+        <div className="overflow-x-auto rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]">
           <table className="w-full text-sm">
-            <thead className="border-b bg-muted/50 text-left text-muted-foreground">
+            <thead className="border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)]/50 text-left text-[var(--md-sys-color-on-surface-variant)]">
               <tr>
                 <th className="px-4 py-2 font-medium">CLO</th>
                 <th className="px-4 py-2 font-medium">Assessed</th>
@@ -89,9 +88,9 @@ export default async function OfferingPage({ params }: PageProps<"/workspace/cou
       {a.plos.length > 0 && (
         <section aria-labelledby="plo-att" className="grid gap-2">
           <h2 id="plo-att" className="font-semibold">PLO attainment (this course)</h2>
-          <div className="overflow-x-auto rounded-2xl border bg-card">
+          <div className="overflow-x-auto rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]">
             <table className="w-full text-sm">
-              <thead className="border-b bg-muted/50 text-left text-muted-foreground">
+              <thead className="border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)]/50 text-left text-[var(--md-sys-color-on-surface-variant)]">
                 <tr>
                   <th className="px-4 py-2 font-medium">PLO</th>
                   <th className="px-4 py-2 font-medium">From CLOs</th>
@@ -103,7 +102,7 @@ export default async function OfferingPage({ params }: PageProps<"/workspace/cou
                 {a.plos.map((p) => (
                   <tr key={p.code}>
                     <th scope="row" className="px-4 py-2 text-left font-medium" title={p.statement}>{p.code}</th>
-                    <td className="px-4 py-2 text-muted-foreground">{p.from.join(", ") || "—"}</td>
+                    <td className="px-4 py-2 text-[var(--md-sys-color-on-surface-variant)]">{p.from.join(", ") || "—"}</td>
                     <td className="px-4 py-2">
                       <div className="flex items-center gap-3">
                         <AttainmentMeter rate={p.rate} target={target} status={p.status} name={p.code} />
@@ -119,11 +118,11 @@ export default async function OfferingPage({ params }: PageProps<"/workspace/cou
         </section>
       )}
 
-      <section className="grid gap-3 rounded-2xl border bg-card p-4">
+      <section className="grid gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-4">
         <h2 className="font-semibold">Continual quality improvement</h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {notMet > 0 ? `${notMet} CLO(s) did not meet the target.` : "Create a CQI report to record findings and actions."} The report is pre-filled with
-          these figures; use “Draft with TUAH” in the report to propose analysis and actions.
+          these figures; use "Draft with TUAH" in the report to propose analysis and actions.
         </p>
         <div className="flex flex-wrap gap-3">
           {can(membership.role, "documents.create") && (
@@ -131,13 +130,13 @@ export default async function OfferingPage({ params }: PageProps<"/workspace/cou
               <input type="hidden" name="offeringId" value={a.offering.id} />
             </ActionForm>
           )}
-          <Link href={`/workspace/agents/tuah?course=${a.course.id}`} className="self-center text-sm text-primary hover:underline">Discuss with TUAH</Link>
+          <Link href={`/workspace/agents/tuah?course=${a.course.id}`} className="self-center text-sm text-[var(--md-sys-color-primary)] hover:underline">Discuss with TUAH</Link>
         </div>
       </section>
 
       {can(membership.role, "documents.approve") && (
-        <section className="rounded-2xl border border-destructive/30 p-4">
-          <h2 className="font-semibold text-destructive">Delete these results</h2>
+        <section className="rounded-2xl border border-[var(--md-sys-color-error)]/30 p-4">
+          <h2 className="font-semibold text-[var(--md-sys-color-error)]">Delete these results</h2>
           <ActionForm action={deleteOffering} submitLabel="Delete results" variant="destructive" confirmMessage={`I understand the ${a.offering.session} results will be deleted.`}>
             <input type="hidden" name="offeringId" value={a.offering.id} />
           </ActionForm>

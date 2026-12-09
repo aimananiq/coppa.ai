@@ -5,10 +5,7 @@ import { Icon } from "@/components/m3/icon";
 import { ActionForm } from "@/components/app/action-form";
 import { AttainmentImport } from "@/components/academic/attainment-import";
 import { FindingsPanel } from "@/components/academic/findings-panel";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/m3/card";
 import { createClo, deleteClo, deleteCourse, saveMappings, updateClo } from "@/lib/actions/academic";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { validateMapping, validateOutcome, type Finding } from "@/lib/academic/validators";
@@ -76,20 +73,20 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
     <div className="mx-auto grid max-w-6xl gap-6 p-4 sm:p-8">
       <Link
         href={course.programme ? `/workspace/programmes/${course.programme.id}` : "/workspace/programmes"}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1 text-sm text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
       >
         <Icon name="arrow_back" size={18} aria-hidden /> {course.programme ? course.programme.code : "Curriculum"}
       </Link>
       <header>
-        <p className="text-sm font-medium text-primary">{course.code}</p>
+        <p className="text-sm font-medium text-[var(--md-sys-color-primary)]">{course.code}</p>
         <h1 className="text-2xl font-semibold tracking-tight">{course.name}</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {course.credits ? `${course.credits} credits · ` : ""}
           {course.programme ? `${course.programme.code} — ${course.programme.name}` : "Not assigned to a programme"}
         </p>
         <p className="mt-2 flex flex-wrap gap-3 text-sm">
-          <Link href={`/workspace/agents/lekir?course=${course.id}`} className="text-primary hover:underline">Analyse outcomes with LEKIR</Link>
-          <Link href={`/workspace/agents/jarvis?course=${course.id}`} className="text-primary hover:underline">Plan documents with JARVIS</Link>
+          <Link href={`/workspace/agents/lekir?course=${course.id}`} className="text-[var(--md-sys-color-primary)] hover:underline">Analyse outcomes with LEKIR</Link>
+          <Link href={`/workspace/agents/jarvis?course=${course.id}`} className="text-[var(--md-sys-color-primary)] hover:underline">Plan documents with JARVIS</Link>
         </p>
       </header>
 
@@ -100,12 +97,12 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
         {clos && clos.length > 0 ? (
           <ul className="grid gap-2">
             {clos.map((clo) => (
-              <li key={clo.id} className="rounded-xl border bg-card p-4">
+              <li key={clo.id} className="rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold">
                       {clo.code}
-                      {clo.taxonomy_level && <span className="ml-2 text-xs font-normal text-muted-foreground">{clo.taxonomy_level}</span>}
+                      {clo.taxonomy_level && <span className="ml-2 text-xs font-normal text-[var(--md-sys-color-on-surface-variant)]">{clo.taxonomy_level}</span>}
                     </p>
                     <p className="text-sm">{clo.statement}</p>
                   </div>
@@ -117,12 +114,12 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
                 </div>
                 {canWrite && (
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-sm text-primary">Edit {clo.code}</summary>
+                    <summary className="cursor-pointer text-sm text-[var(--md-sys-color-primary)]">Edit {clo.code}</summary>
                     <ActionForm action={updateClo} submitLabel="Save" resetOnSuccess={false} className="mt-2">
                       <input type="hidden" name="id" value={clo.id} />
-                      <Label htmlFor={`clo-statement-${clo.id}`}>Statement</Label>
-                      <Textarea id={`clo-statement-${clo.id}`} name="statement" defaultValue={clo.statement} required minLength={10} />
-                      <Label htmlFor={`clo-level-${clo.id}`}>Taxonomy level</Label>
+                      <label htmlFor={`clo-statement-${clo.id}`} className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">Statement</label>
+                      <textarea id={`clo-statement-${clo.id}`} name="statement" defaultValue={clo.statement} required minLength={10} className="w-full rounded-md border border-[var(--md-sys-color-outline)] bg-transparent px-3 py-2 text-sm text-[var(--md-sys-color-on-surface)] outline-none focus:border-[var(--md-sys-color-primary)] min-h-[80px]" />
+                      <label htmlFor={`clo-level-${clo.id}`} className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">Taxonomy level</label>
                       <LevelSelect id={`clo-level-${clo.id}`} levels={rules.taxonomyLevels} defaultValue={clo.taxonomy_level} />
                     </ActionForm>
                   </details>
@@ -131,33 +128,29 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">No CLOs yet.</p>
+          <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">No CLOs yet.</p>
         )}
         {canWrite && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Add CLO</CardTitle>
-              <CardDescription>Start with one measurable action verb, e.g. “Analyse the time complexity of sorting algorithms”.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ActionForm action={createClo} submitLabel="Add CLO" ariaLabel="Add CLO">
-                <input type="hidden" name="courseId" value={course.id} />
-                <div className="grid gap-3 sm:grid-cols-[8rem_1fr_9rem]">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="clo-code">Code</Label>
-                    <Input id="clo-code" name="code" required placeholder="CLO1" pattern="[Cc][Ll][Oo][0-9]{1,3}" />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="clo-statement">Statement</Label>
-                    <Input id="clo-statement" name="statement" required minLength={10} maxLength={1000} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="clo-level">Taxonomy level</Label>
-                    <LevelSelect id="clo-level" levels={rules.taxonomyLevels} />
-                  </div>
+          <Card variant="outlined">
+            <p className="mb-1 font-semibold text-[var(--md-sys-color-on-surface)]">Add CLO</p>
+            <p className="mb-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">Start with one measurable action verb, e.g. "Analyse the time complexity of sorting algorithms".</p>
+            <ActionForm action={createClo} submitLabel="Add CLO" ariaLabel="Add CLO">
+              <input type="hidden" name="courseId" value={course.id} />
+              <div className="grid gap-3 sm:grid-cols-[8rem_1fr_9rem]">
+                <div className="grid gap-1.5">
+                  <label htmlFor="clo-code" className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">Code</label>
+                  <input id="clo-code" name="code" required placeholder="CLO1" pattern="[Cc][Ll][Oo][0-9]{1,3}" className="h-9 w-full rounded-md border border-[var(--md-sys-color-outline)] bg-transparent px-3 text-sm text-[var(--md-sys-color-on-surface)] outline-none focus:border-[var(--md-sys-color-primary)]" />
                 </div>
-              </ActionForm>
-            </CardContent>
+                <div className="grid gap-1.5">
+                  <label htmlFor="clo-statement" className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">Statement</label>
+                  <input id="clo-statement" name="statement" required minLength={10} maxLength={1000} className="h-9 w-full rounded-md border border-[var(--md-sys-color-outline)] bg-transparent px-3 text-sm text-[var(--md-sys-color-on-surface)] outline-none focus:border-[var(--md-sys-color-primary)]" />
+                </div>
+                <div className="grid gap-1.5">
+                  <label htmlFor="clo-level" className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">Taxonomy level</label>
+                  <LevelSelect id="clo-level" levels={rules.taxonomyLevels} />
+                </div>
+              </div>
+            </ActionForm>
           </Card>
         )}
       </section>
@@ -165,15 +158,15 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
       <section aria-labelledby="mapping-heading" className="grid gap-3">
         <h2 id="mapping-heading" className="font-semibold">CLO–PLO mapping</h2>
         {!course.programme ? (
-          <p className="text-sm text-muted-foreground">Assign this course to a programme to map its CLOs to PLOs.</p>
+          <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">Assign this course to a programme to map its CLOs to PLOs.</p>
         ) : (clos ?? []).length === 0 || (plos ?? []).length === 0 ? (
-          <p className="text-sm text-muted-foreground">Add at least one CLO and one PLO (in {course.programme.code}) to build the matrix.</p>
+          <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">Add at least one CLO and one PLO (in {course.programme.code}) to build the matrix.</p>
         ) : (
           <ActionForm action={saveMappings} submitLabel="Save mapping" resetOnSuccess={false} ariaLabel="CLO–PLO mapping" readOnly={!canWrite}>
             <input type="hidden" name="courseId" value={course.id} />
-            <div className="overflow-x-auto rounded-2xl border bg-card">
+            <div className="overflow-x-auto rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]">
               <table className="text-sm">
-                <thead className="border-b bg-muted/50">
+                <thead className="border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)]/50">
                   <tr>
                     <th className="px-3 py-2 text-left font-medium">CLO \ PLO</th>
                     {(plos ?? []).map((p) => (
@@ -213,36 +206,32 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
           <ul className="grid gap-2 sm:grid-cols-2">
             {offerings.map((o) => (
               <li key={o.id}>
-                <Link href={`/workspace/courses/${course.id}/attainment/${o.id}`} className="block rounded-xl border bg-card p-3 hover:border-primary/40">
+                <Link href={`/workspace/courses/${course.id}/attainment/${o.id}`} className="block rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3 hover:border-[var(--md-sys-color-primary)]/40">
                   <span className="font-medium">{o.session_label}</span>
-                  <span className="block text-xs text-muted-foreground">{o.students} students</span>
+                  <span className="block text-xs text-[var(--md-sys-color-on-surface-variant)]">{o.students} students</span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">No results imported yet.</p>
+          <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">No results imported yet.</p>
         )}
         {can(membership.role, "documents.create") && (clos ?? []).length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Import results</CardTitle>
-              <CardDescription>
-                <a href={`/api/courses/${course.id}/attainment/template`} className="text-primary hover:underline">Download the template</a> for this
-                course, enter each student&apos;s CLO scores (0–100), then import it. Only per-CLO totals are stored — never student names or individual scores.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <AttainmentImport courseId={course.id} />
-            </CardContent>
+          <Card variant="outlined">
+            <p className="mb-1 font-semibold text-[var(--md-sys-color-on-surface)]">Import results</p>
+            <p className="mb-3 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              <a href={`/api/courses/${course.id}/attainment/template`} className="text-[var(--md-sys-color-primary)] hover:underline">Download the template</a> for this
+              course, enter each student&apos;s CLO scores (0–100), then import it. Only per-CLO totals are stored — never student names or individual scores.
+            </p>
+            <AttainmentImport courseId={course.id} />
           </Card>
         )}
       </section>
 
       {canWrite && (
-        <section className="rounded-2xl border border-destructive/30 p-4">
-          <h2 className="font-semibold text-destructive">Delete course</h2>
-          <p className="mb-2 text-sm text-muted-foreground">Deletes the course, its CLOs and their mappings.</p>
+        <section className="rounded-2xl border border-[var(--md-sys-color-error)]/30 p-4">
+          <h2 className="font-semibold text-[var(--md-sys-color-error)]">Delete course</h2>
+          <p className="mb-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">Deletes the course, its CLOs and their mappings.</p>
           <ActionForm action={deleteCourse} submitLabel="Delete course" variant="destructive" confirmMessage={`I understand ${course.code} and its CLOs will be deleted.`}>
             <input type="hidden" name="id" value={course.id} />
           </ActionForm>
