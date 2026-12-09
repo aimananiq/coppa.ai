@@ -101,6 +101,55 @@ export default async function DashboardPage() {
         </p>
       </div>
 
+      {/* Welcome banner — shown when no coursefiles exist */}
+      {(!generations || generations.length === 0) && (
+        <div className="px-4 sm:px-6">
+          <div className="rounded-[28px] bg-[var(--md-sys-color-primary-container)] p-6 grid gap-4">
+            <h2 className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-primary-container)]">
+              Welcome to coursefile.ai
+            </h2>
+            <p className="text-[14px] leading-[20px] text-[var(--md-sys-color-on-primary-container)]" style={{ opacity: 0.8 }}>
+              Get started in three steps to generate your first coursefile documents.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Card variant="filled" className="flex-1 min-w-[220px] p-4 grid gap-2 bg-[var(--md-sys-color-surface)] rounded-[16px]">
+                <div className="flex items-center gap-2">
+                  <div className="size-8 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center text-[14px] font-medium">1</div>
+                  <span className="text-[16px] font-medium text-[var(--md-sys-color-on-surface)]">Connect Google Drive</span>
+                </div>
+                <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+                  Link your Drive so generated documents are delivered automatically.
+                </p>
+                <Button variant="tonal" size="small" icon="add_link" href="/workspace/settings/drive">
+                  Connect Drive
+                </Button>
+              </Card>
+              <Card variant="filled" className="flex-1 min-w-[220px] p-4 grid gap-2 bg-[var(--md-sys-color-surface)] rounded-[16px]">
+                <div className="flex items-center gap-2">
+                  <div className="size-8 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center text-[14px] font-medium">2</div>
+                  <span className="text-[16px] font-medium text-[var(--md-sys-color-on-surface)]">Upload a Table 4</span>
+                </div>
+                <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+                  Upload your programme&apos;s Table 4 (Excel or PDF) to begin.
+                </p>
+                <Button variant="tonal" size="small" icon="upload_file" href="/workspace/upload">
+                  Upload Table 4
+                </Button>
+              </Card>
+              <Card variant="filled" className="flex-1 min-w-[220px] p-4 grid gap-2 bg-[var(--md-sys-color-surface)] rounded-[16px]">
+                <div className="flex items-center gap-2">
+                  <div className="size-8 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center text-[14px] font-medium">3</div>
+                  <span className="text-[16px] font-medium text-[var(--md-sys-color-on-surface)]">Generate coursefiles</span>
+                </div>
+                <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+                  AI generates all seven coursefile sections aligned to MQA/MQF standards.
+                </p>
+              </Card>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Two-column layout */}
       <div className="flex flex-wrap gap-6 px-4 py-4 sm:px-6">
         {/* Left column — Active coursefiles */}
