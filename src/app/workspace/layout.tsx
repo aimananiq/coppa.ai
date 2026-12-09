@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { Sidebar } from "@/components/app/sidebar";
+import { AppShell } from "@/components/layout/app-shell";
 import { SetupNotice } from "@/components/app/setup-notice";
 import { ACTIVE_INSTITUTION_COOKIE, getAssurance, getCurrentUser, listMemberships, mfaSetupRequired } from "@/lib/auth/dal";
 import { isSupabaseConfigured } from "@/lib/env";
-import { getLocale } from "@/lib/i18n/server";
 
 export default async function WorkspaceLayout({ children }: LayoutProps<"/workspace">) {
   // Always render per request: every workspace page is session- and tenant-scoped.
@@ -32,9 +31,8 @@ export default async function WorkspaceLayout({ children }: LayoutProps<"/worksp
   // The setup page lives outside this layout (/account/security), so this never loops.
   if (await mfaSetupRequired(active)) redirect("/account/security?required=1");
   return (
-    <div className="flex flex-1 flex-col md:flex-row">
-      <Sidebar user={user} active={active} memberships={memberships} locale={await getLocale()} />
-      <main className="min-w-0 flex-1">{children}</main>
-    </div>
+    <AppShell>
+      {children}
+    </AppShell>
   );
 }
