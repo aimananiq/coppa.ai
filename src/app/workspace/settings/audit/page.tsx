@@ -9,7 +9,11 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyl
 export default async function AuditPage() {
   const membership = await requireMembership();
   if (!can(membership.role, "audit.read")) {
-    return <p className="text-sm text-muted-foreground">Only owners, administrators and QA officers can view the audit log.</p>;
+    return (
+      <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+        Only owners, administrators and QA officers can view the audit log.
+      </p>
+    );
   }
   const supabase = await createClient();
   const { data: logs, error } = await supabase
@@ -24,36 +28,57 @@ export default async function AuditPage() {
     : { data: [] as { id: string; full_name: string | null; email: string | null }[] };
   const who = new Map((profiles ?? []).map((p) => [p.id, p.full_name ?? p.email ?? "Member"]));
 
-  if (error) return <p role="alert" className="text-sm text-destructive">Could not load the audit log.</p>;
-  if (!logs || logs.length === 0) return <p className="text-sm text-muted-foreground">No audit events yet.</p>;
+  if (error) {
+    return <p role="alert" className="text-[14px] text-[var(--md-sys-color-error)]">Could not load the audit log.</p>;
+  }
+  if (!logs || logs.length === 0) {
+    return <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">No audit events yet.</p>;
+  }
 
   return (
-    <div className="overflow-x-auto rounded-2xl border bg-card">
-      <table className="w-full text-sm">
-        <caption className="sr-only">Most recent 200 audit events</caption>
-        <thead className="border-b bg-muted/50 text-left text-muted-foreground">
-          <tr>
-            <th className="px-4 py-2 font-medium">When</th>
-            <th className="px-4 py-2 font-medium">Who</th>
-            <th className="px-4 py-2 font-medium">Action</th>
-            <th className="px-4 py-2 font-medium">Entity</th>
-            <th className="px-4 py-2 font-medium">Details</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {logs.map((l) => (
-            <tr key={l.id} className="align-top">
-              <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{dateFmt.format(new Date(l.created_at))}</td>
-              <td className="px-4 py-2">{l.actor_id ? (who.get(l.actor_id) ?? "Former member") : "System"}</td>
-              <td className="px-4 py-2"><code className="text-xs">{l.action}</code></td>
-              <td className="px-4 py-2 text-xs text-muted-foreground">{l.entity_type}{l.entity_id ? ` · ${l.entity_id.slice(0, 8)}` : ""}</td>
-              <td className="px-4 py-2 text-xs text-muted-foreground">
-                {l.details && typeof l.details === "object" && Object.keys(l.details).length > 0 ? JSON.stringify(l.details) : "—"}
-              </td>
+    <div className="grid gap-6 max-w-5xl">
+      <div>
+        <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">Audit log</h1>
+        <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">
+          Most recent 200 audit events for {membership.institutionName}.
+        </p>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]">
+        <table className="w-full text-[14px]">
+          <caption className="sr-only">Most recent 200 audit events</caption>
+          <thead className="border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] text-left text-[var(--md-sys-color-on-surface-variant)]">
+            <tr>
+              <th className="px-4 py-3 font-medium">When</th>
+              <th className="px-4 py-3 font-medium">Who</th>
+              <th className="px-4 py-3 font-medium">Action</th>
+              <th className="px-4 py-3 font-medium">Entity</th>
+              <th className="px-4 py-3 font-medium">Details</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-[var(--md-sys-color-outline-variant)]">
+            {logs.map((l) => (
+              <tr key={l.id} className="align-top hover:bg-[var(--md-sys-color-surface-container-high)]">
+                <td className="px-4 py-3 whitespace-nowrap text-[var(--md-sys-color-on-surface-variant)]">
+                  {dateFmt.format(new Date(l.created_at))}
+                </td>
+                <td className="px-4 py-3 text-[var(--md-sys-color-on-surface)]">
+                  {l.actor_id ? (who.get(l.actor_id) ?? "Former member") : "System"}
+                </td>
+                <td className="px-4 py-3">
+                  <code className="text-[12px] text-[var(--md-sys-color-on-surface)]">{l.action}</code>
+                </td>
+                <td className="px-4 py-3 text-[12px] text-[var(--md-sys-color-on-surface-variant)]">
+                  {l.entity_type}{l.entity_id ? ` · ${l.entity_id.slice(0, 8)}` : ""}
+                </td>
+                <td className="px-4 py-3 text-[12px] text-[var(--md-sys-color-on-surface-variant)]">
+                  {l.details && typeof l.details === "object" && Object.keys(l.details).length > 0 ? JSON.stringify(l.details) : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
