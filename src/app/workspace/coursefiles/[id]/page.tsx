@@ -1,5 +1,4 @@
 import "server-only";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { requireMembership } from "@/lib/auth/dal";
@@ -210,9 +209,15 @@ export default async function CoursefileDetailPage({
 
             {/* Action buttons */}
             <div className="flex flex-wrap gap-2 mt-2">
-              <Button variant="filled" icon="download" disabled>
-                Download All
-              </Button>
+              {event?.drive_folder_url ? (
+                <Button variant="filled" icon="download" href={event.drive_folder_url}>
+                  Download All
+                </Button>
+              ) : (
+                <Button variant="filled" icon="download" disabled>
+                  Download All
+                </Button>
+              )}
               {event?.drive_folder_url && (
                 <a
                   href={event.drive_folder_url}
@@ -224,7 +229,7 @@ export default async function CoursefileDetailPage({
                   View in Drive
                 </a>
               )}
-              <Button variant="outlined" icon="refresh" disabled>
+              <Button variant="outlined" icon="refresh" href="/workspace/upload">
                 Re-generate All
               </Button>
             </div>
@@ -308,14 +313,16 @@ export default async function CoursefileDetailPage({
 
                 {/* Actions */}
                 <div className="flex items-center gap-2 flex-wrap">
-                  {doc.doc_type && (
-                    <Link
-                      href={`/workspace/coursefiles/${generation.id}/edit/${doc.doc_type}`}
+                  {doc.file_path && (
+                    <a
+                      href={doc.file_path}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
                     >
-                      <Icon name="edit_document" size={18} />
-                      Edit
-                    </Link>
+                      <Icon name="download" size={18} />
+                      Download DOCX
+                    </a>
                   )}
                   {doc.file_path && (
                     <a
