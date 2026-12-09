@@ -56,7 +56,7 @@ export default async function AiSettingsPage() {
 
       {manage && !encryptionReady && (
         <p role="alert" className="text-[14px] text-[var(--md-sys-color-error)]">
-          The server encryption key (COURSEFILE_ENCRYPTION_KEY) is missing. Run <code>pnpm setup:local</code> and restart.
+          API key storage is temporarily unavailable. Please contact your administrator.
         </p>
       )}
 
