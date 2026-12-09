@@ -1,5 +1,6 @@
 import "server-only";
 
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
@@ -8,6 +9,8 @@ import { getMonthlyGenerationCount } from "@/lib/tenant/events";
 import { TIER_LIMITS, type Tier } from "@/lib/tenant/types";
 import { Card } from "@/components/m3/card";
 import { Icon } from "@/components/m3/icon";
+import { PaymentBanner } from "./payment-banner";
+import { UpgradeButton } from "./upgrade-button";
 
 export const metadata: Metadata = { title: "Subscription" };
 
@@ -80,6 +83,10 @@ export default async function SubscriptionPage() {
         <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">Subscription</h1>
         <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">Your current plan and usage this month.</p>
       </div>
+
+      <Suspense>
+        <PaymentBanner />
+      </Suspense>
 
       <Card variant="filled" className="p-6 grid gap-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -154,6 +161,13 @@ export default async function SubscriptionPage() {
                     </li>
                   ))}
                 </ul>
+
+                {/* Upgrade button for non-current paid tiers, downgrade not supported yet */}
+                {!isCurrent && tier.id !== "free" && (
+                  <div className="mt-2">
+                    <UpgradeButton tier={tier.id as "basic" | "pro"} />
+                  </div>
+                )}
               </Card>
             );
           })}

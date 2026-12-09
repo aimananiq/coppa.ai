@@ -35,6 +35,10 @@ const serverSchema = publicSchema.extend({
   GOOGLE_REDIRECT_URI: z.url().optional(),
   // Sentry (optional — error monitoring disabled when unset)
   SENTRY_DSN: z.url().optional(),
+  // ToyyibPay payment gateway (optional — upgrade buttons hidden when unset)
+  TOYYIBPAY_SECRET_KEY: z.string().min(1).optional(),
+  TOYYIBPAY_CATEGORY_CODE: z.string().min(1).optional(),
+  TOYYIBPAY_SANDBOX: z.string().optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;
