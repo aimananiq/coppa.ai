@@ -33,6 +33,8 @@ const serverSchema = publicSchema.extend({
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   GOOGLE_REDIRECT_URI: z.url().optional(),
+  // Sentry (optional — error monitoring disabled when unset)
+  SENTRY_DSN: z.url().optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;
