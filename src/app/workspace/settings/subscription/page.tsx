@@ -1,14 +1,13 @@
 import "server-only";
 
 import type { Metadata } from "next";
-import { Check, CreditCard } from "lucide-react";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { createTenantConfig, getTenantConfig } from "@/lib/tenant/config";
 import { getMonthlyGenerationCount } from "@/lib/tenant/events";
 import { TIER_LIMITS, type Tier } from "@/lib/tenant/types";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/m3/card";
+import { Icon } from "@/components/m3/icon";
 
 export const metadata: Metadata = { title: "Subscription" };
 
@@ -73,88 +72,89 @@ export default async function SubscriptionPage() {
   const monthlyCount = await getMonthlyGenerationCount(supabase, membership.institutionId);
   const currentTier = config.tier;
   const limits = TIER_LIMITS[currentTier];
-  const maxLabel =
-    limits.maxGenerations === -1 ? "Unlimited" : String(limits.maxGenerations);
+  const maxLabel = limits.maxGenerations === -1 ? "Unlimited" : String(limits.maxGenerations);
 
   return (
-    <div className="grid gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CreditCard className="size-4" aria-hidden />
-            Subscription
-          </CardTitle>
-          <CardDescription>Your current plan and usage this month.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm font-medium capitalize">{currentTier} plan</span>
-            <Badge variant="outline">
-              {monthlyCount} / {maxLabel} generations this month
-            </Badge>
-          </div>
+    <div className="grid gap-6 max-w-3xl">
+      <div>
+        <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">Subscription</h1>
+        <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">Your current plan and usage this month.</p>
+      </div>
 
-          {limits.maxGenerations !== -1 && (
+      <Card variant="filled" className="p-6 grid gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[16px] font-medium text-[var(--md-sys-color-on-surface)] capitalize">{currentTier} plan</span>
+          <span className="inline-flex h-7 items-center rounded-full px-3 text-[12px] font-medium border border-[var(--md-sys-color-outline)] text-[var(--md-sys-color-on-surface)]">
+            {monthlyCount} / {maxLabel} generations this month
+          </span>
+        </div>
+
+        {limits.maxGenerations !== -1 && (
+          <div
+            role="meter"
+            aria-label="Monthly generation usage"
+            aria-valuenow={monthlyCount}
+            aria-valuemin={0}
+            aria-valuemax={limits.maxGenerations}
+            className="h-2 w-full overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)]"
+          >
             <div
-              role="meter"
-              aria-label="Monthly generation usage"
-              aria-valuenow={monthlyCount}
-              aria-valuemin={0}
-              aria-valuemax={limits.maxGenerations}
-              className="h-2 w-full overflow-hidden rounded-full bg-muted"
-            >
-              <div
-                aria-hidden
-                className="h-full rounded-full bg-primary transition-all"
-                style={{
-                  width: `${Math.min(100, (monthlyCount / limits.maxGenerations) * 100)}%`,
-                }}
-              />
-            </div>
-          )}
-        </CardContent>
+              aria-hidden
+              className="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all"
+              style={{
+                width: `${Math.min(100, (monthlyCount / limits.maxGenerations) * 100)}%`,
+              }}
+            />
+          </div>
+        )}
       </Card>
 
       <section aria-labelledby="plans-heading">
-        <h2 id="plans-heading" className="mb-3 font-semibold">
+        <h2 id="plans-heading" className="mb-4 text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">
           Plans
         </h2>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="flex flex-wrap gap-4">
           {TIER_DEFS.map((tier) => {
             const isCurrent = tier.id === currentTier;
             return (
-              <div
+              <Card
                 key={tier.id}
+                variant="outlined"
                 aria-label={`${tier.name} plan${isCurrent ? " (current)" : ""}`}
-                className={[
-                  "rounded-2xl border p-5 grid gap-3",
-                  isCurrent ? "border-primary bg-primary/5" : "bg-card",
-                ].join(" ")}
+                className="p-6 grid gap-3 flex-1 min-w-[200px]"
+                style={isCurrent ? {
+                  borderColor: "var(--md-sys-color-primary)",
+                  backgroundColor: "color-mix(in srgb, var(--md-sys-color-primary-container) 20%, transparent)",
+                } : undefined}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{tier.name}</span>
+                  <p className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">{tier.name}</p>
                   {isCurrent && (
-                    <Badge className="text-xs">Current</Badge>
+                    <span className="inline-flex h-7 items-center gap-1 rounded-[8px] px-3 text-[12px] font-medium"
+                      style={{
+                        backgroundColor: "var(--md-sys-color-secondary-container)",
+                        color: "var(--md-sys-color-on-secondary-container)",
+                      }}
+                    >
+                      Current plan
+                    </span>
                   )}
                 </div>
-                <p className="text-2xl font-bold">
+                <p className="text-[32px] leading-[40px] font-normal tabular-nums text-[var(--md-sys-color-on-surface)]">
                   {tier.price}
-                  <span className="ml-1 text-sm font-normal text-muted-foreground">
+                  <span className="ml-1 text-[14px] font-normal text-[var(--md-sys-color-on-surface-variant)]">
                     {tier.priceNote}
                   </span>
                 </p>
                 <ul className="grid gap-1.5" aria-label={`${tier.name} plan features`}>
                   {tier.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2 text-sm">
-                      <Check
-                        className="mt-0.5 size-3.5 shrink-0 text-green-600"
-                        aria-hidden
-                      />
+                    <li key={feature} className="flex items-start gap-2 text-[14px] text-[var(--md-sys-color-on-surface)]">
+                      <Icon name="check" size={18} className="mt-0.5 shrink-0 text-[var(--md-sys-color-primary)]" />
                       {feature}
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Card>
             );
           })}
         </div>
