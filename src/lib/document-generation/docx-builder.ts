@@ -1,10 +1,13 @@
 /**
- * Content-driven DOCX generation using the `docx` library.
+ * Content-driven DOCX generation — professional academic document layout.
  *
- * Instead of filling pre-made templates with placeholders, this module
- * builds documents programmatically from the rich JSON content produced
- * by the generation pipeline. Every MQA clause reference, CQI trigger
- * finding, and standards-based analysis appears in the final document.
+ * Design reference: MQA-standard coursefile documents with:
+ * - Cover page (institution, programme, title, metadata table)
+ * - KPI dashboard cards for executive summaries
+ * - Numbered sections with proper hierarchy
+ * - Professional tables (steel-blue header, alternating rows)
+ * - Severity callout boxes for compliance findings
+ * - Header (course code + doc name) and footer (page numbers)
  */
 import {
   Document,
@@ -19,166 +22,364 @@ import {
   AlignmentType,
   BorderStyle,
   ShadingType,
-  PageBreak,
   Footer,
   Header,
   PageNumber,
-  NumberFormat,
+  TableBorders,
+  VerticalAlign,
+  PageBreak,
 } from "docx";
 
 // ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-interface DocxSection {
-  title: string;
-  content: Paragraph[];
-}
-
-// ---------------------------------------------------------------------------
-// Style constants
+// Design tokens
 // ---------------------------------------------------------------------------
 
 const FONT = "Calibri";
-const FONT_SIZE = 22; // 11pt in half-points
-const HEADING1_SIZE = 32; // 16pt
-const HEADING2_SIZE = 26; // 13pt
-const HEADING3_SIZE = 24; // 12pt
-const TABLE_HEADER_COLOR = "1F4E79";
-const TABLE_HEADER_TEXT = "FFFFFF";
-const TABLE_ALT_ROW = "F2F7FB";
-const MQA_BADGE_COLOR = "E8F5E9";
-const FLAG_COLOR = "FFF3E0";
-const CRITICAL_COLOR = "FFEBEE";
+const COLOR = {
+  primary: "1F4E79",      // steel blue — headers, titles
+  secondary: "2E75B6",    // medium blue — subtitles
+  accent: "C4953A",       // gold — horizontal rules
+  text: "333333",         // body text
+  muted: "666666",        // secondary text
+  light: "999999",        // footer, captions
+  white: "FFFFFF",
+  // Table
+  tableHeader: "1F4E79",
+  tableHeaderText: "FFFFFF",
+  tableAlt: "F2F7FB",
+  // Severity
+  critical: "D32F2F",
+  criticalBg: "FFEBEE",
+  criticalBorder: "EF9A9A",
+  major: "E65100",
+  majorBg: "FFF3E0",
+  majorBorder: "FFCC80",
+  minor: "F9A825",
+  minorBg: "FFFDE7",
+  minorBorder: "FFF59D",
+  observation: "1565C0",
+  observationBg: "E3F2FD",
+  observationBorder: "90CAF9",
+  // Triggers
+  pass: "2E7D32",
+  passBg: "E8F5E9",
+  flag: "E65100",
+  flagBg: "FFF3E0",
+  notAssessable: "9E9E9E",
+  notAssessableBg: "F5F5F5",
+};
+
+const SIZE = {
+  title: 48,       // 24pt
+  subtitle: 32,    // 16pt
+  heading1: 32,    // 16pt
+  heading2: 26,    // 13pt
+  heading3: 24,    // 12pt
+  body: 22,        // 11pt
+  small: 20,       // 10pt
+  caption: 18,     // 9pt
+  kpi: 56,         // 28pt — large dashboard numbers
+  kpiLabel: 18,    // 9pt
+};
+
+const MARGIN = { top: 1134, bottom: 1134, left: 1418, right: 1134 }; // ~2cm / 2.5cm left
+
+// No-border constant
+const NONE_BORDER = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+const NO_BORDERS = {
+  top: NONE_BORDER, bottom: NONE_BORDER,
+  left: NONE_BORDER, right: NONE_BORDER,
+};
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Low-level helpers
 // ---------------------------------------------------------------------------
 
-function heading1(text: string): Paragraph {
-  return new Paragraph({
-    heading: HeadingLevel.HEADING_1,
-    spacing: { before: 360, after: 120 },
-    children: [new TextRun({ text, font: FONT, size: HEADING1_SIZE, bold: true, color: "1F4E79" })],
-  });
-}
-
-function heading2(text: string): Paragraph {
-  return new Paragraph({
-    heading: HeadingLevel.HEADING_2,
-    spacing: { before: 280, after: 80 },
-    children: [new TextRun({ text, font: FONT, size: HEADING2_SIZE, bold: true, color: "2E75B6" })],
-  });
-}
-
-function heading3(text: string): Paragraph {
-  return new Paragraph({
-    heading: HeadingLevel.HEADING_3,
-    spacing: { before: 200, after: 60 },
-    children: [new TextRun({ text, font: FONT, size: HEADING3_SIZE, bold: true })],
-  });
-}
-
-function para(text: string, opts?: { bold?: boolean; italic?: boolean; color?: string }): Paragraph {
-  return new Paragraph({
-    spacing: { after: 120 },
-    children: [new TextRun({
-      text,
-      font: FONT,
-      size: FONT_SIZE,
-      bold: opts?.bold,
-      italics: opts?.italic,
-      color: opts?.color,
-    })],
-  });
-}
-
-function richPara(runs: TextRun[]): Paragraph {
-  return new Paragraph({ spacing: { after: 120 }, children: runs });
-}
-
-function run(text: string, opts?: { bold?: boolean; italic?: boolean; color?: string; size?: number }): TextRun {
+function run(text: string, opts?: {
+  bold?: boolean; italic?: boolean; color?: string; size?: number; font?: string;
+}): TextRun {
   return new TextRun({
     text,
-    font: FONT,
-    size: opts?.size ?? FONT_SIZE,
+    font: opts?.font ?? FONT,
+    size: opts?.size ?? SIZE.body,
     bold: opts?.bold,
     italics: opts?.italic,
-    color: opts?.color,
+    color: opts?.color ?? COLOR.text,
   });
 }
 
-function bullet(text: string): Paragraph {
+function para(text: string, opts?: {
+  bold?: boolean; italic?: boolean; color?: string; size?: number;
+  align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+  spacingAfter?: number; spacingBefore?: number;
+}): Paragraph {
   return new Paragraph({
-    bullet: { level: 0 },
-    spacing: { after: 60 },
-    children: [new TextRun({ text, font: FONT, size: FONT_SIZE })],
+    alignment: opts?.align,
+    spacing: { before: opts?.spacingBefore ?? 0, after: opts?.spacingAfter ?? 120 },
+    children: [run(text, opts)],
   });
 }
 
-function mqaBadge(clause: string): TextRun {
-  return new TextRun({
-    text: ` [${clause}] `,
-    font: FONT,
-    size: 18,
-    bold: true,
-    color: "2E7D32",
+function richPara(
+  runs: TextRun[],
+  opts?: { align?: (typeof AlignmentType)[keyof typeof AlignmentType]; spacingAfter?: number; spacingBefore?: number },
+): Paragraph {
+  return new Paragraph({
+    alignment: opts?.align,
+    spacing: { before: opts?.spacingBefore ?? 0, after: opts?.spacingAfter ?? 120 },
+    children: runs,
   });
 }
 
-function severityRun(severity: string): TextRun {
-  const colorMap: Record<string, string> = {
-    Critical: "D32F2F",
-    Major: "E65100",
-    Minor: "F9A825",
-    Observation: "1565C0",
-  };
-  return new TextRun({
-    text: severity.toUpperCase(),
-    font: FONT,
-    size: 18,
-    bold: true,
-    color: colorMap[severity] ?? "666666",
-  });
-}
-
-function emptyLine(): Paragraph {
-  return new Paragraph({ spacing: { after: 60 }, children: [] });
+function emptyPara(height = 200): Paragraph {
+  return new Paragraph({ spacing: { after: height }, children: [] });
 }
 
 // ---------------------------------------------------------------------------
-// Table builder
+// Section headings (numbered)
 // ---------------------------------------------------------------------------
 
-function headerCell(text: string, width?: number): TableCell {
-  return new TableCell({
-    shading: { type: ShadingType.SOLID, color: TABLE_HEADER_COLOR },
-    width: width ? { size: width, type: WidthType.PERCENTAGE } : undefined,
-    children: [new Paragraph({
-      alignment: AlignmentType.LEFT,
-      children: [new TextRun({ text, font: FONT, size: 20, bold: true, color: TABLE_HEADER_TEXT })],
+let sectionCounter = 0;
+
+function resetSections(): void {
+  sectionCounter = 0;
+}
+
+function sectionHeading(text: string): Paragraph {
+  sectionCounter++;
+  return new Paragraph({
+    heading: HeadingLevel.HEADING_1,
+    spacing: { before: 400, after: 160 },
+    children: [run(`${sectionCounter}. ${text}`, {
+      bold: true, size: SIZE.heading1, color: COLOR.primary,
     })],
   });
 }
 
-function cell(text: string, shading?: string): TableCell {
-  return new TableCell({
-    shading: shading ? { type: ShadingType.SOLID, color: shading } : undefined,
-    children: [new Paragraph({
-      spacing: { before: 40, after: 40 },
-      children: [new TextRun({ text, font: FONT, size: 20 })],
-    })],
+function subHeading(text: string): Paragraph {
+  return new Paragraph({
+    heading: HeadingLevel.HEADING_2,
+    spacing: { before: 280, after: 100 },
+    children: [run(text, { bold: true, size: SIZE.heading2, color: COLOR.secondary })],
   });
 }
 
-function dataTable(headers: string[], rows: string[][]): Table {
+function subSubHeading(text: string): Paragraph {
+  return new Paragraph({
+    heading: HeadingLevel.HEADING_3,
+    spacing: { before: 200, after: 80 },
+    children: [run(text, { bold: true, size: SIZE.heading3, color: COLOR.text })],
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Horizontal rule
+// ---------------------------------------------------------------------------
+
+function horizontalRule(): Paragraph {
+  return new Paragraph({
+    spacing: { before: 100, after: 200 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: COLOR.accent } },
+    children: [],
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Cover page
+// ---------------------------------------------------------------------------
+
+function coverPage(opts: {
+  institution?: string;
+  programme?: string;
+  title: string;
+  courseCode: string;
+  courseName: string;
+  subtitle?: string;
+  metadata?: Array<[string, string]>;
+}): Paragraph[] {
+  const children: Paragraph[] = [];
+
+  // Top spacing
+  children.push(emptyPara(600));
+
+  // Institution
+  if (opts.institution) {
+    children.push(para(opts.institution.toUpperCase(), {
+      align: AlignmentType.CENTER, color: COLOR.primary, size: 24, bold: true, spacingAfter: 40,
+    }));
+  }
+
+  // Programme
+  if (opts.programme) {
+    children.push(para(opts.programme.toUpperCase(), {
+      align: AlignmentType.CENTER, color: COLOR.primary, size: 22, spacingAfter: 80,
+    }));
+  }
+
+  // Horizontal rule
+  children.push(horizontalRule());
+  children.push(emptyPara(200));
+
+  // Document title
+  children.push(para(opts.title, {
+    align: AlignmentType.LEFT, color: COLOR.text, size: SIZE.title, bold: true, spacingAfter: 120,
+  }));
+
+  // Course code + name
+  children.push(para(`${opts.courseCode} - ${opts.courseName}`, {
+    align: AlignmentType.LEFT, color: COLOR.secondary, size: SIZE.subtitle, spacingAfter: 80,
+  }));
+
+  // Subtitle
+  if (opts.subtitle) {
+    children.push(para(opts.subtitle, {
+      color: COLOR.muted, size: SIZE.body, spacingAfter: 200,
+    }));
+  }
+
+  // Metadata table
+  if (opts.metadata && opts.metadata.length > 0) {
+    children.push(emptyPara(200));
+    children.push(metadataTable(opts.metadata));
+  }
+
+  // Footer text
+  children.push(emptyPara(400));
+  children.push(para(
+    "Prepared for course-file quality assurance, assessment moderation and CQI planning.",
+    { align: AlignmentType.CENTER, color: COLOR.light, size: SIZE.caption, italic: true },
+  ));
+
+  // Page break
+  children.push(new Paragraph({ children: [new TextRun({ children: [new PageBreak()] })] }));
+
+  return children;
+}
+
+function metadataTable(rows: Array<[string, string]>): Table {
+  return new Table({
+    width: { size: 70, type: WidthType.PERCENTAGE },
+    borders: {
+      top: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      bottom: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      left: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      right: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      insideHorizontal: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      insideVertical: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+    },
+    rows: rows.map(([label, value]) =>
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 30, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.SOLID, color: "F5F5F5" },
+            children: [new Paragraph({
+              spacing: { before: 60, after: 60 },
+              children: [run(label, { bold: true, size: SIZE.small, color: COLOR.text })],
+            })],
+          }),
+          new TableCell({
+            children: [new Paragraph({
+              spacing: { before: 60, after: 60 },
+              children: [run(value, { size: SIZE.small })],
+            })],
+          }),
+        ],
+      }),
+    ),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// KPI dashboard cards
+// ---------------------------------------------------------------------------
+
+function kpiCards(cards: Array<{ value: string; label: string }>): Table {
+  const width = Math.floor(100 / cards.length);
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: {
+      top: { style: BorderStyle.SINGLE, size: 1, color: "DDDDDD" },
+      bottom: { style: BorderStyle.SINGLE, size: 1, color: "DDDDDD" },
+      left: { style: BorderStyle.SINGLE, size: 1, color: "DDDDDD" },
+      right: { style: BorderStyle.SINGLE, size: 1, color: "DDDDDD" },
+      insideVertical: { style: BorderStyle.SINGLE, size: 1, color: "DDDDDD" },
+      insideHorizontal: NONE_BORDER,
+    },
     rows: [
-      new TableRow({ children: headers.map((h) => headerCell(h)) }),
-      ...rows.map((row, i) =>
+      // Values row
+      new TableRow({
+        children: cards.map((c) =>
+          new TableCell({
+            width: { size: width, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            children: [new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 160, after: 40 },
+              children: [run(c.value, { size: SIZE.kpi, bold: true, color: COLOR.primary })],
+            })],
+          }),
+        ),
+      }),
+      // Labels row
+      new TableRow({
+        children: cards.map((c) =>
+          new TableCell({
+            width: { size: width, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            children: [new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 20, after: 160 },
+              children: [run(c.label, { size: SIZE.kpiLabel, color: COLOR.muted })],
+            })],
+          }),
+        ),
+      }),
+    ],
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Professional data table
+// ---------------------------------------------------------------------------
+
+function dataTable(headers: string[], rows: string[][], columnWidths?: number[]): Table {
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: {
+      top: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      bottom: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      left: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      right: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      insideHorizontal: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+      insideVertical: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" },
+    },
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        children: headers.map((h, i) =>
+          new TableCell({
+            width: columnWidths?.[i] ? { size: columnWidths[i]!, type: WidthType.PERCENTAGE } : undefined,
+            shading: { type: ShadingType.SOLID, color: COLOR.tableHeader },
+            children: [new Paragraph({
+              spacing: { before: 60, after: 60 },
+              children: [run(h, { bold: true, size: SIZE.small, color: COLOR.tableHeaderText })],
+            })],
+          }),
+        ),
+      }),
+      ...rows.map((row, rowIdx) =>
         new TableRow({
-          children: row.map((val) => cell(val, i % 2 === 1 ? TABLE_ALT_ROW : undefined)),
+          children: row.map((val, i) =>
+            new TableCell({
+              width: columnWidths?.[i] ? { size: columnWidths[i]!, type: WidthType.PERCENTAGE } : undefined,
+              shading: rowIdx % 2 === 1 ? { type: ShadingType.SOLID, color: COLOR.tableAlt } : undefined,
+              children: [new Paragraph({
+                spacing: { before: 50, after: 50 },
+                children: [run(val, { size: SIZE.small })],
+              })],
+            }),
+          ),
         }),
       ),
     ],
@@ -186,18 +387,112 @@ function dataTable(headers: string[], rows: string[][]): Table {
 }
 
 // ---------------------------------------------------------------------------
+// Severity callout boxes
+// ---------------------------------------------------------------------------
+
+interface SeverityColors { text: string; bg: string; border: string }
+
+function severityColors(severity: string): SeverityColors {
+  const s = severity.toLowerCase();
+  if (s === "critical") return { text: COLOR.critical, bg: COLOR.criticalBg, border: COLOR.criticalBorder };
+  if (s === "major") return { text: COLOR.major, bg: COLOR.majorBg, border: COLOR.majorBorder };
+  if (s === "minor") return { text: COLOR.minor, bg: COLOR.minorBg, border: COLOR.minorBorder };
+  return { text: COLOR.observation, bg: COLOR.observationBg, border: COLOR.observationBorder };
+}
+
+function triggerColors(status: string): SeverityColors {
+  if (status === "pass") return { text: COLOR.pass, bg: COLOR.passBg, border: COLOR.pass };
+  if (status === "flag") return { text: COLOR.flag, bg: COLOR.flagBg, border: COLOR.flag };
+  return { text: COLOR.notAssessable, bg: COLOR.notAssessableBg, border: COLOR.notAssessable };
+}
+
+function calloutBox(opts: {
+  badge: string;
+  badgeColor: string;
+  bgColor: string;
+  borderColor: string;
+  title: string;
+  body: string;
+  recommendation?: string;
+}): Table {
+  const rows: TableRow[] = [];
+
+  // Badge + Title row
+  rows.push(new TableRow({
+    children: [new TableCell({
+      shading: { type: ShadingType.SOLID, color: opts.bgColor },
+      borders: {
+        top: { style: BorderStyle.SINGLE, size: 1, color: opts.borderColor },
+        left: { style: BorderStyle.THICK, size: 18, color: opts.borderColor },
+        right: { style: BorderStyle.SINGLE, size: 1, color: opts.borderColor },
+        bottom: NONE_BORDER,
+      },
+      children: [new Paragraph({
+        spacing: { before: 100, after: 60 },
+        children: [
+          run(opts.badge, { bold: true, size: SIZE.small, color: opts.badgeColor }),
+          run("  ", {}),
+          run(opts.title, { bold: true, size: SIZE.body, color: COLOR.text }),
+        ],
+      })],
+    })],
+  }));
+
+  // Body row
+  rows.push(new TableRow({
+    children: [new TableCell({
+      shading: { type: ShadingType.SOLID, color: opts.bgColor },
+      borders: {
+        top: NONE_BORDER,
+        left: { style: BorderStyle.THICK, size: 18, color: opts.borderColor },
+        right: { style: BorderStyle.SINGLE, size: 1, color: opts.borderColor },
+        bottom: opts.recommendation ? NONE_BORDER : { style: BorderStyle.SINGLE, size: 1, color: opts.borderColor },
+      },
+      children: [new Paragraph({
+        spacing: { before: 20, after: 80 },
+        children: [run(opts.body, { size: SIZE.small, color: COLOR.text })],
+      })],
+    })],
+  }));
+
+  // Recommendation row
+  if (opts.recommendation) {
+    rows.push(new TableRow({
+      children: [new TableCell({
+        shading: { type: ShadingType.SOLID, color: opts.bgColor },
+        borders: {
+          top: NONE_BORDER,
+          left: { style: BorderStyle.THICK, size: 18, color: opts.borderColor },
+          right: { style: BorderStyle.SINGLE, size: 1, color: opts.borderColor },
+          bottom: { style: BorderStyle.SINGLE, size: 1, color: opts.borderColor },
+        },
+        children: [new Paragraph({
+          spacing: { before: 20, after: 100 },
+          children: [
+            run("► ", { bold: true, color: opts.badgeColor, size: SIZE.small }),
+            run(opts.recommendation, { italic: true, size: SIZE.small, color: COLOR.muted }),
+          ],
+        })],
+      })],
+    }));
+  }
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Data extraction from flat assembled JSON
 // ---------------------------------------------------------------------------
 
-/** Groups flat keys like `prefix_0_field` into an array of objects. */
 function extractArray(
   data: Record<string, string>,
   prefix: string,
 ): Array<Record<string, string>> {
   const items: Map<string, Record<string, string>> = new Map();
-
   for (const [key, value] of Object.entries(data)) {
-    // Match: prefix_0_field or prefix_0
     const match = key.match(new RegExp(`^${prefix}_(\\d+)(?:_(.+))?$`));
     if (!match) continue;
     const idx = match[1]!;
@@ -205,262 +500,280 @@ function extractArray(
     if (!items.has(idx)) items.set(idx, {});
     items.get(idx)![field] = value;
   }
-
   return [...items.entries()]
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([, obj]) => obj);
 }
 
-/** Extract a simple value or return fallback. */
 function val(data: Record<string, string>, key: string, fallback = ""): string {
   return data[key] ?? fallback;
 }
 
 // ---------------------------------------------------------------------------
-// Document builders per doc type
+// Document builders
 // ---------------------------------------------------------------------------
 
-function buildTable4(data: Record<string, string>): DocxSection[] {
-  const sections: DocxSection[] = [];
+function buildTable4Content(data: Record<string, string>): Paragraph[] {
+  const content: Paragraph[] = [];
 
   // Course Info
   const infoFields = ["Course Name", "Course Code", "Classification", "Credits", "Prerequisite"];
   const infoRows = infoFields.map((f) => [f, val(data, `course_info_${f}`, "—")]);
-  sections.push({
-    title: "Course Information",
-    content: [dataTable(["Field", "Value"], infoRows)],
-  });
+  content.push(sectionHeading("Course Information"));
+  content.push(dataTable(["Field", "Value"], infoRows, [35, 65]));
+  content.push(emptyPara(100));
 
   // Synopsis
   const synopsis = val(data, "synopsis");
   if (synopsis) {
-    sections.push({ title: "Course Synopsis", content: [para(synopsis)] });
+    content.push(sectionHeading("Course Synopsis"));
+    content.push(para(synopsis));
+    content.push(emptyPara(100));
   }
 
   // CLOs
   const clos = extractArray(data, "clos");
   if (clos.length > 0) {
+    content.push(sectionHeading("Course Learning Outcomes and PLO Mapping"));
     const cloRows = clos.map((c) => [
       c["CLO"] ?? c["id"] ?? "",
       c["Outcome Statement"] ?? c["statement"] ?? "",
-      c["Bloom Taxonomy"] ?? c["bloomCode"] ?? "",
       c["PLO"] ?? c["plo"] ?? "",
-      c["Teaching Methods"] ?? "",
-      c["Assessment Methods"] ?? "",
+      c["Bloom Taxonomy"] ?? c["bloomCode"] ?? "",
     ]);
-    sections.push({
-      title: "Course Learning Outcomes (CLOs)",
-      content: [dataTable(["CLO", "Outcome Statement", "Bloom Level", "PLO", "Teaching", "Assessment"], cloRows)],
-    });
-  }
-
-  // CLO-PLO Matrix
-  const matrixKeys = Object.keys(data).filter((k) => k.startsWith("clo_plo_matrix_"));
-  if (matrixKeys.length > 0) {
-    const plos = new Set<string>();
-    const cloIds = new Set<string>();
-    for (const k of matrixKeys) {
-      const parts = k.replace("clo_plo_matrix_", "").split("_");
-      if (parts.length === 2) {
-        plos.add(parts[0]!);
-        cloIds.add(parts[1]!);
-      }
-    }
-    const ploList = [...plos].sort();
-    const cloList = [...cloIds].sort();
-    const matrixRows = ploList.map((plo) =>
-      [plo, ...cloList.map((clo) => val(data, `clo_plo_matrix_${plo}_${clo}`, "—"))],
-    );
-    sections.push({
-      title: "CLO-PLO Mapping Matrix",
-      content: [dataTable(["PLO / CLO", ...cloList], matrixRows)],
-    });
+    content.push(dataTable(
+      ["CLO", "Outcome Statement", "PLO", "Bloom Level"],
+      cloRows,
+      [10, 50, 10, 30],
+    ));
+    content.push(emptyPara(100));
   }
 
   // SLT Distribution
   const sltRows = extractArray(data, "slt_distribution_table_rows");
   if (sltRows.length > 0) {
-    const sltHeaders = ["Mode", "Hours", "F2F Physical", "F2F Online + Independent", "Practical"];
+    content.push(sectionHeading("Student Learning Time (SLT) Distribution"));
     const sltData = sltRows.map((r) => [
       r["Mode"] ?? "",
-      r["Hours per Session × Sessions = Subtotal"] ?? "",
+      r["Hours per Session × Sessions = Subtotal"] ?? r["Hours"] ?? "",
       r["A (F2F Physical)"] ?? "",
       r["B (F2F Online + Independent)"] ?? "",
       r["C (Practical)"] ?? "",
     ]);
-    const content: Paragraph[] = [dataTable(sltHeaders, sltData)];
+    content.push(dataTable(
+      ["Mode", "Hours", "F2F Physical", "F2F Online + Indep.", "Practical"],
+      sltData,
+    ));
 
     // SLT analysis
     const expected = val(data, "slt_distribution_expected_total");
     const calculated = val(data, "slt_distribution_calculated_total");
     const variance = val(data, "slt_distribution_variance");
-    if (expected) content.push(para(`Expected: ${expected}`));
-    if (calculated) content.push(para(`Calculated: ${calculated}`));
-    if (variance) content.push(richPara([
-      run("Variance: ", { bold: true }),
-      run(variance, { color: variance.includes("TO VERIFY") ? "E65100" : "333333" }),
-    ]));
-
-    sections.push({ title: "Student Learning Time (SLT) Distribution", content });
+    content.push(emptyPara(60));
+    if (expected) content.push(richPara([run("Expected: ", { bold: true, size: SIZE.small }), run(expected, { size: SIZE.small })]));
+    if (calculated) content.push(richPara([run("Calculated: ", { bold: true, size: SIZE.small }), run(calculated, { size: SIZE.small })]));
+    if (variance) {
+      const isFlag = variance.includes("TO VERIFY");
+      content.push(richPara([
+        run("Variance: ", { bold: true, size: SIZE.small }),
+        run(variance, { size: SIZE.small, color: isFlag ? COLOR.major : COLOR.pass }),
+      ]));
+    }
+    content.push(emptyPara(100));
   }
 
-  // Compliance Findings — THE KEY SECTION
+  // Compliance Findings
   const findings = extractArray(data, "compliance_findings");
   if (findings.length > 0) {
-    const content: Paragraph[] = [
-      para(`${findings.length} compliance finding(s) identified:`, { bold: true }),
-      emptyLine(),
-    ];
+    content.push(sectionHeading("MQA Compliance Findings"));
+    content.push(para(
+      `${findings.length} finding(s) identified during automated compliance review.`,
+      { color: COLOR.muted, size: SIZE.small, spacingAfter: 200 },
+    ));
 
     for (const f of findings) {
-      content.push(richPara([
-        severityRun(f["Severity"] ?? "Minor"),
-        run(`  ${f["Section"] ?? ""}`, { bold: true }),
-      ]));
-      content.push(para(`Issue: ${f["Issue"] ?? ""}`));
-      content.push(para(`Recommended Fix: ${f["Recommended Fix"] ?? ""}`, { italic: true, color: "1565C0" }));
-      content.push(emptyLine());
+      const severity = f["Severity"] ?? "Minor";
+      const colors = severityColors(severity);
+      content.push(calloutBox({
+        badge: severity.toUpperCase(),
+        badgeColor: colors.text,
+        bgColor: colors.bg,
+        borderColor: colors.border,
+        title: f["Section"] ?? "",
+        body: f["Issue"] ?? "",
+        recommendation: f["Recommended Fix"],
+      }));
+      content.push(emptyPara(80));
     }
-
-    sections.push({ title: "MQA Compliance Findings", content });
   }
 
-  return sections;
+  return content;
 }
 
-function buildCQI(data: Record<string, string>): DocxSection[] {
-  const sections: DocxSection[] = [];
+function buildCQIContent(data: Record<string, string>, triggers?: TriggerData[]): Paragraph[] {
+  const content: Paragraph[] = [];
 
-  // Executive Summary
+  // Executive Summary with KPI cards
+  content.push(sectionHeading("Executive Summary"));
   const execSummary = val(data, "executive_summary");
-  if (execSummary) {
-    sections.push({ title: "Executive Summary", content: [para(execSummary)] });
+  if (execSummary && !execSummary.includes("DATA REQUIRED")) {
+    // Try to extract KPI values for dashboard
+    content.push(para(execSummary));
+  } else {
+    content.push(para(execSummary || "[DATA REQUIRED] Student assessment marks needed.", { color: COLOR.muted, italic: true }));
   }
+  content.push(emptyPara(100));
 
   // CLO-PLO Mapping
   const cloPloRows = extractArray(data, "clo_plo_mapping");
   if (cloPloRows.length > 0) {
-    sections.push({
-      title: "CLO-PLO Mapping",
-      content: [dataTable(
-        ["CLO", "Description", "PLO", "Coverage", "Interpretation"],
-        cloPloRows.map((r) => [
-          r["clo"] ?? "", r["description"] ?? "", r["plo"] ?? "",
-          r["coverage_percentage"] ?? "", r["interpretation"] ?? "",
-        ]),
-      )],
-    });
+    content.push(sectionHeading("Course Learning Outcomes and PLO Mapping"));
+    content.push(dataTable(
+      ["CLO", "Outcome Statement", "PLO", "Coverage", "Interpretation"],
+      cloPloRows.map((r) => [
+        r["clo"] ?? "", r["description"] ?? "", r["plo"] ?? "",
+        r["coverage_percentage"] ?? "", r["interpretation"] ?? "",
+      ]),
+      [8, 42, 8, 12, 30],
+    ));
+    content.push(emptyPara(100));
+  }
+
+  // CQI Triggers (programmatic analysis)
+  if (triggers && triggers.length > 0) {
+    content.push(sectionHeading("MQA Compliance Triggers (Automated Analysis)"));
+    content.push(para(
+      "Computed deterministically from course data — not LLM-generated.",
+      { color: COLOR.muted, size: SIZE.small, italic: true, spacingAfter: 200 },
+    ));
+
+    for (const t of triggers) {
+      const colors = triggerColors(t.status);
+      const statusLabel = t.status === "pass" ? "PASS" : t.status === "flag" ? "FLAG" : "N/A";
+      content.push(calloutBox({
+        badge: `T${t.trigger} ${statusLabel}`,
+        badgeColor: colors.text,
+        bgColor: colors.bg,
+        borderColor: colors.border,
+        title: t.finding,
+        body: t.evidence,
+        recommendation: t.status === "flag" ? t.recommendation : undefined,
+      }));
+      content.push(emptyPara(80));
+    }
   }
 
   // CLO Attainment
   const attainment = extractArray(data, "clo_attainment_table");
   if (attainment.length > 0) {
-    sections.push({
-      title: "CLO Attainment Analysis",
-      content: [
-        richPara([run("Benchmark: ", { bold: true }), run("65% (MQA standard)", { color: "2E7D32" }), mqaBadge("A7.S1")]),
-        dataTable(
-          ["CLO", "Attainment Rate", "Benchmark", "Status"],
-          attainment.map((r) => [
-            r["clo"] ?? "", r["attainment_rate"] ?? r["Attainment Rate (%)"] ?? "",
-            r["benchmark"] ?? "65%", r["status"] ?? r["Status"] ?? "",
-          ]),
-        ),
-      ],
-    });
+    content.push(sectionHeading("CLO Attainment Results"));
+    content.push(richPara([
+      run("Benchmark: ", { bold: true, size: SIZE.small }),
+      run("65% CLO attainment threshold ", { size: SIZE.small }),
+      run("[A7.S1]", { bold: true, size: SIZE.caption, color: COLOR.pass }),
+    ], { spacingAfter: 120 }));
+    content.push(dataTable(
+      ["CLO", "Attainment Rate", "Benchmark", "Status"],
+      attainment.map((r) => [
+        r["clo"] ?? r["CLO"] ?? "",
+        r["attainment_rate"] ?? r["Attainment Rate (%)"] ?? "",
+        r["benchmark"] ?? r["Benchmark (%)"] ?? "65%",
+        r["status"] ?? r["Status"] ?? "",
+      ]),
+    ));
+    content.push(emptyPara(100));
   }
 
-  // Action Plan — THE MOST IMPORTANT SECTION
-  const actionNote = val(data, "action_plan_note");
+  // Action Plan
   const actions = extractArray(data, "action_plan_table");
   if (actions.length > 0) {
-    const content: Paragraph[] = [];
+    content.push(sectionHeading("CQI Action Plan"));
+
+    const actionNote = val(data, "action_plan_note");
     if (actionNote) {
-      content.push(richPara([
-        mqaBadge("A7.S3"),
-        mqaBadge("A7.S4"),
-        mqaBadge("A7.S8"),
-        run("  " + actionNote, { italic: true, size: 20, color: "555555" }),
-      ]));
-      content.push(emptyLine());
+      content.push(para(actionNote, { size: SIZE.small, italic: true, color: COLOR.muted, spacingAfter: 200 }));
     }
 
-    for (const a of actions) {
-      content.push(heading3(`${a["issue_id"] ?? ""}: ${(a["issue_description"] ?? "").slice(0, 100)}`));
-      content.push(richPara([run("Evidence: ", { bold: true }), run(a["evidence_source"] ?? "")]));
-      if (a["evidence_detail"]) content.push(para(`Detail: ${a["evidence_detail"]}`, { italic: true }));
-      content.push(richPara([run("Action: ", { bold: true, color: "1565C0" }), run(a["planned_action"] ?? "")]));
-      content.push(richPara([run("Target: ", { bold: true }), run(a["measurable_target"] ?? "")]));
-      content.push(richPara([run("Timeline: ", { bold: true }), run(a["timeline"] ?? "")]));
-      if (a["responsible_party"]) content.push(richPara([run("Responsible: ", { bold: true }), run(a["responsible_party"])]));
-      content.push(emptyLine());
-    }
-
-    sections.push({ title: "CQI Action Plan", content });
+    content.push(dataTable(
+      ["ID", "Issue", "Action", "Target", "Timeline"],
+      actions.map((a) => [
+        a["issue_id"] ?? "",
+        (a["issue_description"] ?? "").slice(0, 120),
+        (a["planned_action"] ?? "").slice(0, 150),
+        (a["measurable_target"] ?? "").slice(0, 100),
+        a["timeline"] ?? "",
+      ]),
+      [6, 25, 30, 22, 17],
+    ));
+    content.push(emptyPara(100));
   }
 
   // CQI Statement
   const cqiStatement = val(data, "cqi_statement");
   if (cqiStatement) {
-    sections.push({ title: "CQI Statement", content: [para(cqiStatement)] });
+    content.push(sectionHeading("CQI Statement"));
+    content.push(para(cqiStatement));
+    content.push(emptyPara(100));
   }
 
   // Measurement Notes
   const measurementNotes = val(data, "measurement_notes");
   if (measurementNotes) {
-    sections.push({ title: "Measurement Methodology & Notes", content: [para(measurementNotes)] });
+    content.push(sectionHeading("Measurement Methodology & Notes"));
+    content.push(para(measurementNotes, { size: SIZE.small }));
   }
 
-  return sections;
+  return content;
 }
 
-function buildGeneric(data: Record<string, string>, docType: string): DocxSection[] {
-  // Generic builder: group flat keys by prefix and render intelligently
-  const sections: DocxSection[] = [];
-  const grouped = new Map<string, Array<[string, string]>>();
+function buildGenericContent(data: Record<string, string>): Paragraph[] {
+  const content: Paragraph[] = [];
 
+  // Group by top-level prefix
+  const groups = new Map<string, Array<[string, string]>>();
   for (const [key, value] of Object.entries(data)) {
-    const prefix = key.split("_").slice(0, 2).join("_");
-    if (!grouped.has(prefix)) grouped.set(prefix, []);
-    grouped.get(prefix)!.push([key, value]);
+    const parts = key.split("_");
+    // Use first meaningful prefix (skip single-char parts)
+    let prefix = parts[0]!;
+    if (parts.length > 1 && !/^\d+$/.test(parts[1]!)) {
+      prefix = `${parts[0]}_${parts[1]}`;
+    }
+    if (!groups.has(prefix)) groups.set(prefix, []);
+    groups.get(prefix)!.push([key, value]);
   }
 
-  for (const [prefix, entries] of grouped) {
+  for (const [prefix, entries] of groups) {
     const title = prefix.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    content.push(sectionHeading(title));
 
-    // Check if this is an array-like structure
-    const hasIndices = entries.some(([k]) => /\d+/.test(k));
-
-    if (hasIndices && entries.length > 4) {
-      // Try to render as a table
-      const items = extractArray(data, prefix);
-      if (items.length > 0) {
-        const headers = [...new Set(items.flatMap((item) => Object.keys(item)))];
-        const rows = items.map((item) => headers.map((h) => (item[h] ?? "").slice(0, 200)));
-        sections.push({ title, content: [dataTable(headers, rows)] });
-        continue;
+    // Check if array-like
+    const arrayItems = extractArray(data, prefix);
+    if (arrayItems.length > 2) {
+      const headers = [...new Set(arrayItems.flatMap((item) => Object.keys(item)))].slice(0, 8);
+      const rows = arrayItems.map((item) => headers.map((h) => (item[h] ?? "").slice(0, 150)));
+      content.push(dataTable(headers.map((h) => h.replace(/_/g, " ")), rows));
+    } else {
+      for (const [key, value] of entries) {
+        const label = key.replace(`${prefix}_`, "").replace(/_/g, " ");
+        if (value.length > 300) {
+          content.push(richPara([run(label, { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
+          content.push(para(value, { size: SIZE.small }));
+        } else {
+          content.push(richPara([
+            run(`${label}: `, { bold: true, size: SIZE.small }),
+            run(value, { size: SIZE.small }),
+          ]));
+        }
       }
     }
-
-    // Render as paragraphs
-    const content: Paragraph[] = [];
-    for (const [key, value] of entries) {
-      const label = key.replace(prefix + "_", "").replace(/_/g, " ");
-      if (value.length > 200) {
-        content.push(richPara([run(label + ": ", { bold: true })]));
-        content.push(para(value));
-      } else {
-        content.push(richPara([run(label + ": ", { bold: true }), run(value)]));
-      }
-    }
-    if (content.length > 0) sections.push({ title, content });
+    content.push(emptyPara(100));
   }
 
-  return sections;
+  return content;
 }
 
 // ---------------------------------------------------------------------------
-// Trigger results section
+// Types
 // ---------------------------------------------------------------------------
 
 interface TriggerData {
@@ -472,60 +785,11 @@ interface TriggerData {
   recommendation: string;
 }
 
-function buildTriggerSection(triggers: TriggerData[]): DocxSection {
-  const content: Paragraph[] = [
-    para("Programmatic MQA compliance analysis — computed deterministically from course data.", { italic: true, color: "555555" }),
-    emptyLine(),
-  ];
-
-  for (const t of triggers) {
-    const statusColor = t.status === "pass" ? "2E7D32" : t.status === "flag" ? "E65100" : "9E9E9E";
-    const statusIcon = t.status === "pass" ? "PASS" : t.status === "flag" ? "FLAG" : "N/A";
-
-    content.push(richPara([
-      run(`T${t.trigger}: `, { bold: true, size: 24 }),
-      run(statusIcon, { bold: true, color: statusColor, size: 24 }),
-    ]));
-    content.push(para(`Finding: ${t.finding}`));
-    if (t.evidence) content.push(para(`Evidence: ${t.evidence}`, { color: "555555" }));
-    if (t.impact) content.push(para(`Impact: ${t.impact}`, { color: "D32F2F" }));
-    if (t.recommendation) content.push(para(`Recommendation: ${t.recommendation}`, { italic: true, color: "1565C0" }));
-    content.push(emptyLine());
-  }
-
-  return { title: "MQA Compliance Triggers (Automated Analysis)", content };
-}
-
-// ---------------------------------------------------------------------------
-// Cross-doc results section
-// ---------------------------------------------------------------------------
-
 interface CrossDocData {
   check: string;
   passed: boolean;
   reason: string;
 }
-
-function buildCrossDocSection(results: CrossDocData[]): DocxSection {
-  const content: Paragraph[] = [
-    para("Cross-document consistency checks verify alignment between all 7 coursefiles.", { italic: true, color: "555555" }),
-    emptyLine(),
-  ];
-
-  for (const r of results) {
-    content.push(richPara([
-      run(r.passed ? "PASS " : "FAIL ", { bold: true, color: r.passed ? "2E7D32" : "D32F2F" }),
-      run(r.check.replace(/_/g, " "), { bold: true }),
-    ]));
-    content.push(para(r.reason, { color: "555555" }));
-  }
-
-  return { title: "Cross-Document Consistency Report", content };
-}
-
-// ---------------------------------------------------------------------------
-// Score summary section
-// ---------------------------------------------------------------------------
 
 interface ScoreData {
   docType: string;
@@ -534,30 +798,15 @@ interface ScoreData {
   passed: boolean;
 }
 
-function buildScoreSummary(scores: ScoreData[], avgScore: number): DocxSection {
-  const rows = scores.map((s) => [
-    s.label,
-    `${s.score}/100`,
-    s.passed ? "PASS" : "FAIL",
-  ]);
-  rows.push(["Average", `${avgScore}/100`, avgScore >= 90 ? "PASS" : "FAIL"]);
-
-  return {
-    title: "Quality Score Summary",
-    content: [
-      para("Scores computed using hybrid MQA-weighted validation (structural 30%, standards 40%, quality 20%, cross-document 10%).", { italic: true, color: "555555" }),
-      dataTable(["Document", "Score", "Status"], rows),
-    ],
-  };
-}
-
 // ---------------------------------------------------------------------------
-// Main: assemble full document
+// Public API
 // ---------------------------------------------------------------------------
 
 export interface BuildDocxOptions {
   courseCode: string;
   courseName: string;
+  institution?: string;
+  programme?: string;
   docType: string;
   docTitle: string;
   data: Record<string, string>;
@@ -567,95 +816,102 @@ export interface BuildDocxOptions {
   avgScore?: number;
 }
 
-export async function buildDocx(options: BuildDocxOptions): Promise<Buffer> {
-  const { courseCode, courseName, docType, docTitle, data, triggers, crossDocResults, scores, avgScore } = options;
+const DOC_SUBTITLES: Record<string, string> = {
+  table4: "Course Information Review, CLO Analysis and Compliance Findings",
+  textbook: "Chapter Outline with CLO Alignment and References",
+  lesson_plan: "14-Week Delivery Plan, Assessment Briefs and Rubrics",
+  jsu: "Item-Level Assessment Mapping and Weighted Mark Analysis",
+  cap: "Assessment Strategy, CLO Mapping and Analytic Rubrics",
+  teaching_activities: "Activity Design, Pedagogical Methods and Evidence of Learning",
+  cqi: "Student Performance, CLO Attainment, Rubric Analysis and CQI Action Plan",
+};
 
-  // Build sections based on doc type
-  let docSections: DocxSection[];
+export async function buildDocx(options: BuildDocxOptions): Promise<Buffer> {
+  const {
+    courseCode, courseName, institution, programme,
+    docType, docTitle, data, triggers,
+  } = options;
+
+  resetSections();
+
+  // Build cover page
+  const cover = coverPage({
+    institution: institution ?? "INNOVATIVE UNIVERSITY COLLEGE",
+    programme: programme ?? "MASTER OF BUSINESS ADMINISTRATION (MBA)",
+    title: docTitle,
+    courseCode,
+    courseName,
+    subtitle: DOC_SUBTITLES[docType],
+    metadata: [
+      ["Course Code", courseCode],
+      ["Course Name", courseName],
+      ["Report Date", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })],
+      ["Generated By", "COPPA.ai MQA Standards Engine"],
+    ],
+  });
+
+  // Build content based on doc type
+  resetSections();
+  let docContent: Paragraph[];
   switch (docType) {
     case "table4":
-      docSections = buildTable4(data);
+      docContent = buildTable4Content(data);
       break;
     case "cqi":
-      docSections = buildCQI(data);
+      docContent = buildCQIContent(data, triggers);
       break;
     default:
-      docSections = buildGeneric(data, docType);
+      docContent = buildGenericContent(data);
       break;
   }
 
-  // Add trigger section for CQI documents
-  if (docType === "cqi" && triggers && triggers.length > 0) {
-    docSections.splice(1, 0, buildTriggerSection(triggers));
-  }
-
-  // Convert sections to docx paragraphs
-  const children: Paragraph[] = [];
-
-  // Title page content
-  children.push(new Paragraph({
-    alignment: AlignmentType.CENTER,
-    spacing: { before: 600, after: 200 },
-    children: [new TextRun({ text: docTitle, font: FONT, size: 40, bold: true, color: "1F4E79" })],
-  }));
-  children.push(new Paragraph({
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 100 },
-    children: [new TextRun({ text: `${courseCode} — ${courseName}`, font: FONT, size: 28, color: "555555" })],
-  }));
-  children.push(new Paragraph({
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 100 },
-    children: [new TextRun({ text: `Generated by COPPA.ai Standards Engine`, font: FONT, size: 20, italic: true, color: "999999" })],
-  }));
-  children.push(new Paragraph({
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 400 },
-    children: [new TextRun({ text: new Date().toLocaleDateString("en-GB", { dateStyle: "long" }), font: FONT, size: 20, color: "999999" })],
-  }));
-
-  // Document sections
-  for (const section of docSections) {
-    children.push(heading2(section.title));
-    children.push(...section.content);
-  }
-
-  // Build document
   const doc = new Document({
     styles: {
       default: {
         document: {
-          run: { font: FONT, size: FONT_SIZE },
+          run: { font: FONT, size: SIZE.body, color: COLOR.text },
+          paragraph: { spacing: { line: 276 } },
         },
       },
     },
-    sections: [{
-      properties: {
-        page: {
-          margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 }, // ~2cm
-        },
+    sections: [
+      // Cover page section (no header/footer)
+      {
+        properties: { page: { margin: MARGIN } },
+        children: cover,
       },
-      headers: {
-        default: new Header({
-          children: [new Paragraph({
-            alignment: AlignmentType.RIGHT,
-            children: [new TextRun({ text: `${courseCode} — ${docTitle}`, font: FONT, size: 16, color: "999999" })],
-          })],
-        }),
-      },
-      footers: {
-        default: new Footer({
-          children: [new Paragraph({
-            alignment: AlignmentType.CENTER,
+      // Content section (with header/footer)
+      {
+        properties: { page: { margin: MARGIN } },
+        headers: {
+          default: new Header({
             children: [
-              new TextRun({ text: "COPPA.ai — MQA Standards Engine | Page ", font: FONT, size: 16, color: "999999" }),
-              new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 16, color: "999999" }),
+              richPara(
+                [run(`${courseCode} - ${courseName}`, { size: SIZE.caption, color: COLOR.light })],
+                { align: AlignmentType.LEFT, spacingAfter: 0 },
+              ),
+              new Paragraph({
+                border: { bottom: { style: BorderStyle.SINGLE, size: 2, color: "DDDDDD" } },
+                spacing: { after: 200 },
+                children: [],
+              }),
             ],
-          })],
-        }),
+          }),
+        },
+        footers: {
+          default: new Footer({
+            children: [new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              children: [
+                run("Page ", { size: SIZE.caption, color: COLOR.light }),
+                new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: SIZE.caption, color: COLOR.light }),
+              ],
+            })],
+          }),
+        },
+        children: docContent,
       },
-      children,
-    }],
+    ],
   });
 
   return Buffer.from(await Packer.toBuffer(doc));
@@ -667,64 +923,130 @@ export async function buildDocx(options: BuildDocxOptions): Promise<Buffer> {
 export async function buildSummaryReport(options: {
   courseCode: string;
   courseName: string;
+  institution?: string;
+  programme?: string;
   triggers: TriggerData[];
   crossDocResults: CrossDocData[];
   scores: ScoreData[];
   avgScore: number;
 }): Promise<Buffer> {
-  const { courseCode, courseName, triggers, crossDocResults, scores, avgScore } = options;
+  const { courseCode, courseName, institution, programme, triggers, crossDocResults, scores, avgScore } = options;
 
-  const children: Paragraph[] = [];
+  resetSections();
+  const cover = coverPage({
+    institution: institution ?? "INNOVATIVE UNIVERSITY COLLEGE",
+    programme: programme ?? "MASTER OF BUSINESS ADMINISTRATION (MBA)",
+    title: "MQA Standards Compliance Report",
+    courseCode,
+    courseName,
+    subtitle: "Quality Score Summary, Compliance Triggers and Cross-Document Consistency",
+    metadata: [
+      ["Course Code", courseCode],
+      ["Documents Assessed", `${scores.length}`],
+      ["Average Score", `${avgScore}/100`],
+      ["Report Date", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })],
+    ],
+  });
 
-  // Title
-  children.push(new Paragraph({
-    alignment: AlignmentType.CENTER,
-    spacing: { before: 600, after: 200 },
-    children: [new TextRun({ text: "MQA Standards Compliance Report", font: FONT, size: 40, bold: true, color: "1F4E79" })],
-  }));
-  children.push(new Paragraph({
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 400 },
-    children: [new TextRun({ text: `${courseCode} — ${courseName}`, font: FONT, size: 28, color: "555555" })],
-  }));
+  resetSections();
+  const content: Paragraph[] = [];
 
-  // Score summary
-  const scoreSec = buildScoreSummary(scores, avgScore);
-  children.push(heading2(scoreSec.title));
-  children.push(...scoreSec.content);
+  // Score summary with KPI cards
+  content.push(sectionHeading("Quality Score Summary"));
+  content.push(para(
+    "Scores computed using hybrid MQA-weighted validation: structural 30%, standards 40%, quality 20%, cross-document 10%.",
+    { size: SIZE.small, color: COLOR.muted, spacingAfter: 200 },
+  ));
+
+  content.push(kpiCards([
+    { value: `${avgScore}`, label: "Average Score" },
+    { value: `${scores.filter((s) => s.passed).length}/${scores.length}`, label: "Documents Passed" },
+    { value: `${triggers.filter((t) => t.status === "flag").length}`, label: "Trigger Flags" },
+    { value: `${crossDocResults.filter((c) => !c.passed).length}`, label: "Consistency Issues" },
+  ]));
+  content.push(emptyPara(200));
+
+  content.push(dataTable(
+    ["Document", "Score", "Status"],
+    scores.map((s) => [s.label, `${s.score}/100`, s.passed ? "PASS" : "FAIL"]),
+    [60, 20, 20],
+  ));
+  content.push(emptyPara(200));
 
   // Triggers
   if (triggers.length > 0) {
-    const trigSec = buildTriggerSection(triggers);
-    children.push(heading2(trigSec.title));
-    children.push(...trigSec.content);
+    content.push(sectionHeading("MQA Compliance Triggers"));
+    content.push(para(
+      "Automated compliance analysis computed from course data.",
+      { size: SIZE.small, color: COLOR.muted, italic: true, spacingAfter: 200 },
+    ));
+
+    for (const t of triggers) {
+      const colors = triggerColors(t.status);
+      const statusLabel = t.status === "pass" ? "PASS" : t.status === "flag" ? "FLAG" : "N/A";
+      content.push(calloutBox({
+        badge: `T${t.trigger} ${statusLabel}`,
+        badgeColor: colors.text,
+        bgColor: colors.bg,
+        borderColor: colors.border,
+        title: t.finding,
+        body: t.evidence,
+        recommendation: t.status === "flag" ? t.recommendation : undefined,
+      }));
+      content.push(emptyPara(80));
+    }
   }
 
   // Cross-doc
   if (crossDocResults.length > 0) {
-    const crossSec = buildCrossDocSection(crossDocResults);
-    children.push(heading2(crossSec.title));
-    children.push(...crossSec.content);
+    content.push(sectionHeading("Cross-Document Consistency"));
+    for (const r of crossDocResults) {
+      const colors = r.passed
+        ? { text: COLOR.pass, bg: COLOR.passBg, border: COLOR.pass }
+        : { text: COLOR.critical, bg: COLOR.criticalBg, border: COLOR.criticalBorder };
+      content.push(calloutBox({
+        badge: r.passed ? "PASS" : "FAIL",
+        badgeColor: colors.text,
+        bgColor: colors.bg,
+        borderColor: colors.border,
+        title: r.check.replace(/_/g, " "),
+        body: r.reason,
+      }));
+      content.push(emptyPara(60));
+    }
   }
 
   const doc = new Document({
-    sections: [{
-      properties: {
-        page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } },
-      },
-      footers: {
-        default: new Footer({
-          children: [new Paragraph({
-            alignment: AlignmentType.CENTER,
+    sections: [
+      { properties: { page: { margin: MARGIN } }, children: cover },
+      {
+        properties: { page: { margin: MARGIN } },
+        headers: {
+          default: new Header({
             children: [
-              new TextRun({ text: "COPPA.ai — MQA Standards Engine | Page ", font: FONT, size: 16, color: "999999" }),
-              new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 16, color: "999999" }),
+              richPara([run(`${courseCode} - MQA Compliance Report`, { size: SIZE.caption, color: COLOR.light })]),
+              new Paragraph({
+                border: { bottom: { style: BorderStyle.SINGLE, size: 2, color: "DDDDDD" } },
+                spacing: { after: 200 },
+                children: [],
+              }),
             ],
-          })],
-        }),
+          }),
+        },
+        footers: {
+          default: new Footer({
+            children: [new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              children: [
+                run("Page ", { size: SIZE.caption, color: COLOR.light }),
+                new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: SIZE.caption, color: COLOR.light }),
+              ],
+            })],
+          }),
+        },
+        children: content,
       },
-      children,
-    }],
+    ],
   });
 
   return Buffer.from(await Packer.toBuffer(doc));
