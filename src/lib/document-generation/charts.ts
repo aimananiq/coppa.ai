@@ -2,7 +2,6 @@
  * Chart generation for DOCX academic documents.
  * Uses chartjs-node-canvas to produce PNG buffers for embedding in Word files.
  */
-import "server-only";
 import { ChartJSNodeCanvas } from "chartjs-node-canvas";
 import type { ChartConfiguration } from "chart.js";
 
