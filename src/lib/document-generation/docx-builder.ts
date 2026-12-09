@@ -726,18 +726,446 @@ function buildCQIContent(data: Record<string, string>, triggers?: TriggerData[])
   return content;
 }
 
-function buildGenericContent(data: Record<string, string>): Paragraph[] {
+// ---------------------------------------------------------------------------
+// Lesson Plan builder
+// ---------------------------------------------------------------------------
+
+function buildLessonPlanContent(data: Record<string, string>): Paragraph[] {
   const content: Paragraph[] = [];
 
-  // Group by top-level prefix
+  // Course Info
+  content.push(sectionHeading("Course Information"));
+  const infoRows = ["Course Name", "Course Code", "Classification", "Credits", "Prerequisite"]
+    .map((f) => [f, val(data, `course_info_${f}`, val(data, `course_info_${f.toLowerCase()}`, "—"))]);
+  content.push(dataTable(["Field", "Value"], infoRows, [30, 70]));
+  content.push(emptyPara(100));
+
+  // Synopsis
+  const synopsis = val(data, "synopsis");
+  if (synopsis) {
+    content.push(sectionHeading("Course Synopsis"));
+    content.push(para(synopsis));
+    content.push(emptyPara(100));
+  }
+
+  // CLO Mapping
+  const cloMapping = extractArray(data, "clo_mapping");
+  if (cloMapping.length > 0) {
+    content.push(sectionHeading("CLO-Assessment Mapping"));
+    const headers = Object.keys(cloMapping[0]!).map((h) => h.replace(/_/g, " "));
+    content.push(dataTable(headers, cloMapping.map((r) => Object.values(r))));
+    content.push(emptyPara(100));
+  }
+
+  // Weekly Plan — the main table
+  const weeks = extractArray(data, "weekly_plan");
+  if (weeks.length > 0) {
+    content.push(sectionHeading("14-Week Teaching Plan"));
+    content.push(dataTable(
+      ["Week", "Topic", "CLO", "Teaching Activity", "Student Preparation", "Milestone"],
+      weeks.map((w) => [
+        w["Week"] ?? "",
+        w["Topic"] ?? "",
+        w["CLO"] ?? "",
+        (w["Teaching Activity"] ?? "").slice(0, 200),
+        (w["Student Preparation"] ?? "").slice(0, 150),
+        w["Assessment Milestone"] ?? "",
+      ]),
+      [5, 18, 7, 30, 25, 15],
+    ));
+    content.push(emptyPara(100));
+  }
+
+  // Assessment Summary
+  const assessments = extractArray(data, "assessment_summary");
+  if (assessments.length > 0) {
+    content.push(sectionHeading("Assessment Summary"));
+    const aHeaders = Object.keys(assessments[0]!).map((h) => h.replace(/_/g, " "));
+    content.push(dataTable(aHeaders, assessments.map((a) => Object.values(a))));
+    content.push(emptyPara(100));
+  }
+
+  // Assessment Briefs with Rubrics
+  const briefs = extractArray(data, "assessment_briefs");
+  if (briefs.length > 0) {
+    content.push(sectionHeading("Assessment Briefs"));
+    for (const brief of briefs) {
+      const name = brief["assessment_name"] ?? brief["name"] ?? brief["value"] ?? "Assessment";
+      content.push(subHeading(name));
+      for (const [key, value] of Object.entries(brief)) {
+        if (key === "assessment_name" || key === "name" || key === "value") continue;
+        const label = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        if (value.length > 200) {
+          content.push(richPara([run(label, { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
+          content.push(para(value, { size: SIZE.small }));
+        } else {
+          content.push(richPara([run(`${label}: `, { bold: true, size: SIZE.small }), run(value, { size: SIZE.small })]));
+        }
+      }
+      content.push(emptyPara(80));
+    }
+  }
+
+  return content;
+}
+
+// ---------------------------------------------------------------------------
+// CAP (Course Assessment Plan) builder
+// ---------------------------------------------------------------------------
+
+function buildCAPContent(data: Record<string, string>): Paragraph[] {
+  const content: Paragraph[] = [];
+
+  // Assessment Strategy
+  const strategy = val(data, "assessment_strategy");
+  if (strategy) {
+    content.push(sectionHeading("Assessment Strategy"));
+    content.push(para(strategy));
+    content.push(emptyPara(100));
+  }
+
+  // CLO-Assessment Mapping
+  const cloMapping = extractArray(data, "clo_assessment_mapping");
+  if (cloMapping.length > 0) {
+    content.push(sectionHeading("CLO-Assessment Mapping"));
+    const headers = Object.keys(cloMapping[0]!).map((h) => h.replace(/_/g, " "));
+    content.push(dataTable(headers, cloMapping.map((r) => Object.values(r))));
+    content.push(emptyPara(100));
+  }
+
+  // Assessment Details with Rubrics — grouped by assessment
+  const detailKeys = Object.keys(data).filter((k) => k.startsWith("assessment_details_"));
+  if (detailKeys.length > 0) {
+    content.push(sectionHeading("Assessment Rubrics"));
+
+    // Group by assessment name
+    const assessmentGroups = new Map<string, Array<Record<string, string>>>();
+    for (const key of detailKeys) {
+      const match = key.match(/^assessment_details_(.+?)_criteria_(\d+)_(.+)$/);
+      if (!match) continue;
+      const [, assessName, idx, field] = match;
+      const groupKey = assessName!;
+      if (!assessmentGroups.has(groupKey)) assessmentGroups.set(groupKey, []);
+      const items = assessmentGroups.get(groupKey)!;
+      const i = Number(idx);
+      while (items.length <= i) items.push({});
+      items[i]![field!] = data[key]!;
+    }
+
+    for (const [assessName, criteria] of assessmentGroups) {
+      content.push(subHeading(assessName.replace(/_/g, " ")));
+      if (criteria.length > 0 && criteria[0]!["excellent"]) {
+        content.push(dataTable(
+          ["Criterion", "Excellent (4)", "Good (3)", "Satisfactory (2)", "Unsatisfactory (1)"],
+          criteria.map((c) => [
+            c["criterion"] ?? "",
+            (c["excellent"] ?? "").slice(0, 150),
+            (c["good"] ?? "").slice(0, 150),
+            (c["satisfactory"] ?? "").slice(0, 150),
+            (c["weak"] ?? c["unsatisfactory"] ?? "").slice(0, 150),
+          ]),
+          [15, 22, 22, 22, 19],
+        ));
+      }
+      content.push(emptyPara(100));
+    }
+  }
+
+  // Moderation Notes
+  const moderation = val(data, "moderation_notes");
+  if (moderation) {
+    content.push(sectionHeading("Moderation & Feedback"));
+    content.push(para(moderation));
+  }
+
+  return content;
+}
+
+// ---------------------------------------------------------------------------
+// Teaching Activities builder
+// ---------------------------------------------------------------------------
+
+function buildTeachingActivitiesContent(data: Record<string, string>): Paragraph[] {
+  const content: Paragraph[] = [];
+
+  // Proposal Overview
+  const overview = val(data, "proposal_overview");
+  if (overview) {
+    content.push(sectionHeading("Proposal Overview"));
+    content.push(para(overview));
+    content.push(emptyPara(100));
+  }
+
+  // Rationale
+  const rationale = val(data, "rationale");
+  if (rationale) {
+    content.push(sectionHeading("Rationale"));
+    content.push(para(rationale));
+    content.push(emptyPara(100));
+  }
+
+  // Activity Framework
+  const framework = val(data, "activity_framework");
+  if (framework) {
+    content.push(sectionHeading("Activity Framework"));
+    content.push(para(framework));
+    content.push(emptyPara(100));
+  }
+
+  // Weekly Activities Table — the main section
+  const activities = extractArray(data, "weekly_activities");
+  if (activities.length > 0) {
+    content.push(sectionHeading("Weekly Teaching Activities"));
+    content.push(dataTable(
+      ["Week / Topic / CLO", "Activity & Method", "Expected Evidence", "Tool"],
+      activities.map((a) => [
+        a["week_topic_clo"] ?? "",
+        (a["activity_and_method"] ?? "").slice(0, 250),
+        (a["expected_evidence"] ?? "").slice(0, 150),
+        a["suggested_tool"] ?? "",
+      ]),
+      [22, 38, 25, 15],
+    ));
+    content.push(emptyPara(100));
+  }
+
+  // Assessment Alignment
+  const alignment = val(data, "assessment_alignment");
+  if (alignment) {
+    content.push(sectionHeading("Assessment Alignment"));
+    content.push(para(alignment));
+    content.push(emptyPara(100));
+  }
+
+  // Implementation Plan
+  const implementation = val(data, "implementation_plan");
+  if (implementation) {
+    content.push(sectionHeading("Implementation Plan"));
+    content.push(para(implementation));
+  }
+
+  return content;
+}
+
+// ---------------------------------------------------------------------------
+// JSU (CLO-PLO Analysis) builder
+// ---------------------------------------------------------------------------
+
+function buildJSUContent(data: Record<string, string>): Paragraph[] {
+  const content: Paragraph[] = [];
+
+  // Executive Summary
+  const execSummary = val(data, "executive_summary");
+  if (execSummary) {
+    content.push(sectionHeading("Executive Summary"));
+    content.push(para(execSummary));
+    content.push(emptyPara(100));
+  }
+
+  // CLO-PLO Mapping
+  const cloPlo = extractArray(data, "clo_plo_mapping");
+  if (cloPlo.length > 0) {
+    content.push(sectionHeading("CLO-PLO Mapping"));
+    content.push(dataTable(
+      ["CLO", "Outcome Statement", "Bloom", "PLO"],
+      cloPlo.map((c) => [
+        c["clo"] ?? c["CLO"] ?? "",
+        c["outcome_statement"] ?? c["statement"] ?? "",
+        c["bloom_code"] ?? c["bloom"] ?? "",
+        c["plo"] ?? c["PLO"] ?? "",
+      ]),
+      [8, 52, 15, 25],
+    ));
+    content.push(emptyPara(100));
+  }
+
+  // Assessment Framework
+  const framework = extractArray(data, "assessment_framework");
+  if (framework.length > 0) {
+    content.push(sectionHeading("Assessment Framework"));
+    const fHeaders = Object.keys(framework[0]!).map((h) => h.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
+    content.push(dataTable(fHeaders, framework.map((f) => Object.values(f))));
+    content.push(emptyPara(100));
+  }
+
+  // Weighted Mark Matrix
+  const wmComponents = extractArray(data, "weighted_mark_matrix_components");
+  if (wmComponents.length > 0) {
+    content.push(sectionHeading("Weighted Mark Matrix"));
+
+    // Build CLO columns dynamically
+    const cloColumns = new Set<string>();
+    for (const comp of wmComponents) {
+      for (const key of Object.keys(comp)) {
+        if (key.startsWith("weighted_marks_") || key.startsWith("clo_marks_")) {
+          cloColumns.add(key.replace(/^(weighted_marks_|clo_marks_)/, ""));
+        }
+      }
+    }
+    const clos = [...cloColumns].sort();
+    content.push(dataTable(
+      ["Component", "Weight (%)", "Raw Basis", ...clos.map((c) => `${c} Marks`), "Total"],
+      wmComponents.map((c) => [
+        `${c["code"] ?? ""} ${c["name"] ?? ""}`,
+        c["weight"] ?? "",
+        c["raw_basis"] ?? "",
+        ...clos.map((clo) => c[`weighted_marks_${clo}`] ?? c[`clo_marks_${clo}`] ?? ""),
+        c["total_weighted"] ?? "",
+      ]),
+    ));
+
+    // Column totals
+    const totals: Record<string, string> = {};
+    for (const clo of clos) {
+      totals[clo] = val(data, `weighted_mark_matrix_column_totals_${clo}_weighted_marks`,
+        val(data, `weighted_mark_matrix_column_totals_${clo}_percentage`, ""));
+    }
+    content.push(emptyPara(40));
+    content.push(richPara([
+      run("Column totals: ", { bold: true, size: SIZE.small }),
+      run(clos.map((c) => `${c}: ${totals[c] ?? "—"}%`).join("  |  "), { size: SIZE.small }),
+    ]));
+    content.push(emptyPara(100));
+  }
+
+  // Coverage Analysis
+  const coverage = val(data, "coverage_analysis");
+  if (coverage) {
+    content.push(sectionHeading("Coverage Analysis"));
+    content.push(para(coverage));
+    content.push(emptyPara(100));
+  }
+
+  // Item-Level Mapping
+  const items = extractArray(data, "item_level_mapping");
+  if (items.length > 0) {
+    content.push(sectionHeading("Item-Level Mapping"));
+    content.push(para(
+      `${items.length} assessment items mapped to CLOs and PLOs.`,
+      { size: SIZE.small, color: COLOR.muted, spacingAfter: 120 },
+    ));
+    content.push(dataTable(
+      ["Item Code", "Description", "Topic", "CLO", "PLO", "Raw Marks", "Weighted"],
+      items.map((item) => [
+        item["item_code"] ?? "",
+        (item["description"] ?? "").slice(0, 120),
+        (item["topic_coverage"] ?? "").slice(0, 80),
+        item["primary_clo"] ?? "",
+        item["plo"] ?? "",
+        item["raw_marks"] ?? "",
+        item["weighted_marks"] ?? "",
+      ]),
+      [9, 25, 20, 8, 8, 10, 10],
+    ));
+    content.push(emptyPara(100));
+  }
+
+  // Conclusion
+  const conclusion = val(data, "conclusion");
+  if (conclusion) {
+    content.push(sectionHeading("Conclusion"));
+    content.push(para(conclusion));
+  }
+
+  return content;
+}
+
+// ---------------------------------------------------------------------------
+// Textbook builder
+// ---------------------------------------------------------------------------
+
+function buildTextbookContent(data: Record<string, string>): Paragraph[] {
+  const content: Paragraph[] = [];
+
+  // Overview
+  const overview = val(data, "overview");
+  if (overview) {
+    content.push(sectionHeading("Textbook Overview"));
+    content.push(para(overview));
+    content.push(emptyPara(100));
+  }
+
+  // Chapters — render each as a structured section
+  const chapterPrefixes = new Set<string>();
+  for (const key of Object.keys(data)) {
+    const match = key.match(/^chapters_(\d+)_/);
+    if (match) chapterPrefixes.add(match[1]!);
+  }
+  const sortedChapters = [...chapterPrefixes].sort((a, b) => Number(a) - Number(b));
+
+  if (sortedChapters.length > 0) {
+    content.push(sectionHeading("Chapter Outline"));
+
+    for (const idx of sortedChapters) {
+      const prefix = `chapters_${idx}`;
+      const title = val(data, `${prefix}_title`, `Chapter ${Number(idx) + 1}`);
+      const summary = val(data, `${prefix}_chapter_summary`);
+
+      content.push(subHeading(`Chapter ${Number(idx) + 1}: ${title}`));
+
+      // CLOs addressed
+      const cloKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_clos_addressed_`));
+      if (cloKeys.length > 0) {
+        const clos = cloKeys.map((k) => data[k]!).join(", ");
+        content.push(richPara([run("CLOs Addressed: ", { bold: true, size: SIZE.small }), run(clos, { size: SIZE.small, color: COLOR.secondary })]));
+      }
+
+      // Learning Objectives
+      const objKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_learning_objectives_`)).sort();
+      if (objKeys.length > 0) {
+        content.push(richPara([run("Learning Objectives:", { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
+        content.push(dataTable(
+          ["#", "Objective"],
+          objKeys.map((k, i) => [`LO${i + 1}`, data[k]!]),
+          [8, 92],
+        ));
+      }
+
+      // Key Topics
+      const topicKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_key_topics_`)).sort();
+      if (topicKeys.length > 0) {
+        content.push(emptyPara(40));
+        content.push(richPara([
+          run("Key Topics: ", { bold: true, size: SIZE.small }),
+          run(topicKeys.map((k) => data[k]).join("  •  "), { size: SIZE.small }),
+        ]));
+      }
+
+      // Chapter Summary
+      if (summary) {
+        content.push(emptyPara(40));
+        content.push(richPara([run("Summary: ", { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
+        content.push(para(summary, { size: SIZE.small }));
+      }
+
+      // References
+      const refKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_recommended_references_`)).sort();
+      if (refKeys.length > 0) {
+        content.push(emptyPara(40));
+        content.push(richPara([run("Recommended References:", { bold: true, size: SIZE.small, color: COLOR.secondary })], { spacingAfter: 40 }));
+        for (const k of refKeys) {
+          content.push(para(`• ${data[k]}`, { size: SIZE.caption, color: COLOR.muted }));
+        }
+      }
+
+      content.push(emptyPara(120));
+    }
+  }
+
+  return content;
+}
+
+// ---------------------------------------------------------------------------
+// Fallback generic builder (for any unrecognized doc type)
+// ---------------------------------------------------------------------------
+
+function buildGenericContent(data: Record<string, string>): Paragraph[] {
+  const content: Paragraph[] = [];
   const groups = new Map<string, Array<[string, string]>>();
   for (const [key, value] of Object.entries(data)) {
     const parts = key.split("_");
-    // Use first meaningful prefix (skip single-char parts)
     let prefix = parts[0]!;
-    if (parts.length > 1 && !/^\d+$/.test(parts[1]!)) {
-      prefix = `${parts[0]}_${parts[1]}`;
-    }
+    if (parts.length > 1 && !/^\d+$/.test(parts[1]!)) prefix = `${parts[0]}_${parts[1]}`;
     if (!groups.has(prefix)) groups.set(prefix, []);
     groups.get(prefix)!.push([key, value]);
   }
@@ -745,30 +1173,18 @@ function buildGenericContent(data: Record<string, string>): Paragraph[] {
   for (const [prefix, entries] of groups) {
     const title = prefix.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     content.push(sectionHeading(title));
-
-    // Check if array-like
     const arrayItems = extractArray(data, prefix);
     if (arrayItems.length > 2) {
       const headers = [...new Set(arrayItems.flatMap((item) => Object.keys(item)))].slice(0, 8);
-      const rows = arrayItems.map((item) => headers.map((h) => (item[h] ?? "").slice(0, 150)));
-      content.push(dataTable(headers.map((h) => h.replace(/_/g, " ")), rows));
+      content.push(dataTable(headers.map((h) => h.replace(/_/g, " ")), arrayItems.map((item) => headers.map((h) => (item[h] ?? "").slice(0, 150)))));
     } else {
       for (const [key, value] of entries) {
         const label = key.replace(`${prefix}_`, "").replace(/_/g, " ");
-        if (value.length > 300) {
-          content.push(richPara([run(label, { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
-          content.push(para(value, { size: SIZE.small }));
-        } else {
-          content.push(richPara([
-            run(`${label}: `, { bold: true, size: SIZE.small }),
-            run(value, { size: SIZE.small }),
-          ]));
-        }
+        content.push(richPara([run(`${label}: `, { bold: true, size: SIZE.small }), run(value.slice(0, 300), { size: SIZE.small })]));
       }
     }
     content.push(emptyPara(100));
   }
-
   return content;
 }
 
@@ -859,6 +1275,21 @@ export async function buildDocx(options: BuildDocxOptions): Promise<Buffer> {
       break;
     case "cqi":
       docContent = buildCQIContent(data, triggers);
+      break;
+    case "lesson_plan":
+      docContent = buildLessonPlanContent(data);
+      break;
+    case "cap":
+      docContent = buildCAPContent(data);
+      break;
+    case "teaching_activities":
+      docContent = buildTeachingActivitiesContent(data);
+      break;
+    case "jsu":
+      docContent = buildJSUContent(data);
+      break;
+    case "textbook":
+      docContent = buildTextbookContent(data);
       break;
     default:
       docContent = buildGenericContent(data);
