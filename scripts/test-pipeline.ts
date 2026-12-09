@@ -46,10 +46,8 @@ async function llmCall(system: string, user: string): Promise<string> {
         { role: "system", content: system },
         { role: "user", content: user },
       ],
-      max_tokens: 16000,
+      max_tokens: 65536,
       temperature: 0.3,
-      // Suppress reasoning for DeepSeek models to avoid consuming all tokens on thinking
-      ...(MODEL.includes("deepseek") ? { reasoning: { effort: "none" } } : {}),
     }),
   });
 

@@ -140,7 +140,7 @@ export class HermesManager {
             { role: "user", content: user },
           ],
           temperature: 0.3,
-          max_tokens: 8192,
+          max_tokens: 65536,
         }),
       });
 
