@@ -1,133 +1,97 @@
 import type { Metadata } from "next";
-import { ActionForm } from "@/components/app/action-form";
-import { InviteForm } from "@/components/settings/invite-form";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { changeMemberRole, removeMember, resetMemberMfa, revokeInvitation } from "@/lib/actions/members";
-import { requireMembership, requireUser } from "@/lib/auth/dal";
-import { can, canAssignRole, ROLE_LABELS, ROLES } from "@/lib/rbac/roles";
+import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
-import { mailEnabled } from "@/lib/mail/transport";
+import { createTenantConfig, getTenantConfig } from "@/lib/tenant/config";
+import { getMonthlyGenerationCount } from "@/lib/tenant/events";
+import { TIER_LIMITS } from "@/lib/tenant/types";
+import { Card } from "@/components/m3/card";
+import { Button } from "@/components/m3/button";
 
-export const metadata: Metadata = { title: "Members" };
-const dateFmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
+export const metadata: Metadata = { title: "Settings" };
 
-export default async function MembersPage() {
-  const user = await requireUser();
+export default async function SettingsOverviewPage() {
   const membership = await requireMembership();
-  const manage = can(membership.role, "members.manage");
   const supabase = await createClient();
 
-  const [{ data: members }, { data: invitations }] = await Promise.all([
-    supabase.from("memberships").select("id, role, user_id, created_at").eq("institution_id", membership.institutionId).order("created_at"),
-    manage
-      ? supabase
-          .from("invitations")
-          .select("id, email, role, expires_at")
-          .eq("institution_id", membership.institutionId)
-          .is("accepted_at", null)
-          .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] as { id: string; email: string; role: string; expires_at: string }[] }),
+  let config = await getTenantConfig(supabase, membership.institutionId);
+  if (!config) {
+    config = await createTenantConfig(supabase, membership.institutionId);
+  }
+
+  const [monthlyCount, { count: memberCount }] = await Promise.all([
+    getMonthlyGenerationCount(supabase, membership.institutionId),
+    supabase.from("memberships").select("id", { count: "exact", head: true }).eq("institution_id", membership.institutionId),
   ]);
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, full_name, email")
-    .in("id", (members ?? []).map((m) => m.user_id));
-  const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
-  const assignable = ROLES.filter((r) => canAssignRole(membership.role, r));
+
+  const tier = config.tier;
+  const limits = TIER_LIMITS[tier];
+  const isUnlimited = limits.maxGenerations === -1;
 
   return (
-    <div className="grid gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Members</CardTitle>
-          <CardDescription>{membership.institutionName}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ul className="divide-y">
-            {(members ?? []).map((m) => {
-              const profile = profileById.get(m.user_id);
-              const editable = manage && m.user_id !== user.id && (m.role !== "owner" || membership.role === "owner");
-              return (
-                <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="font-medium">
-                      {profile?.full_name ?? profile?.email ?? "Member"}
-                      {m.user_id === user.id && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {profile?.email} · joined {dateFmt.format(new Date(m.created_at))}
-                    </p>
-                  </div>
-                  {editable ? (
-                    <div className="flex flex-wrap items-start gap-2">
-                      <ActionForm action={changeMemberRole} submitLabel="Update role" size="sm" variant="outline" resetOnSuccess={false} className="flex items-start">
-                        <input type="hidden" name="membershipId" value={m.id} />
-                        <label className="sr-only" htmlFor={`role-${m.id}`}>Role for {profile?.email}</label>
-                        <select id={`role-${m.id}`} name="role" defaultValue={m.role} className="h-7 rounded-lg border bg-background px-2 text-sm">
-                          {assignable.map((r) => (
-                            <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                          ))}
-                        </select>
-                      </ActionForm>
-                      <ActionForm action={removeMember} submitLabel="Remove" size="sm" variant="ghost" pendingLabel="Removing…">
-                        <input type="hidden" name="membershipId" value={m.id} />
-                      </ActionForm>
-                      <details className="text-sm">
-                        <summary className="cursor-pointer text-muted-foreground">Reset 2FA</summary>
-                        <ActionForm
-                          action={resetMemberMfa}
-                          submitLabel="Reset two-factor"
-                          size="sm"
-                          variant="outline"
-                          confirmMessage="I have verified this person's identity outside COPPA.ai."
-                          className="mt-2"
-                        >
-                          <input type="hidden" name="membershipId" value={m.id} />
-                        </ActionForm>
-                      </details>
-                    </div>
-                  ) : (
-                    <Badge variant="secondary">{ROLE_LABELS[m.role]}</Badge>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </CardContent>
+    <div className="grid gap-6 max-w-2xl">
+      <div>
+        <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">
+          {membership.institutionName}
+        </h1>
+        <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)] font-mono">
+          {membership.institutionId}
+        </p>
+      </div>
+
+      <Card variant="filled" className="p-6 grid gap-4">
+        <div className="flex items-center justify-between">
+          <p className="text-[16px] font-medium text-[var(--md-sys-color-on-surface)]">Plan</p>
+          <span className="inline-flex h-7 items-center gap-1 rounded-[8px] px-3 text-[12px] font-medium capitalize"
+            style={{
+              backgroundColor: tier === "pro" ? "var(--md-score-excellent-container)" : tier === "basic" ? "var(--md-sys-color-secondary-container)" : "var(--md-sys-color-surface-container-highest)",
+              color: tier === "pro" ? "var(--md-score-excellent-on)" : tier === "basic" ? "var(--md-sys-color-on-secondary-container)" : "var(--md-sys-color-on-surface-variant)",
+            }}
+          >
+            {tier}
+          </span>
+        </div>
+
+        <div className="grid gap-1.5">
+          <div className="flex justify-between text-[14px] text-[var(--md-sys-color-on-surface)]">
+            <span>Generations this month</span>
+            <span className="tabular-nums">
+              {monthlyCount}{!isUnlimited ? ` / ${limits.maxGenerations}` : ""}
+            </span>
+          </div>
+          {!isUnlimited && (
+            <div
+              role="meter"
+              aria-label="Monthly generation usage"
+              aria-valuenow={monthlyCount}
+              aria-valuemin={0}
+              aria-valuemax={limits.maxGenerations}
+              className="h-2 w-full overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)]"
+            >
+              <div
+                aria-hidden
+                className="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all"
+                style={{
+                  width: `${Math.min(100, (monthlyCount / limits.maxGenerations) * 100)}%`,
+                }}
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-between text-[14px] text-[var(--md-sys-color-on-surface)]">
+          <span>Members</span>
+          <span className="tabular-nums">{memberCount ?? 0}</span>
+        </div>
       </Card>
 
-      {manage && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Invite a colleague</CardTitle>
-            <CardDescription>
-              Creates a secure, single-use link for that email address. Send it through your usual channel; the person signs in or
-              signs up with the same email to join.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            <InviteForm assignableRoles={assignable} mailEnabled={mailEnabled()} />
-            {invitations && invitations.length > 0 && (
-              <div className="grid gap-2">
-                <h3 className="text-sm font-semibold">Pending invitations</h3>
-                <ul className="divide-y rounded-xl border">
-                  {invitations.map((inv) => (
-                    <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                      <span>
-                        {inv.email} · {ROLE_LABELS[inv.role as keyof typeof ROLE_LABELS] ?? inv.role} · expires {dateFmt.format(new Date(inv.expires_at))}
-                      </span>
-                      <ActionForm action={revokeInvitation} submitLabel="Revoke" size="xs" variant="ghost" pendingLabel="Revoking…">
-                        <input type="hidden" name="id" value={inv.id} />
-                      </ActionForm>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <div className="flex gap-3">
+        <Button variant="outlined" href="/workspace/settings/subscription">
+          Manage subscription
+        </Button>
+        <Button variant="tonal" href="/workspace/settings/members">
+          Manage members
+        </Button>
+      </div>
     </div>
   );
 }
