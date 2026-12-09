@@ -37,8 +37,6 @@
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
     "bullmq": "^6.7.10",
-    "chart.js": "^4.6.3",
-    "chartjs-node-canvas": "^5.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
@@ -91,9 +89,17 @@
   },
   "packageManager": "pnpm@12.25.1",
   "pnpm": {
-    "onlyBuiltDependencies": ["canvas", "esbuild", "@esbuild/*"]
+    "onlyBuiltDependencies": [
+      "canvas",
+      "esbuild",
+      "@esbuild/*"
+    ]
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "optionalDependencies": {
+    "chartjs-node-canvas": "^5.0.0",
+    "chart.js": "^4.6.3"
   }
 }
