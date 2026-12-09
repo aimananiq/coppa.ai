@@ -10,11 +10,11 @@ export function buildCsp(nonce: string, opts: { dev: boolean; supabaseUrl?: stri
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${opts.dev ? " 'unsafe-eval'" : ""}`,
     // Inline <style> elements need the nonce (dev tooling injects un-nonced styles, so dev allows inline).
-    `style-src 'self' ${opts.dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
+    `style-src 'self' https://fonts.googleapis.com ${opts.dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
     // style="" attributes (React inline styles, editor, UI primitives) cannot carry nonces.
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    "font-src 'self'",
+    "font-src 'self' https://fonts.gstatic.com",
     `connect-src ${connect.join(" ")}`,
     "object-src 'none'",
     "base-uri 'self'",
