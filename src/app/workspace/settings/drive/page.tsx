@@ -1,13 +1,13 @@
 import "server-only";
 
 import type { Metadata } from "next";
-import { HardDrive } from "lucide-react";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { createTenantConfig, getTenantConfig } from "@/lib/tenant/config";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/m3/card";
+import { Icon } from "@/components/m3/icon";
+import { Button } from "@/components/m3/button";
+import { StatusChip } from "@/components/m3/status-chip";
 import { DriveDisconnect } from "@/components/app/drive-disconnect";
 
 export const metadata: Metadata = { title: "Google Drive settings" };
@@ -39,93 +39,95 @@ export default async function DriveSettingsPage({
   const isConnected = config.googleDriveConnected;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 max-w-2xl">
+      <div>
+        <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">Google Drive</h1>
+        <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">
+          Connect Google Drive to have generated documents delivered directly to a dedicated
+          folder in your institution&apos;s Drive account.
+        </p>
+      </div>
+
       {params.success === "1" && (
-        <Alert>
-          <AlertTitle>Google Drive connected</AlertTitle>
-          <AlertDescription>
-            Your Google Drive has been connected. Generated documents will be delivered to the
-            &ldquo;Coursefile.ai&rdquo; folder in your Drive.
-          </AlertDescription>
-        </Alert>
+        <Card variant="outlined" className="p-4 flex items-start gap-3" style={{ borderColor: "var(--md-score-excellent-container)", backgroundColor: "color-mix(in srgb, var(--md-score-excellent-container) 20%, transparent)" }}>
+          <Icon name="check_circle" size={20} className="shrink-0 mt-0.5" />
+          <div>
+            <p className="text-[16px] font-medium" style={{ color: "var(--md-score-excellent-on)" }}>Google Drive connected</p>
+            <p className="text-[14px]" style={{ color: "var(--md-score-excellent-on)" }}>
+              Your Google Drive has been connected. Generated documents will be delivered to the
+              &ldquo;Coursefile.ai&rdquo; folder in your Drive.
+            </p>
+          </div>
+        </Card>
       )}
 
       {params.error && (
-        <Alert variant="destructive">
-          <AlertTitle>Connection failed</AlertTitle>
-          <AlertDescription>
-            Could not connect Google Drive: {decodeURIComponent(params.error)}. Please try again.
-          </AlertDescription>
-        </Alert>
+        <Card variant="outlined" className="p-4 flex items-start gap-3" style={{ borderColor: "var(--md-sys-color-error)", backgroundColor: "color-mix(in srgb, var(--md-sys-color-error-container) 20%, transparent)" }}>
+          <Icon name="error" size={20} className="shrink-0 mt-0.5 text-[var(--md-sys-color-on-error-container)]" aria-hidden />
+          <div>
+            <p className="text-[16px] font-medium text-[var(--md-sys-color-on-error-container)]">Connection failed</p>
+            <p className="text-[14px] text-[var(--md-sys-color-on-error-container)]">
+              Could not connect Google Drive: {decodeURIComponent(params.error)}. Please try again.
+            </p>
+          </div>
+        </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <HardDrive className="size-4" aria-hidden />
-            Google Drive integration
-          </CardTitle>
-          <CardDescription>
-            Connect Google Drive to have generated documents delivered directly to a dedicated
-            folder in your institution&apos;s Drive account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden
-              className={[
-                "inline-block size-2.5 rounded-full",
-                isConnected ? "bg-green-500" : "bg-muted-foreground/40",
-              ].join(" ")}
-            />
-            <span className="text-sm font-medium">
-              {isConnected ? "Connected" : "Not connected"}
-            </span>
-            <span className="sr-only">
-              Google Drive status: {isConnected ? "connected" : "not connected"}
-            </span>
-          </div>
+      <Card variant="outlined" className="p-6 grid gap-4">
+        <div className="flex items-center gap-2">
+          <Icon name="storage" size={20} className="text-[var(--md-sys-color-on-surface-variant)]" aria-hidden />
+          <h2 className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">Google Drive integration</h2>
+        </div>
 
-          {isConnected && (
-            <>
-              <dl className="grid gap-1.5 text-sm">
-                {config.googleDriveFolderId && (
-                  <div className="flex gap-2">
-                    <dt className="text-muted-foreground">Folder ID</dt>
-                    <dd>
-                      <code className="text-xs">{config.googleDriveFolderId}</code>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-              <DriveDisconnect />
-            </>
+        <div className="flex items-center gap-3">
+          {isConnected ? (
+            <StatusChip variant="connected" />
+          ) : (
+            <StatusChip variant="not-configured" />
           )}
+          <span className="sr-only">
+            Google Drive status: {isConnected ? "connected" : "not connected"}
+          </span>
+        </div>
 
-          {!isConnected && authUrl && (
-            <div className="grid gap-2">
-              <p className="text-sm text-muted-foreground">
-                Authorise COPPA.ai to create and write files in your Google Drive. A
-                &ldquo;Coursefile.ai&rdquo; folder will be created automatically.
-              </p>
-              <div>
-                <a href={authUrl} className={buttonVariants()}>
-                  Connect Google Drive
-                </a>
-              </div>
-            </div>
-          )}
+        {isConnected && (
+          <>
+            <dl className="grid gap-1.5">
+              {config.googleDriveFolderId && (
+                <div className="flex gap-2 text-[14px]">
+                  <dt className="text-[var(--md-sys-color-on-surface-variant)]">Folder ID</dt>
+                  <dd>
+                    <code className="text-[12px] text-[var(--md-sys-color-on-surface)]">{config.googleDriveFolderId}</code>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <DriveDisconnect />
+          </>
+        )}
 
-          {!isConnected && !authUrl && (
-            <p className="text-sm text-muted-foreground">
-              Google OAuth is not configured on this server. Set{" "}
-              <code className="text-xs">GOOGLE_CLIENT_ID</code>,{" "}
-              <code className="text-xs">GOOGLE_CLIENT_SECRET</code> and{" "}
-              <code className="text-xs">GOOGLE_REDIRECT_URI</code> to enable Drive integration.
+        {!isConnected && authUrl && (
+          <div className="grid gap-2">
+            <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+              Authorise COPPA.ai to create and write files in your Google Drive. A
+              &ldquo;Coursefile.ai&rdquo; folder will be created automatically.
             </p>
-          )}
-        </CardContent>
+            <div>
+              <Button variant="filled" href={authUrl}>
+                Connect Google Drive
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {!isConnected && !authUrl && (
+          <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+            Google OAuth is not configured on this server. Set{" "}
+            <code className="text-[12px]">GOOGLE_CLIENT_ID</code>,{" "}
+            <code className="text-[12px]">GOOGLE_CLIENT_SECRET</code> and{" "}
+            <code className="text-[12px]">GOOGLE_REDIRECT_URI</code> to enable Drive integration.
+          </p>
+        )}
       </Card>
     </div>
   );

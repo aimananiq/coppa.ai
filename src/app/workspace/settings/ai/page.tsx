@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
-import { KeyRound } from "lucide-react";
 import { ActionForm } from "@/components/app/action-form";
 import { ModelOptions } from "@/components/ai/model-options";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Card } from "@/components/m3/card";
+import { Icon } from "@/components/m3/icon";
+import { StatusChip } from "@/components/m3/status-chip";
 import { refreshAiModels, removeAiKey, saveAiKey, saveAiPreferences } from "@/lib/actions/ai-settings";
 import { loadAiConfig } from "@/lib/ai/config.server";
 import { toModelChoices } from "@/lib/ai/model-choices";
@@ -17,7 +14,7 @@ import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "AI settings" };
-const selectClass = "h-8 w-full rounded-lg border bg-background px-2 text-sm";
+const selectClass = "h-10 w-full rounded-sm border border-[var(--md-sys-color-outline)] bg-transparent px-3 text-[16px] text-[var(--md-sys-color-on-surface)] focus:outline-[var(--md-sys-color-primary)]";
 
 export default async function AiSettingsPage() {
   const membership = await requireMembership();
@@ -28,191 +25,211 @@ export default async function AiSettingsPage() {
   const connectedCount = config.connections.filter((c) => c.apiKey).length;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 max-w-3xl">
+      <div>
+        <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">AI providers</h1>
+        <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">
+          Connect one or more providers. Every chat model each key can use appears in the Model menu of every chat and of
+          Draft with AI. Keys are checked with the provider, encrypted before storage and never shown again — only the
+          last four characters. Usage is billed to each provider account.
+        </p>
+      </div>
+
       {config.connections.some((c) => c.problem) && (
-        <Alert>
-          <AlertTitle>An API key needs attention</AlertTitle>
-          <AlertDescription>
-            {config.connections
-              .filter((c) => c.problem)
-              .map((c) => `${PROVIDERS[c.provider].label}: ${c.problem}`)
-              .join(" ")}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <KeyRound className="size-4" aria-hidden /> AI providers
-          </CardTitle>
-          <CardDescription>
-            Connect one or more providers. Every chat model each key can use appears in the Model menu of every chat and of
-            Draft with AI. Keys are checked with the provider, encrypted before storage and never shown again — only the
-            last four characters. Usage is billed to each provider account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3">
-          <p className="text-sm" data-testid="ai-connected-count">
-            {connectedCount === 0 ? "No provider connected — agents are unavailable." : `${connectedCount} provider(s) connected · ${config.models.length} models available.`}
-          </p>
-          {manage && !encryptionReady && (
-            <p role="alert" className="text-sm text-destructive">
-              The server encryption key (COPPA_ENCRYPTION_KEY) is missing. Run <code>pnpm setup:local</code> and restart.
+        <Card variant="outlined" className="p-4 flex items-start gap-3" style={{ borderColor: "var(--md-sys-color-error)", backgroundColor: "color-mix(in srgb, var(--md-sys-color-error-container) 30%, transparent)" }}>
+          <Icon name="warning" size={20} className="shrink-0 mt-0.5 text-[var(--md-sys-color-on-error-container)]" />
+          <div>
+            <p className="text-[16px] font-medium text-[var(--md-sys-color-on-error-container)]">An API key needs attention</p>
+            <p className="text-[14px] text-[var(--md-sys-color-on-error-container)]">
+              {config.connections
+                .filter((c) => c.problem)
+                .map((c) => `${PROVIDERS[c.provider].label}: ${c.problem}`)
+                .join(" ")}
             </p>
-          )}
-          <ul className="grid gap-3">
-            {PROVIDER_IDS.map((id) => {
-              const def = PROVIDERS[id];
-              const conn = config.connections.find((c) => c.provider === id);
-              const stored = conn?.source === "institution";
-              return (
-                <li key={id} className="rounded-xl border p-4" aria-label={def.label}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{def.label}</span>
-                    <span className="text-sm text-muted-foreground" data-testid={`ai-status-${id}`}>
-                      {stored && conn?.apiKey && (
-                        <>
-                          Connected <Badge>•••• {conn.keyLast4}</Badge> · {conn.models.length} models
-                        </>
-                      )}
-                      {stored && !conn?.apiKey && <>Key cannot be decrypted — enter it again</>}
-                      {conn?.source === "environment" && <>Using the server&apos;s key (ANTHROPIC_API_KEY) · {conn.models.length} models</>}
-                      {!conn && <>Not connected</>}
-                    </span>
-                  </div>
-                  {manage ? (
-                    <div className="mt-3 grid gap-2">
-                      <ActionForm
-                        action={saveAiKey}
-                        submitLabel={stored ? "Replace key" : "Save key & load models"}
-                        pendingLabel={`Checking with ${def.label}…`}
-                        ariaLabel={`${def.label} API key`}
-                        size="sm"
-                      >
-                        <input type="hidden" name="provider" value={id} />
-                        <div className="grid gap-1.5">
-                          <Label htmlFor={`ai-key-${id}`}>{def.label} API key</Label>
-                          <Input
-                            id={`ai-key-${id}`}
-                            name="apiKey"
-                            type="password"
-                            autoComplete="off"
-                            spellCheck={false}
-                            placeholder={def.keyPlaceholder}
-                            required
-                          />
-                          <p className="text-xs text-muted-foreground">Create one at {def.consoleUrl}.</p>
-                        </div>
-                      </ActionForm>
-                      {stored && (
-                        <div className="flex flex-wrap gap-2">
-                          {conn?.apiKey && (
-                            <ActionForm action={refreshAiModels} submitLabel="Refresh model list" variant="outline" size="sm" pendingLabel="Loading…" ariaLabel={`Refresh ${def.label} models`}>
-                              <input type="hidden" name="provider" value={id} />
-                            </ActionForm>
-                          )}
-                          <ActionForm
-                            action={removeAiKey}
-                            submitLabel="Remove key"
-                            variant="ghost"
-                            size="sm"
-                            confirmMessage={`${def.label} models will disappear from every chat.`}
-                            ariaLabel={`Remove ${def.label} key`}
-                          >
-                            <input type="hidden" name="provider" value={id} />
-                          </ActionForm>
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-          {!manage && <p className="text-sm text-muted-foreground">Only owners and administrators can change API keys.</p>}
-        </CardContent>
-      </Card>
-
-      {config.models.length > 0 && manage && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Defaults</CardTitle>
-            <CardDescription>Used for new conversations and drafts. A different model can be chosen in each chat.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ActionForm action={saveAiPreferences} submitLabel="Save defaults" resetOnSuccess={false} ariaLabel="AI defaults">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="ai-default-model">Default model</Label>
-                  <select id="ai-default-model" name="defaultModel" defaultValue={config.defaultModel ?? undefined} className={selectClass}>
-                    <ModelOptions models={toModelChoices(config.models)} />
-                  </select>
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="ai-effort">Effort (Claude models that support it)</Label>
-                  <select id="ai-effort" name="effort" defaultValue={config.effort ?? "medium"} className={selectClass}>
-                    {EFFORT_LEVELS.map((e) => (
-                      <option key={e} value={e}>
-                        {e}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <label className="flex items-start gap-2 text-sm sm:col-span-2">
-                  <input type="checkbox" name="memberModelChoice" defaultChecked={config.memberModelChoice} className="mt-1" />
-                  <span>
-                    Members can choose any model in each chat
-                    <span className="block text-xs text-muted-foreground">
-                      Turn off to control cost: lecturers and other members then use the institution default; owners and admins can still choose.
-                    </span>
-                  </span>
-                </label>
-              </div>
-            </ActionForm>
-          </CardContent>
+          </div>
         </Card>
       )}
 
-      <section aria-labelledby="models-heading" className="grid gap-2">
-        <h2 id="models-heading" className="font-semibold">
-          Available models <span className="text-sm font-normal text-muted-foreground">({config.models.length})</span>
+      <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]" data-testid="ai-connected-count">
+        {connectedCount === 0 ? "No provider connected — agents are unavailable." : `${connectedCount} provider(s) connected · ${config.models.length} models available.`}
+      </p>
+
+      {manage && !encryptionReady && (
+        <p role="alert" className="text-[14px] text-[var(--md-sys-color-error)]">
+          The server encryption key (COPPA_ENCRYPTION_KEY) is missing. Run <code>pnpm setup:local</code> and restart.
+        </p>
+      )}
+
+      <ul className="grid gap-3">
+        {PROVIDER_IDS.map((id) => {
+          const def = PROVIDERS[id];
+          const conn = config.connections.find((c) => c.provider === id);
+          const stored = conn?.source === "institution";
+          return (
+            <li key={id}>
+              <Card variant="outlined" className="p-4 grid gap-3" aria-label={def.label}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[16px] font-medium text-[var(--md-sys-color-on-surface)]">{def.label}</span>
+                  <span data-testid={`ai-status-${id}`}>
+                    {stored && conn?.apiKey && (
+                      <StatusChip variant="connected" />
+                    )}
+                    {stored && !conn?.apiKey && <StatusChip variant="needs-attention" />}
+                    {conn?.source === "environment" && <StatusChip variant="connected" />}
+                    {!conn && <StatusChip variant="not-configured" />}
+                  </span>
+                  {stored && conn?.apiKey && (
+                    <span className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+                      •••• {conn.keyLast4} · {conn.models.length} models
+                    </span>
+                  )}
+                  {conn?.source === "environment" && (
+                    <span className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+                      Using the server&apos;s key (ANTHROPIC_API_KEY) · {conn.models.length} models
+                    </span>
+                  )}
+                </div>
+                {manage ? (
+                  <div className="grid gap-2">
+                    <ActionForm
+                      action={saveAiKey}
+                      submitLabel={stored ? "Replace key" : "Save key & load models"}
+                      pendingLabel={`Checking with ${def.label}…`}
+                      ariaLabel={`${def.label} API key`}
+                      size="sm"
+                    >
+                      <input type="hidden" name="provider" value={id} />
+                      <div className="grid gap-1.5">
+                        <label htmlFor={`ai-key-${id}`} className="text-[14px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                          <span className="flex items-center gap-1.5">
+                            <Icon name="key" size={18} />
+                            {def.label} API key
+                          </span>
+                        </label>
+                        <input
+                          id={`ai-key-${id}`}
+                          name="apiKey"
+                          type="password"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder={def.keyPlaceholder}
+                          required
+                          className="h-14 rounded-sm border border-[var(--md-sys-color-outline)] bg-transparent px-4 text-[16px] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-[var(--md-sys-color-primary)]"
+                        />
+                        <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)]">Create one at {def.consoleUrl}.</p>
+                      </div>
+                    </ActionForm>
+                    {stored && (
+                      <div className="flex flex-wrap gap-2">
+                        {conn?.apiKey && (
+                          <ActionForm action={refreshAiModels} submitLabel="Refresh model list" variant="outline" size="sm" pendingLabel="Loading…" ariaLabel={`Refresh ${def.label} models`}>
+                            <input type="hidden" name="provider" value={id} />
+                          </ActionForm>
+                        )}
+                        <ActionForm
+                          action={removeAiKey}
+                          submitLabel="Remove key"
+                          variant="ghost"
+                          size="sm"
+                          confirmMessage={`${def.label} models will disappear from every chat.`}
+                          ariaLabel={`Remove ${def.label} key`}
+                        >
+                          <input type="hidden" name="provider" value={id} />
+                        </ActionForm>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+
+      {!manage && (
+        <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">Only owners and administrators can change API keys.</p>
+      )}
+
+      {config.models.length > 0 && manage && (
+        <Card variant="outlined" className="p-6 grid gap-4">
+          <div>
+            <h2 className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">Defaults</h2>
+            <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">Used for new conversations and drafts. A different model can be chosen in each chat.</p>
+          </div>
+          <ActionForm action={saveAiPreferences} submitLabel="Save defaults" resetOnSuccess={false} ariaLabel="AI defaults">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <label htmlFor="ai-default-model" className="text-[14px] font-medium text-[var(--md-sys-color-on-surface-variant)]">Default model</label>
+                <select id="ai-default-model" name="defaultModel" defaultValue={config.defaultModel ?? undefined} className={selectClass}>
+                  <ModelOptions models={toModelChoices(config.models)} />
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <label htmlFor="ai-effort" className="text-[14px] font-medium text-[var(--md-sys-color-on-surface-variant)]">Effort (Claude models that support it)</label>
+                <select id="ai-effort" name="effort" defaultValue={config.effort ?? "medium"} className={selectClass}>
+                  {EFFORT_LEVELS.map((e) => (
+                    <option key={e} value={e}>{e}</option>
+                  ))}
+                </select>
+              </div>
+              <label className="flex items-start gap-2 text-[14px] text-[var(--md-sys-color-on-surface)] sm:col-span-2">
+                <input type="checkbox" name="memberModelChoice" defaultChecked={config.memberModelChoice} className="mt-1" />
+                <span>
+                  Members can choose any model in each chat
+                  <span className="block text-[12px] text-[var(--md-sys-color-on-surface-variant)]">
+                    Turn off to control cost: lecturers and other members then use the institution default; owners and admins can still choose.
+                  </span>
+                </span>
+              </label>
+            </div>
+          </ActionForm>
+        </Card>
+      )}
+
+      <section aria-labelledby="models-heading" className="grid gap-3">
+        <h2 id="models-heading" className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">
+          Available models{" "}
+          <span className="text-[16px] font-normal text-[var(--md-sys-color-on-surface-variant)]">({config.models.length})</span>
         </h2>
         {config.models.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Models appear here, straight from each provider, once a key is saved.</p>
+          <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">Models appear here, straight from each provider, once a key is saved.</p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border bg-card">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]">
+            <table className="w-full text-[14px]">
               <caption className="sr-only">Models available with the connected keys</caption>
-              <thead className="border-b bg-muted/50 text-left text-muted-foreground">
+              <thead className="border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] text-left text-[var(--md-sys-color-on-surface-variant)]">
                 <tr>
-                  <th className="px-4 py-2 font-medium">Provider</th>
-                  <th className="px-4 py-2 font-medium">Model</th>
-                  <th className="px-4 py-2 font-medium">ID</th>
-                  <th className="px-4 py-2 font-medium">Max output</th>
-                  <th className="px-4 py-2 font-medium">Effort levels</th>
-                  <th className="px-4 py-2 font-medium">AI drafting</th>
+                  <th className="px-4 py-3 font-medium">Provider</th>
+                  <th className="px-4 py-3 font-medium">Model</th>
+                  <th className="px-4 py-3 font-medium">ID</th>
+                  <th className="px-4 py-3 font-medium">Max output</th>
+                  <th className="px-4 py-3 font-medium">Effort levels</th>
+                  <th className="px-4 py-3 font-medium">AI drafting</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-[var(--md-sys-color-outline-variant)]">
                 {config.models.map((m) => (
-                  <tr key={m.key}>
-                    <td className="px-4 py-2 text-xs text-muted-foreground">{PROVIDERS[m.provider].label}</td>
-                    <td className="px-4 py-2 font-medium">
+                  <tr key={m.key} className="hover:bg-[var(--md-sys-color-surface-container-high)]">
+                    <td className="px-4 py-3 text-[12px] text-[var(--md-sys-color-on-surface-variant)]">{PROVIDERS[m.provider].label}</td>
+                    <td className="px-4 py-3 font-medium text-[var(--md-sys-color-on-surface)]">
                       {m.displayName}
-                      {m.key === config.defaultModel && <Badge className="ml-2">default</Badge>}
+                      {m.key === config.defaultModel && (
+                        <span className="ml-2 inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]">
+                          default
+                        </span>
+                      )}
                       {m.lifecycle === "deprecated" && (
-                        <Badge variant="outline" className="ml-2">
+                        <span className="ml-2 inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium border border-[var(--md-sys-color-outline)] text-[var(--md-sys-color-on-surface-variant)]">
                           deprecated
-                        </Badge>
+                        </span>
                       )}
                     </td>
-                    <td className="px-4 py-2">
-                      <code className="text-xs">{m.id}</code>
+                    <td className="px-4 py-3">
+                      <code className="text-[12px] text-[var(--md-sys-color-on-surface-variant)]">{m.id}</code>
                     </td>
-                    <td className="px-4 py-2 tabular-nums">{m.maxTokens ? m.maxTokens.toLocaleString("en-GB") : "—"}</td>
-                    <td className="px-4 py-2 text-xs">{m.effortLevels.length ? m.effortLevels.join(", ") : "—"}</td>
-                    <td className="px-4 py-2 text-xs">{m.structuredOutputs ? "Yes" : "No"}</td>
+                    <td className="px-4 py-3 tabular-nums text-[var(--md-sys-color-on-surface)]">{m.maxTokens ? m.maxTokens.toLocaleString("en-GB") : "—"}</td>
+                    <td className="px-4 py-3 text-[12px] text-[var(--md-sys-color-on-surface)]">{m.effortLevels.length ? m.effortLevels.join(", ") : "—"}</td>
+                    <td className="px-4 py-3 text-[12px] text-[var(--md-sys-color-on-surface)]">{m.structuredOutputs ? "Yes" : "No"}</td>
                   </tr>
                 ))}
               </tbody>
