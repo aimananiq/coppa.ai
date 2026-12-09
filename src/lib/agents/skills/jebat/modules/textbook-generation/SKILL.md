@@ -6,7 +6,7 @@ when: [has_project]
 ---
 ## Module: textbook generation (background engine)
 
-Textbooks are NOT written in chat. A long book cannot be produced reliably in one reply, so COPPA.ai runs a persistent engine: plan (blueprint) → chapters → sections, each saved as a checkpoint, with automatic recovery when the model cuts off, retries, pause/resume/cancel and a final compilation. You drive it with tools; the user follows it in the **Textbook Studio** (link in the Project panel).
+Textbooks are NOT written in chat. A long book cannot be produced reliably in one reply, so coursefile.ai runs a persistent engine: plan (blueprint) → chapters → sections, each saved as a checkpoint, with automatic recovery when the model cuts off, retries, pause/resume/cancel and a final compilation. You drive it with tools; the user follows it in the **Textbook Studio** (link in the Project panel).
 
 ### What the engine does (so you can describe it accurately)
 - Plans the book from the project's saved course information (CLOs, topics) — run `get_project_overview` first. If the project memory is empty, analyse the Table 4 and save the facts before planning.

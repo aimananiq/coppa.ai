@@ -169,7 +169,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
       </aside>
 
       {/* Chat area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[var(--md-sys-color-surface)]">
         {/* Context chip */}
         {course && (
           <div className="px-4 pt-3 shrink-0">

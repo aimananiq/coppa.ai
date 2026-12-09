@@ -48,7 +48,7 @@ export function parseSkill(id: AgentId, source: string): AgentSkill {
 }
 
 export function skillsDirectory(): string {
-  return process.env.COPPA_SKILLS_DIR ?? path.join(process.cwd(), "src", "lib", "agents", "skills");
+  return process.env.COURSEFILE_SKILLS_DIR ?? path.join(process.cwd(), "src", "lib", "agents", "skills");
 }
 
 const cache = new Map<AgentId, { mtimeMs: number; skill: AgentSkill }>();
