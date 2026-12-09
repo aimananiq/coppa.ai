@@ -47,7 +47,7 @@ export default async function KnowledgePage({ searchParams }: PageProps<"/worksp
         <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">Knowledge base</h1>
         <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">
           Upload your institution&apos;s official documents (academic regulations, programme handbooks, QA manuals). Agents search
-          them for each request and cite excerpts as [S1], [S2]… Text stays in your COPPA.ai database; only the excerpts
+          them for each request and cite excerpts as [S1], [S2]… Text stays in your coursefile.ai database; only the excerpts
           relevant to a request are sent to the AI provider.
         </p>
       </div>

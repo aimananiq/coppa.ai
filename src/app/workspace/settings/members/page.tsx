@@ -88,7 +88,7 @@ export default async function MembersPage() {
                         submitLabel="Reset two-factor"
                         size="sm"
                         variant="outline"
-                        confirmMessage="I have verified this person's identity outside COPPA.ai."
+                        confirmMessage="I have verified this person's identity outside coursefile.ai."
                         className="mt-2"
                       >
                         <input type="hidden" name="membershipId" value={m.id} />

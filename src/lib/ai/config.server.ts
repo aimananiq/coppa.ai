@@ -177,7 +177,7 @@ export async function loadAiConfig(supabase: SupabaseClient<Database>, instituti
     let apiKey: string | null = null;
     let problem: string | null = null;
     try {
-      if (!keys) throw new SecretBoxError("COPPA_ENCRYPTION_KEY is not set");
+      if (!keys) throw new SecretBoxError("COURSEFILE_ENCRYPTION_KEY is not set");
       const opened = openAny(secret.encrypted_key, secretAad(institutionId, secret.provider), keys);
       apiKey = opened.plaintext;
       if (opened.usedPrevious) log.warn("ai.key_needs_reseal", { institutionId, provider: secret.provider });

@@ -4,7 +4,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
  * AES-256-GCM envelope for institution API keys.
  * Format: v1.<iv b64url (12 B)>.<ciphertext b64url>.<tag b64url (16 B)>; AAD binds the ciphertext to its
  * institution, so a ciphertext copied to another institution's row will not decrypt.
- * Rotation: set the new key in COPPA_ENCRYPTION_KEY and the old one in COPPA_ENCRYPTION_KEY_PREVIOUS;
+ * Rotation: set the new key in COURSEFILE_ENCRYPTION_KEY and the old one in COURSEFILE_ENCRYPTION_KEY_PREVIOUS;
  * `open` accepts either, and `pnpm ai:reseal` re-encrypts everything with the current key.
  */
 export class SecretBoxError extends Error {
@@ -23,14 +23,14 @@ export function secretAad(institutionId: string, provider: string): string {
 }
 
 export function parseMasterKey(value: string | undefined): Buffer {
-  if (!value) throw new SecretBoxError("COPPA_ENCRYPTION_KEY is not set");
+  if (!value) throw new SecretBoxError("COURSEFILE_ENCRYPTION_KEY is not set");
   const key = Buffer.from(value, "base64");
-  if (key.length !== 32) throw new SecretBoxError("COPPA_ENCRYPTION_KEY must be 32 bytes, base64-encoded");
+  if (key.length !== 32) throw new SecretBoxError("COURSEFILE_ENCRYPTION_KEY must be 32 bytes, base64-encoded");
   return key;
 }
 
 /** Current key first, then the previous one (rotation window). */
-export function masterKeys(env: { current?: string; previous?: string } = { current: process.env.COPPA_ENCRYPTION_KEY, previous: process.env.COPPA_ENCRYPTION_KEY_PREVIOUS }): Buffer[] {
+export function masterKeys(env: { current?: string; previous?: string } = { current: process.env.COURSEFILE_ENCRYPTION_KEY, previous: process.env.COURSEFILE_ENCRYPTION_KEY_PREVIOUS }): Buffer[] {
   const keys = [parseMasterKey(env.current)];
   if (env.previous) keys.push(parseMasterKey(env.previous));
   return keys;

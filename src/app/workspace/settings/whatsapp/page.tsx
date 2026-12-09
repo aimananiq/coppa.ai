@@ -29,7 +29,7 @@ export default async function WhatsAppSettingsPage() {
       <div>
         <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">WhatsApp</h1>
         <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">
-          Connect a WhatsApp number to let users submit Table 4 files via chat. COPPA.ai processes
+          Connect a WhatsApp number to let users submit Table 4 files via chat. coursefile.ai processes
           the file automatically and delivers generated documents to their Google Drive.
         </p>
       </div>

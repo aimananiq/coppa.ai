@@ -21,7 +21,7 @@ export default async function AiSettingsPage() {
   const manage = can(membership.role, "institution.manage");
   const supabase = await createClient();
   const config = await loadAiConfig(supabase, membership.institutionId);
-  const encryptionReady = Boolean(process.env.COPPA_ENCRYPTION_KEY);
+  const encryptionReady = Boolean(process.env.COURSEFILE_ENCRYPTION_KEY);
   const connectedCount = config.connections.filter((c) => c.apiKey).length;
 
   return (
@@ -56,7 +56,7 @@ export default async function AiSettingsPage() {
 
       {manage && !encryptionReady && (
         <p role="alert" className="text-[14px] text-[var(--md-sys-color-error)]">
-          The server encryption key (COPPA_ENCRYPTION_KEY) is missing. Run <code>pnpm setup:local</code> and restart.
+          The server encryption key (COURSEFILE_ENCRYPTION_KEY) is missing. Run <code>pnpm setup:local</code> and restart.
         </p>
       )}
 

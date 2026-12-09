@@ -19,7 +19,7 @@ const serverSchema = publicSchema.extend({
   COPPA_AI_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
   REDIS_URL: z.url().default("redis://localhost:6379"),
   /** 32 random bytes, base64 — encrypts institution API keys at rest. */
-  COPPA_ENCRYPTION_KEY: z
+  COURSEFILE_ENCRYPTION_KEY: z
     .string()
     .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64-encoded")
     .optional(),

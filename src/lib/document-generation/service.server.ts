@@ -39,11 +39,11 @@ function toExport(req: DocumentRequest, ctx: GenerateContext, generatedAt: Date)
   const strip = (s: string) => stripInline(s);
   return {
     title: req.title,
-    subtitle: req.subtitle ?? "Draft generated with COPPA.ai — requires academic review before use",
+    subtitle: req.subtitle ?? "Draft generated with coursefile.ai — requires academic review before use",
     metadata: {
       Institution: ctx.institutionName,
       ...(req.documentType ? { "Document type": req.documentType } : {}),
-      "Prepared with": ctx.agentId ? `${getAgent(ctx.agentId).codename} (COPPA.ai)` : "COPPA.ai",
+      "Prepared with": ctx.agentId ? `${getAgent(ctx.agentId).codename} (coursefile.ai)` : "coursefile.ai",
       Generated: generatedAt.toISOString().slice(0, 16).replace("T", " ") + " UTC",
       Status: ctx.status ?? "Draft for academic review",
     },

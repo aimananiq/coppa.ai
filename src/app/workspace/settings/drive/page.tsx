@@ -109,7 +109,7 @@ export default async function DriveSettingsPage({
         {!isConnected && authUrl && (
           <div className="grid gap-2">
             <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
-              Authorise COPPA.ai to create and write files in your Google Drive. A
+              Authorise coursefile.ai to create and write files in your Google Drive. A
               &ldquo;Coursefile.ai&rdquo; folder will be created automatically.
             </p>
             <div>
