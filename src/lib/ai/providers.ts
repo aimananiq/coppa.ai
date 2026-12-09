@@ -2,7 +2,7 @@
  * Supported AI providers. Base URLs are FIXED here (no user-supplied endpoints), so an institution's key is only
  * ever sent to that provider's official API. Everything except Anthropic speaks the OpenAI-compatible API.
  */
-export const PROVIDER_IDS = ["anthropic", "openai", "google", "openrouter", "mistral", "groq", "deepseek", "xai"] as const;
+export const PROVIDER_IDS = ["anthropic", "openai", "google", "openrouter", "mistral", "groq", "deepseek", "xai", "ariaseta"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 export interface ProviderDefinition {
@@ -98,6 +98,16 @@ export const PROVIDERS: Record<ProviderId, ProviderDefinition> = {
     consoleUrl: "console.x.ai",
     keyPlaceholder: "xai-…",
     keyPattern: /^xai-[A-Za-z0-9_-]{20,200}$/,
+    jsonMode: "json_object",
+  },
+  ariaseta: {
+    id: "ariaseta",
+    label: "Ariaseta Router (DeepSeek)",
+    kind: "openai-compatible",
+    baseUrl: "https://router.ariaseta.com/api/v1",
+    consoleUrl: "router.ariaseta.com/keys",
+    keyPlaceholder: "sk-…",
+    keyPattern: /^sk-[A-Za-z0-9_-]{20,200}$/,
     jsonMode: "json_object",
   },
 };

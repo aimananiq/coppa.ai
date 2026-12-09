@@ -16,7 +16,7 @@ export interface CompatProviderOptions {
 }
 
 /** Providers known to accept `stream_options.include_usage` (Mistral reports usage without it and rejects unknown fields). */
-const STREAM_USAGE = new Set(["openai", "google", "openrouter", "groq", "deepseek", "xai"]);
+const STREAM_USAGE = new Set(["openai", "google", "openrouter", "groq", "deepseek", "xai", "ariaseta"]);
 
 /** Reasoning text some providers require back during tool loops (DeepSeek: reasoning_content; OpenRouter: reasoning). */
 interface CompatReasoning {
