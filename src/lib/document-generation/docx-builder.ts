@@ -152,6 +152,63 @@ function bulletPara(text: string, num?: number): Paragraph {
 }
 
 /**
+ * Renders a text value that may contain embedded markdown tables.
+ * Splits into alternating prose paragraphs and DOCX tables.
+ */
+function renderTextWithTables(text: string, opts?: { size?: number }): Array<Paragraph | Table> {
+  const result: Array<Paragraph | Table> = [];
+  const lines = text.split("\n");
+  let proseBuffer: string[] = [];
+  let tableLines: string[] = [];
+  let inTable = false;
+
+  const flushProse = () => {
+    const prose = proseBuffer.join(" ").trim();
+    if (prose) {
+      result.push(para(prose, { size: opts?.size }));
+    }
+    proseBuffer = [];
+  };
+
+  const flushTable = () => {
+    if (tableLines.length > 0) {
+      const parsed = parseMarkdownTable(tableLines.join("\n"));
+      if (parsed) {
+        result.push(emptyPara(60));
+        result.push(dataTable(parsed.headers, parsed.rows));
+        result.push(emptyPara(60));
+      }
+    }
+    tableLines = [];
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const isTableLine = trimmed.startsWith("|") && trimmed.endsWith("|");
+
+    if (isTableLine) {
+      if (!inTable) {
+        flushProse();
+        inTable = true;
+      }
+      tableLines.push(trimmed);
+    } else {
+      if (inTable) {
+        flushTable();
+        inTable = false;
+      }
+      if (trimmed) proseBuffer.push(trimmed);
+    }
+  }
+
+  // Flush remaining
+  if (inTable) flushTable();
+  flushProse();
+
+  return result;
+}
+
+/**
  * Parse a markdown table string into headers + rows.
  * Returns null if the text does not look like a markdown table.
  */
@@ -1096,15 +1153,15 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Paragraph
   const overview = val(data, "proposal_overview");
   if (overview) {
     content.push(sectionHeading("Proposal Overview"));
-    content.push(para(overview));
+    content.push(...renderTextWithTables(overview));
     content.push(emptyPara(100));
   }
 
-  // Rationale
+  // Rationale (often contains embedded markdown tables)
   const rationale = val(data, "rationale");
   if (rationale) {
     content.push(sectionHeading("Rationale"));
-    content.push(para(rationale));
+    content.push(...renderTextWithTables(rationale));
     content.push(emptyPara(100));
   }
 
@@ -1112,7 +1169,7 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Paragraph
   const framework = val(data, "activity_framework");
   if (framework) {
     content.push(sectionHeading("Activity Framework"));
-    content.push(para(framework));
+    content.push(...renderTextWithTables(framework));
     content.push(emptyPara(100));
   }
 
@@ -1133,16 +1190,11 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Paragraph
     content.push(emptyPara(100));
   }
 
-  // Assessment Alignment — may be a markdown table string
+  // Assessment Alignment (often a markdown table or prose + table mix)
   const alignment = val(data, "assessment_alignment");
   if (alignment) {
     content.push(sectionHeading("Assessment Alignment"));
-    const mdTable = parseMarkdownTable(alignment);
-    if (mdTable) {
-      content.push(dataTable(mdTable.headers, mdTable.rows) as unknown as Paragraph);
-    } else {
-      content.push(para(alignment));
-    }
+    content.push(...renderTextWithTables(alignment));
     content.push(emptyPara(100));
   }
 
