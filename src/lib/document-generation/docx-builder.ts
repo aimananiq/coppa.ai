@@ -307,7 +307,7 @@ function coverPage(opts: {
   courseName: string;
   subtitle?: string;
   metadata?: Array<[string, string]>;
-}): Paragraph[] {
+}): Array<Paragraph | Table> {
   const children: Paragraph[] = [];
 
   // Top spacing
@@ -624,8 +624,8 @@ function val(data: Record<string, string>, key: string, fallback = ""): string {
 // Document builders
 // ---------------------------------------------------------------------------
 
-async function buildTable4Content(data: Record<string, string>): Promise<Paragraph[]> {
-  const content: Paragraph[] = [];
+async function buildTable4Content(data: Record<string, string>): Promise<Array<Paragraph | Table>> {
+  const content: Array<Paragraph | Table> = [];
 
   // Course Info
   const infoFields = ["Course Name", "Course Code", "Classification", "Credits", "Prerequisite"];
@@ -744,8 +744,8 @@ async function buildTable4Content(data: Record<string, string>): Promise<Paragra
   return content;
 }
 
-async function buildCQIContent(data: Record<string, string>, triggers?: TriggerData[]): Promise<Paragraph[]> {
-  const content: Paragraph[] = [];
+async function buildCQIContent(data: Record<string, string>, triggers?: TriggerData[]): Promise<Array<Paragraph | Table>> {
+  const content: Array<Paragraph | Table> = [];
 
   // Executive Summary with KPI cards
   content.push(sectionHeading("Executive Summary"));
@@ -891,8 +891,8 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
 // Lesson Plan builder
 // ---------------------------------------------------------------------------
 
-function buildLessonPlanContent(data: Record<string, string>): Paragraph[] {
-  const content: Paragraph[] = [];
+function buildLessonPlanContent(data: Record<string, string>): Array<Paragraph | Table> {
+  const content: Array<Paragraph | Table> = [];
 
   // Course Info
   content.push(sectionHeading("Course Information"));
@@ -1075,8 +1075,8 @@ function buildLessonPlanContent(data: Record<string, string>): Paragraph[] {
 // CAP (Course Assessment Plan) builder
 // ---------------------------------------------------------------------------
 
-function buildCAPContent(data: Record<string, string>): Paragraph[] {
-  const content: Paragraph[] = [];
+function buildCAPContent(data: Record<string, string>): Array<Paragraph | Table> {
+  const content: Array<Paragraph | Table> = [];
 
   // Assessment Strategy
   const strategy = val(data, "assessment_strategy");
@@ -1147,8 +1147,8 @@ function buildCAPContent(data: Record<string, string>): Paragraph[] {
 // Teaching Activities builder
 // ---------------------------------------------------------------------------
 
-function buildTeachingActivitiesContent(data: Record<string, string>): Paragraph[] {
-  const content: Paragraph[] = [];
+function buildTeachingActivitiesContent(data: Record<string, string>): Array<Paragraph | Table> {
+  const content: Array<Paragraph | Table> = [];
 
   // Proposal Overview
   const overview = val(data, "proposal_overview");
@@ -1213,8 +1213,8 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Paragraph
 // JSU (CLO-PLO Analysis) builder
 // ---------------------------------------------------------------------------
 
-async function buildJSUContent(data: Record<string, string>): Promise<Paragraph[]> {
-  const content: Paragraph[] = [];
+async function buildJSUContent(data: Record<string, string>): Promise<Array<Paragraph | Table>> {
+  const content: Array<Paragraph | Table> = [];
 
   // Executive Summary
   const execSummary = val(data, "executive_summary");
@@ -1358,8 +1358,8 @@ async function buildJSUContent(data: Record<string, string>): Promise<Paragraph[
 // Textbook builder
 // ---------------------------------------------------------------------------
 
-function buildTextbookContent(data: Record<string, string>): Paragraph[] {
-  const content: Paragraph[] = [];
+function buildTextbookContent(data: Record<string, string>): Array<Paragraph | Table> {
+  const content: Array<Paragraph | Table> = [];
 
   // Overview
   const overview = val(data, "overview");
@@ -1443,8 +1443,8 @@ function buildTextbookContent(data: Record<string, string>): Paragraph[] {
 // Fallback generic builder (for any unrecognized doc type)
 // ---------------------------------------------------------------------------
 
-function buildGenericContent(data: Record<string, string>): Paragraph[] {
-  const content: Paragraph[] = [];
+function buildGenericContent(data: Record<string, string>): Array<Paragraph | Table> {
+  const content: Array<Paragraph | Table> = [];
   const groups = new Map<string, Array<[string, string]>>();
   for (const [key, value] of Object.entries(data)) {
     const parts = key.split("_");
@@ -1664,7 +1664,7 @@ export async function buildSummaryReport(options: {
   });
 
   resetSections();
-  const content: Paragraph[] = [];
+  const content: Array<Paragraph | Table> = [];
 
   // Score summary with KPI cards
   content.push(sectionHeading("Quality Score Summary"));
