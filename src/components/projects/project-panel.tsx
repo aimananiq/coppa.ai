@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BookOpen, CheckCircle2, FileSpreadsheet, FileText, FileType2, Loader2, Plus, RefreshCw, Trash2, UploadCloud } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS, DOCUMENT_CATEGORIES, type DocumentCategory } from "@/lib/projects/classify";
@@ -58,9 +58,9 @@ function formatSize(n: number) {
 }
 
 function FileIcon({ mime }: { mime: string }) {
-  if (mime.includes("spreadsheet")) return <FileSpreadsheet className="size-4 shrink-0 text-emerald-600" aria-hidden />;
-  if (mime.includes("wordprocessing")) return <FileType2 className="size-4 shrink-0 text-sky-600" aria-hidden />;
-  return <FileText className="size-4 shrink-0 text-rose-600" aria-hidden />;
+  if (mime.includes("spreadsheet")) return <Icon name="table_chart" size={18} className="shrink-0 text-emerald-600" aria-hidden />;
+  if (mime.includes("wordprocessing")) return <Icon name="edit_document" size={18} className="shrink-0 text-sky-600" aria-hidden />;
+  return <Icon name="description" size={18} className="shrink-0 text-rose-600" aria-hidden />;
 }
 
 /** Academic project workspace: project selection, multi-file upload, document registry and project memory summary. */
@@ -248,7 +248,7 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
         </label>
         <Input id="project-title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="New project, e.g. DBA4123 Marketing" minLength={3} maxLength={200} required className="h-8 text-xs" />
         <Button type="submit" size="sm" disabled={creating || newTitle.trim().length < 3} aria-label="Create project">
-          {creating ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Plus className="size-3.5" aria-hidden />}
+          {creating ? <Icon name="progress_activity" size={18} className="animate-spin" aria-hidden /> : <Icon name="add" size={18} aria-hidden />}
         </Button>
       </form>
 
@@ -261,7 +261,7 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
       {activeId && (
         <>
           <Link href={`/workspace/projects/${activeId}/textbook`} className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-sm font-medium hover:bg-muted">
-            <BookOpen className="size-4" aria-hidden /> Open Textbook Studio
+            <Icon name="menu_book" size={18} aria-hidden /> Open Textbook Studio
           </Link>
           <div
             onDragOver={(e) => {
@@ -272,7 +272,7 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
             onDrop={onDrop}
             className={cn("rounded-xl border-2 border-dashed p-3 text-center text-xs", dragging ? "border-primary bg-accent" : "border-border")}
           >
-            <UploadCloud className="mx-auto mb-1 size-5 text-muted-foreground" aria-hidden />
+            <Icon name="cloud_upload" size={20} className="mx-auto mb-1 text-muted-foreground" aria-hidden />
             <p>Drag and drop your Table 4 and supporting files here</p>
             <button type="button" className="mt-1 text-primary underline" onClick={() => inputRef.current?.click()}>
               or choose files
@@ -335,7 +335,7 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
                     data-testid="doc-status"
                     className={cn("inline-flex items-center gap-1", d.status === "ready" && "text-emerald-700 dark:text-emerald-400", d.status === "failed" && "text-destructive", d.status === "limited" && "text-amber-700 dark:text-amber-400")}
                   >
-                    {d.status === "queued" || d.status === "processing" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : d.status === "ready" ? <CheckCircle2 className="size-3" aria-hidden /> : <AlertTriangle className="size-3" aria-hidden />}
+                    {d.status === "queued" || d.status === "processing" ? <Icon name="progress_activity" size={18} className="animate-spin" aria-hidden /> : d.status === "ready" ? <Icon name="check_circle" size={18} aria-hidden /> : <Icon name="warning" size={18} aria-hidden />}
                     {STATUS_LABEL[d.status]}
                   </span>
                   <span>{d.approvalStatus === "approved" ? "Approved" : "Unverified"}</span>
@@ -371,11 +371,11 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
                         void act(`${d.id}/reprocess`, { method: "POST" }, () => undefined).finally(() => setRetrying((s) => { const n = new Set(s); n.delete(d.id); return n; }));
                       }}
                     >
-                      <RefreshCw className="size-3" aria-hidden /> Reprocess
+                      <Icon name="refresh" size={18} aria-hidden /> Reprocess
                     </button>
                   )}
                   <button type="button" className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-destructive hover:bg-muted" onClick={() => void act(d.id, { method: "DELETE" }, () => setPreview(null))}>
-                    <Trash2 className="size-3" aria-hidden /> Remove
+                    <Icon name="delete" size={18} aria-hidden /> Remove
                   </button>
                 </div>
                 {preview?.id === d.id && <pre className="max-h-64 overflow-auto rounded-md bg-muted p-2 text-[11px] whitespace-pre-wrap">{preview.text}</pre>}

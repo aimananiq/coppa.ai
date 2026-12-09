@@ -1,4 +1,4 @@
-import { Download, Eye, FileSpreadsheet, FileText, FileType2 } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 
 export interface FileCardData {
   id: string;
@@ -16,14 +16,17 @@ export function formatBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-const ICONS = { pdf: FileText, docx: FileType2, xlsx: FileSpreadsheet } as const;
+const FORMAT_ICONS: Record<"pdf" | "docx" | "xlsx", string> = {
+  pdf: "picture_as_pdf",
+  docx: "edit_document",
+  xlsx: "table_chart",
+};
 
 /** Attachment card for a file the backend generated, validated and stored (never shown otherwise). */
 export function FileCard({ file }: { file: FileCardData }) {
-  const Icon = ICONS[file.format];
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-3" data-testid="file-card">
-      <Icon className="size-8 shrink-0 text-primary" aria-hidden />
+      <Icon name={FORMAT_ICONS[file.format]} size={40} className="shrink-0 text-[--md-sys-color-primary]" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium" title={file.fileName}>
           {file.fileName}
@@ -42,11 +45,11 @@ export function FileCard({ file }: { file: FileCardData }) {
             rel="noopener"
             className="inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs hover:bg-muted"
           >
-            <Eye className="size-3.5" aria-hidden /> Preview
+            <Icon name="visibility" size={18} aria-hidden /> Preview
           </a>
         )}
         <a href={`/api/files/${file.id}`} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs text-primary-foreground hover:opacity-90" download>
-          <Download className="size-3.5" aria-hidden /> Download
+          <Icon name="download" size={18} aria-hidden /> Download
         </a>
       </div>
     </div>

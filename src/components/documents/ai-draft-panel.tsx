@@ -2,7 +2,7 @@
 import { ModelOptions, type ModelChoice } from "@/components/ai/model-options";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -78,7 +78,7 @@ export function AiDraftPanel({
   return (
     <section aria-labelledby="ai-draft-heading" className="grid gap-3 rounded-xl border bg-card p-4">
       <h2 id="ai-draft-heading" className="flex items-center gap-2 font-medium">
-        <Sparkles className="size-4 text-primary" aria-hidden /> Draft with {agentName}
+        <Icon name="auto_awesome" size={18} className="text-primary" aria-hidden /> Draft with {agentName}
       </h2>
       <div className="grid gap-1.5">
         <Label htmlFor="draft-instructions">Instructions (optional)</Label>

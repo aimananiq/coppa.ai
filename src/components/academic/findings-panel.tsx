@@ -1,9 +1,9 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import type { Finding } from "@/lib/academic/validators";
 import type { ActiveRuleset } from "@/lib/academic/active-ruleset";
 import { Badge } from "@/components/ui/badge";
 
-const ICON = { error: AlertCircle, warning: AlertTriangle, info: Info } as const;
+const ICON_NAME = { error: "error", warning: "warning", info: "info" } as const;
 const TONE = { error: "text-destructive", warning: "text-amber-600 dark:text-amber-400", info: "text-muted-foreground" } as const;
 
 export function FindingsPanel({ title, findings, active }: { title: string; findings: Finding[]; active: ActiveRuleset }) {
@@ -27,21 +27,18 @@ export function FindingsPanel({ title, findings, active }: { title: string; find
       </p>
       {findings.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-primary">
-          <CheckCircle2 className="size-4" aria-hidden /> No issues found.
+          <Icon name="check_circle" size={18} aria-hidden /> No issues found.
         </p>
       ) : (
         <ul className="grid gap-2">
-          {findings.map((f, i) => {
-            const Icon = ICON[f.severity];
-            return (
-              <li key={`${f.code}-${i}`} className="flex gap-2 text-sm">
-                <Icon className={`mt-0.5 size-4 shrink-0 ${TONE[f.severity]}`} aria-label={f.severity} />
-                <span>
-                  {f.message} <code className="text-xs text-muted-foreground">{f.code}</code>
-                </span>
-              </li>
-            );
-          })}
+          {findings.map((f, i) => (
+            <li key={`${f.code}-${i}`} className="flex gap-2 text-sm">
+              <Icon name={ICON_NAME[f.severity]} size={18} className={`mt-0.5 shrink-0 ${TONE[f.severity]}`} label={f.severity} />
+              <span>
+                {f.message} <code className="text-xs text-muted-foreground">{f.code}</code>
+              </span>
+            </li>
+          ))}
         </ul>
       )}
     </section>

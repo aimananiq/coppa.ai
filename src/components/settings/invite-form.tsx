@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState, startTransition } from "react";
-import { Copy } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,7 +65,7 @@ export function InviteForm({ assignableRoles, mailEnabled }: { assignableRoles: 
                 setCopied(true);
               }}
             >
-              <Copy aria-hidden /> {copied ? "Copied" : "Copy"}
+              <Icon name="content_copy" size={18} aria-hidden /> {copied ? "Copied" : "Copy"}
             </Button>
           </div>
         </div>

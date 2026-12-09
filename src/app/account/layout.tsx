@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowLeft } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { Logo } from "@/components/app/logo";
 import { NavLink } from "@/components/app/nav-link";
 import { requireUser } from "@/lib/auth/dal";
@@ -14,7 +14,7 @@ export default async function AccountLayout({ children }: LayoutProps<"/account"
       <div className="flex items-center justify-between gap-4">
         <Logo href="/workspace" />
         <Link href="/workspace" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" aria-hidden /> Back to workspace
+          <Icon name="arrow_back" size={18} aria-hidden /> Back to workspace
         </Link>
       </div>
       <h1 className="text-2xl font-semibold tracking-tight">Your account</h1>

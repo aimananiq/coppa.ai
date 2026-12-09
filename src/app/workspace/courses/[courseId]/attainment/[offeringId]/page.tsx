@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { ArrowLeft } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { ActionForm } from "@/components/app/action-form";
 import { AttainmentMeter, StatusLabel } from "@/components/academic/attainment-meter";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +28,7 @@ export default async function OfferingPage({ params }: PageProps<"/workspace/cou
   return (
     <div className="mx-auto grid max-w-5xl gap-6 p-4 sm:p-8">
       <Link href={`/workspace/courses/${a.course.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> {a.course.code}
+        <Icon name="arrow_back" size={18} aria-hidden /> {a.course.code}
       </Link>
       <header className="grid gap-1">
         <p className="text-sm font-medium text-primary">{a.course.code} — {a.course.name}</p>

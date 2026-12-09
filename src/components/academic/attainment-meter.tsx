@@ -1,23 +1,22 @@
-import { CheckCircle2, CircleDashed, XCircle } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { cn } from "@/lib/utils";
 
 type Status = "met" | "not_met" | "threshold_not_set" | "target_not_set" | "no_data";
 
-const STATUS: Record<Status, { label: string; icon: typeof CheckCircle2; tone: string }> = {
-  met: { label: "Met", icon: CheckCircle2, tone: "text-primary" },
-  not_met: { label: "Not met", icon: XCircle, tone: "text-destructive" },
-  threshold_not_set: { label: "Threshold not set", icon: CircleDashed, tone: "text-muted-foreground" },
-  target_not_set: { label: "Target not set", icon: CircleDashed, tone: "text-muted-foreground" },
-  no_data: { label: "No data", icon: CircleDashed, tone: "text-muted-foreground" },
+const STATUS: Record<Status, { label: string; icon: string; tone: string }> = {
+  met: { label: "Met", icon: "check_circle", tone: "text-primary" },
+  not_met: { label: "Not met", icon: "cancel", tone: "text-destructive" },
+  threshold_not_set: { label: "Threshold not set", icon: "radio_button_unchecked", tone: "text-muted-foreground" },
+  target_not_set: { label: "Target not set", icon: "radio_button_unchecked", tone: "text-muted-foreground" },
+  no_data: { label: "No data", icon: "radio_button_unchecked", tone: "text-muted-foreground" },
 };
 
 /** Status shown as icon + label (never colour alone). */
 export function StatusLabel({ status }: { status: Status }) {
   const s = STATUS[status];
-  const Icon = s.icon;
   return (
     <span className={cn("inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap", s.tone)}>
-      <Icon className="size-3.5" aria-hidden /> {s.label}
+      <Icon name={s.icon} size={18} aria-hidden /> {s.label}
     </span>
   );
 }

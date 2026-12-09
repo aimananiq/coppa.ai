@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Upload } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +46,7 @@ export function AttainmentImport({ courseId }: { courseId: string }) {
         <Input id="att-file" name="file" type="file" required accept=".xlsx" />
       </div>
       <Button type="submit" disabled={busy || !hydrated}>
-        <Upload aria-hidden /> {busy ? "Importing…" : "Import"}
+        <Icon name="upload" size={18} aria-hidden /> {busy ? "Importing…" : "Import"}
       </Button>
       {errors.length > 0 && (
         <ul role="alert" className="list-disc pl-5 text-sm text-destructive sm:col-span-3">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, FileStack, FileText, FolderDown, LayoutDashboard, LogOut, Plus, Settings, Upload } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { Logo } from "@/components/app/logo";
 import { InstitutionSwitcher } from "@/components/app/institution-switcher";
 import { NavLink } from "@/components/app/nav-link";
@@ -33,32 +33,32 @@ export function Sidebar({
         <div className="flex items-center justify-between text-xs">
           <Badge variant="secondary">{ROLE_LABELS[active.role]}</Badge>
           <Link href="/workspace/onboarding" className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
-            <Plus className="size-3" aria-hidden /> {t("nav.newInstitution")}
+            <Icon name="add" size={18} aria-hidden /> {t("nav.newInstitution")}
           </Link>
         </div>
       </div>
 
       <nav className="grid gap-1" aria-label="Workspace">
         <NavLink href="/workspace" exact>
-          <LayoutDashboard className="size-4" aria-hidden /> {t("nav.dashboard")}
+          <Icon name="dashboard" size={18} aria-hidden /> {t("nav.dashboard")}
         </NavLink>
         <NavLink href="/workspace/upload">
-          <Upload className="size-4" aria-hidden /> {t("nav.upload")}
+          <Icon name="upload" size={18} aria-hidden /> {t("nav.upload")}
         </NavLink>
         <NavLink href="/workspace/programmes">
-          <BookOpen className="size-4" aria-hidden /> {t("nav.curriculum")}
+          <Icon name="menu_book" size={18} aria-hidden /> {t("nav.curriculum")}
         </NavLink>
         <NavLink href="/workspace/documents">
-          <FileText className="size-4" aria-hidden /> {t("nav.documents")}
+          <Icon name="description" size={18} aria-hidden /> {t("nav.documents")}
         </NavLink>
         <NavLink href="/workspace/coursefiles">
-          <FileStack className="size-4" aria-hidden /> {t("nav.coursefiles")}
+          <Icon name="folder_copy" size={18} aria-hidden /> {t("nav.coursefiles")}
         </NavLink>
         <NavLink href="/workspace/files">
-          <FolderDown className="size-4" aria-hidden /> {t("nav.files")}
+          <Icon name="folder" size={18} aria-hidden /> {t("nav.files")}
         </NavLink>
         <NavLink href="/workspace/settings">
-          <Settings className="size-4" aria-hidden /> {t("nav.settings")}
+          <Icon name="settings" size={18} aria-hidden /> {t("nav.settings")}
         </NavLink>
       </nav>
 
@@ -70,7 +70,7 @@ export function Sidebar({
         </div>
         <form action={signOut}>
           <Button type="submit" variant="ghost" size="sm" className="w-full justify-start">
-            <LogOut aria-hidden /> {t("nav.signOut")}
+            <Icon name="logout" size={18} aria-hidden /> {t("nav.signOut")}
           </Button>
         </form>
       </div>

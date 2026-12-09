@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { ActionForm } from "@/components/app/action-form";
 import { AttainmentImport } from "@/components/academic/attainment-import";
 import { FindingsPanel } from "@/components/academic/findings-panel";
@@ -78,7 +78,7 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
         href={course.programme ? `/workspace/programmes/${course.programme.id}` : "/workspace/programmes"}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" aria-hidden /> {course.programme ? course.programme.code : "Curriculum"}
+        <Icon name="arrow_back" size={18} aria-hidden /> {course.programme ? course.programme.code : "Curriculum"}
       </Link>
       <header>
         <p className="text-sm font-medium text-primary">{course.code}</p>
@@ -110,7 +110,7 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
                     <p className="text-sm">{clo.statement}</p>
                   </div>
                   {canWrite && (
-                    <ActionForm action={deleteClo} submitLabel={<><Trash2 aria-hidden /> Delete</>} variant="ghost" size="sm" pendingLabel="Deleting…">
+                    <ActionForm action={deleteClo} submitLabel={<><Icon name="delete" size={18} aria-hidden /> Delete</>} variant="ghost" size="sm" pendingLabel="Deleting…">
                       <input type="hidden" name="id" value={clo.id} />
                     </ActionForm>
                   )}

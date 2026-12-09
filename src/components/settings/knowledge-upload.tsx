@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Upload } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +46,7 @@ export function KnowledgeUpload() {
         <Input id="kb-title" name="title" maxLength={300} placeholder="Defaults to the file name" />
       </div>
       <Button type="submit" disabled={busy || !hydrated}>
-        <Upload aria-hidden /> {busy ? "Uploading…" : "Upload"}
+        <Icon name="upload" size={18} aria-hidden /> {busy ? "Uploading…" : "Upload"}
       </Button>
       {message && (
         <p role={message.kind === "error" ? "alert" : "status"} className={`text-sm sm:col-span-3 ${message.kind === "error" ? "text-destructive" : "text-primary"}`}>

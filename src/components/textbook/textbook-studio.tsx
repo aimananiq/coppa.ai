@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, BookOpen, CheckCircle2, Download, Loader2, Pause, Play, RefreshCw, Square } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { ModelOptions, type ModelChoice } from "@/components/ai/model-options";
 import { Markdown } from "@/components/chat/markdown";
 import { FileCard, type FileCardData } from "@/components/files/file-card";
@@ -72,7 +72,7 @@ function Chip({ status }: { status: string }) {
   const tone = status === "completed" ? "text-emerald-700 dark:text-emerald-400" : status === "failed" ? "text-destructive" : status === "generating" || status === "planning" ? "text-primary" : "text-muted-foreground";
   return (
     <span className={cn("inline-flex items-center gap-1 text-xs", tone)} data-testid="status-chip">
-      {status === "generating" || status === "planning" ? <Loader2 className="size-3 animate-spin" aria-hidden /> : status === "completed" ? <CheckCircle2 className="size-3" aria-hidden /> : status === "failed" ? <AlertTriangle className="size-3" aria-hidden /> : null}
+      {status === "generating" || status === "planning" ? <Icon name="progress_activity" size={18} className="animate-spin" aria-hidden /> : status === "completed" ? <Icon name="check_circle" size={18} aria-hidden /> : status === "failed" ? <Icon name="warning" size={18} aria-hidden /> : null}
       {STATUS_LABEL[status] ?? status}
     </span>
   );
@@ -253,7 +253,7 @@ export function TextbookStudio({
       {picker}
       <section className="grid gap-4 rounded-2xl border bg-card p-5" aria-label="Create textbook">
         <h2 className="flex items-center gap-2 font-semibold">
-          <BookOpen className="size-4" aria-hidden /> Create a textbook from this project
+          <Icon name="menu_book" size={18} aria-hidden /> Create a textbook from this project
         </h2>
         {!hasContext ? (
           <p className="text-sm text-muted-foreground">
@@ -308,7 +308,7 @@ export function TextbookStudio({
               </div>
               <div className="sm:col-span-2">
                 <Button type="submit" disabled={!canGenerate || busy === "create" || models.length === 0}>
-                  {busy === "create" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null} Plan textbook
+                  {busy === "create" ? <Icon name="progress_activity" size={18} className="animate-spin" aria-hidden /> : null} Plan textbook
                 </Button>
                 {models.length === 0 && <p className="mt-2 text-xs text-destructive">No AI model is available. Add a key in Settings → AI.</p>}
               </div>
@@ -359,7 +359,7 @@ export function TextbookStudio({
           <div className="flex flex-wrap gap-2">
             {canStart && (
               <Button onClick={() => void act("generate", `/api/textbooks/${textbookId}/generate`)} disabled={busy !== null}>
-                <Play className="size-4" aria-hidden /> {status.status === "planned" ? "Generate all chapters" : "Resume generation"}
+                <Icon name="play_arrow" size={18} aria-hidden /> {status.status === "planned" ? "Generate all chapters" : "Resume generation"}
               </Button>
             )}
             {canGenerate && status.status !== "generating" && status.status !== "planning" && (
@@ -381,10 +381,10 @@ export function TextbookStudio({
             {status.status === "generating" && (
               <>
                 <Button variant="outline" onClick={() => void act("pause", `/api/textbooks/${textbookId}/control`, { action: "pause" })} disabled={busy !== null || status.control !== "run"}>
-                  <Pause className="size-4" aria-hidden /> Pause
+                  <Icon name="pause" size={18} aria-hidden /> Pause
                 </Button>
                 <Button variant="outline" onClick={() => void act("cancel", `/api/textbooks/${textbookId}/control`, { action: "cancel" })} disabled={busy !== null || status.control !== "run"}>
-                  <Square className="size-4" aria-hidden /> Cancel
+                  <Icon name="stop" size={18} aria-hidden /> Cancel
                 </Button>
               </>
             )}
@@ -416,7 +416,7 @@ export function TextbookStudio({
             <span className="text-sm font-medium">{allDone ? "Download the complete textbook" : "Download (incomplete edition)"}</span>
             {(["pdf", "docx"] as const).map((f) => (
               <Button key={f} size="sm" variant="outline" disabled={busy !== null || status.status === "generating"} onClick={() => void download(f)} aria-label={`Download ${allDone ? "complete" : "incomplete"} textbook as ${f.toUpperCase()}`}>
-                {busy === `dl-${f}-all` ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />} {f.toUpperCase()}
+                {busy === `dl-${f}-all` ? <Icon name="progress_activity" size={18} className="animate-spin" aria-hidden /> : <Icon name="download" size={18} aria-hidden />} {f.toUpperCase()}
               </Button>
             ))}
           </div>
@@ -471,7 +471,7 @@ export function TextbookStudio({
                         </Button>
                         {canGenerate && status.status !== "generating" && (
                           <Button size="xs" variant="ghost" disabled={busy !== null} onClick={() => void act(`regen-${c.id}`, `/api/textbooks/${textbookId}/chapters/${c.id}/regenerate`, {})} aria-label={`Regenerate chapter ${c.position}`}>
-                            <RefreshCw className="size-3" aria-hidden /> Regenerate
+                            <Icon name="refresh" size={18} aria-hidden /> Regenerate
                           </Button>
                         )}
                       </>
