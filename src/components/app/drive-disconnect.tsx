@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, startTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/m3/button";
 import { disconnectDrive } from "@/lib/actions/drive";
 import type { ActionResult } from "@/lib/actions/context";
 
@@ -29,7 +29,7 @@ export function DriveDisconnect() {
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="destructive" size="sm" disabled={pending}>
+        <Button type="submit" variant="danger" size="small" disabled={pending}>
           {pending ? "Disconnecting…" : "Disconnect Google Drive"}
         </Button>
 
