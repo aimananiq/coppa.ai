@@ -10,7 +10,8 @@ FROM base AS deps
 # canvas (chartjs-node-canvas) needs native build tools + cairo/pango
 RUN apk add --no-cache python3 make g++ pkgconfig cairo-dev pango-dev libjpeg-turbo-dev giflib-dev
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+# pnpm 12 requires explicit build script approval; approve canvas then install
+RUN pnpm approve-builds canvas esbuild && pnpm install --frozen-lockfile
 
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
