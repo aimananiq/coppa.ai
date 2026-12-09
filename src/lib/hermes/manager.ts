@@ -9,8 +9,8 @@ import { log } from "@/lib/log";
 // Default config
 // ---------------------------------------------------------------------------
 
-const DEFAULT_API_URL = "https://openrouter.ai/api/v1";
-const DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+const DEFAULT_API_URL = process.env.AI_API_URL ?? "https://router.ariaseta.com/api/v1";
+const DEFAULT_MODEL = "deepseek-v4.1-flash-1017";
 
 // ---------------------------------------------------------------------------
 // HermesManager

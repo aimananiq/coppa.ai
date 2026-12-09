@@ -113,23 +113,24 @@ function resolveApiKey(tenant: TenantConfig): string {
 }
 
 function resolveModel(): string {
-  return process.env.COPPA_AI_MODEL ?? "deepseek/deepseek-v4.1-flash-1017";
+  return process.env.COPPA_AI_MODEL ?? "deepseek-v4.1-flash-1017";
+}
+
+function resolveApiUrl(): string {
+  return process.env.AI_API_URL ?? "https://router.ariaseta.com/api/v1";
 }
 
 function createLlmCall(
   apiKey: string,
   model: string,
 ): (system: string, user: string, mode?: "extract" | "generate") => Promise<string> {
-  const isDeepSeek = model.includes("deepseek");
+  const baseUrl = resolveApiUrl();
   return async (system: string, user: string, mode: "extract" | "generate" = "extract"): Promise<string> => {
-    const isExtract = mode === "extract";
-    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://coursefile.ai",
-        "X-Title": "coursefile.ai",
       },
       body: JSON.stringify({
         model,
