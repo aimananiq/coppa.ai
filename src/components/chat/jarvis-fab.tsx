@@ -125,7 +125,7 @@ export function JarvisFab() {
           aria-label="JARVIS quick chat"
           aria-modal="true"
           className={cn(
-            "fixed bottom-20 right-4 z-50",
+            "fixed bottom-20 right-4 z-50 max-sm:bottom-0 max-sm:right-0 max-sm:left-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none",
             "w-[460px] max-w-[calc(100vw-2rem)] h-[700px] max-h-[80dvh]",
             "rounded-[28px] flex flex-col overflow-hidden",
             "bg-[--md-sys-color-surface-container-low]",
@@ -229,8 +229,8 @@ export function JarvisFab() {
         </div>
       )}
 
-      {/* FAB — hidden when panel is open */}
-      <div className={cn("fixed bottom-4 right-4 z-50", open ? "hidden" : "block")}>
+      {/* FAB — hidden when panel is open; hidden on mobile where JARVIS is in the bottom nav */}
+      <div className={cn("fixed bottom-4 right-4 z-50 max-sm:hidden", open ? "hidden" : "block")}>
         <Fab variant="jarvis" icon="auto_awesome" label="JARVIS" onClick={() => setOpen(true)} />
       </div>
     </>

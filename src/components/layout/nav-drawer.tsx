@@ -17,12 +17,19 @@ export interface RecentCoursefile {
   href: string;
 }
 
+export interface NavUser {
+  name: string;
+  email: string;
+  initials: string;
+}
+
 interface NavDrawerProps {
   items: NavItem[];
   recent?: RecentCoursefile[];
+  user?: NavUser;
 }
 
-export function NavDrawer({ items, recent }: NavDrawerProps) {
+export function NavDrawer({ items, recent, user }: NavDrawerProps) {
   return (
     <nav
       className="flex h-full w-[280px] shrink-0 flex-col"
@@ -44,7 +51,7 @@ export function NavDrawer({ items, recent }: NavDrawerProps) {
         <Link
           href="/workspace/coursefiles/new"
           className={cn(
-            "inline-flex h-14 w-full items-center gap-3 rounded-[16px] px-4 shadow-md",
+            "inline-flex h-12 w-full items-center gap-3 rounded-full px-5 shadow-md",
             "text-[14px] leading-[20px] tracking-[0.1px] font-medium whitespace-nowrap",
             "transition-[background-color,box-shadow] duration-150",
             "focus-visible:outline-3 focus-visible:outline-offset-2",
@@ -67,7 +74,7 @@ export function NavDrawer({ items, recent }: NavDrawerProps) {
             href={item.href}
             aria-current={item.active ? "page" : undefined}
             className={cn(
-              "flex h-14 items-center gap-4 rounded-[28px] px-4",
+              "flex h-11 items-center gap-3 rounded-full px-4",
               "text-[14px] leading-[20px] tracking-[0.1px] font-medium",
               "transition-colors duration-150",
               "focus-visible:outline-3 focus-visible:outline-offset-2",
@@ -127,16 +134,16 @@ export function NavDrawer({ items, recent }: NavDrawerProps) {
       {/* Spacer */}
       <div className="flex-1" />
 
-      {/* Divider + Settings */}
+      {/* Divider + Settings + User */}
       <div
         className="mx-4 h-px"
         style={{ background: "var(--md-sys-color-outline-variant)" }}
       />
-      <div className="p-3">
+      <div className="p-3 grid gap-1">
         <Link
           href="/workspace/settings"
           className={cn(
-            "flex h-14 items-center gap-4 rounded-[28px] px-4",
+            "flex h-11 items-center gap-3 rounded-full px-4",
             "text-[14px] leading-[20px] tracking-[0.1px] font-medium",
             "transition-colors duration-150",
             "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]",
@@ -146,6 +153,35 @@ export function NavDrawer({ items, recent }: NavDrawerProps) {
           <Icon name="settings" size={24} />
           Settings
         </Link>
+        {user && (
+          <Link
+            href="/account/security"
+            className={cn(
+              "flex h-11 items-center gap-3 rounded-full px-4",
+              "transition-colors duration-150",
+              "hover:bg-[var(--md-sys-color-surface-variant)]",
+              "focus-visible:outline-3 focus-visible:outline-offset-2",
+            )}
+          >
+            <div
+              className="size-8 shrink-0 rounded-full flex items-center justify-center text-[12px] font-medium"
+              style={{
+                background: "var(--md-sys-color-primary-container)",
+                color: "var(--md-sys-color-on-primary-container)",
+              }}
+            >
+              {user.initials}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] leading-[18px] font-medium text-[var(--md-sys-color-on-surface)] truncate">
+                {user.name}
+              </p>
+              <p className="text-[11px] leading-[14px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                {user.email}
+              </p>
+            </div>
+          </Link>
+        )}
       </div>
     </nav>
   );

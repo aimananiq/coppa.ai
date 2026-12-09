@@ -9,9 +9,9 @@ import { NavBar } from "./nav-bar";
 import { Icon } from "@/components/m3/icon";
 import { JarvisFab } from "@/components/chat/jarvis-fab";
 import { cn } from "@/lib/utils";
-import type { NavItem } from "./nav-drawer";
+import type { NavItem, RecentCoursefile, NavUser } from "./nav-drawer";
 
-export type { NavItem };
+export type { NavItem, RecentCoursefile, NavUser };
 
 const NAV_ITEMS: Omit<NavItem, "active">[] = [
   { href: "/workspace", icon: "home", label: "Home" },
@@ -40,9 +40,11 @@ function getNavMode(width: number): NavMode {
 
 interface AppShellProps {
   children: React.ReactNode;
+  user?: NavUser;
+  recent?: RecentCoursefile[];
 }
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ children, user, recent }: AppShellProps) {
   const pathname = usePathname();
   const [navMode, setNavMode] = useState<NavMode>("drawer");
 
@@ -71,7 +73,7 @@ export function AppShell({ children }: AppShellProps) {
   if (navMode === "drawer") {
     return (
       <div className="flex h-full flex-row">
-        <NavDrawer items={withActive(NAV_ITEMS)} />
+        <NavDrawer items={withActive(NAV_ITEMS)} recent={recent} user={user} />
         <main className="min-w-0 flex-1 overflow-auto">{children}</main>
         <JarvisFab />
       </div>
@@ -93,11 +95,11 @@ export function AppShell({ children }: AppShellProps) {
     <div className="flex h-full flex-col">
       <main className="min-w-0 flex-1 overflow-auto pb-20">{children}</main>
       <NavBar items={withActive(MOBILE_NAV_ITEMS)} />
-      {/* Floating FAB bottom-right on mobile */}
+      {/* Floating FAB above bottom nav on mobile */}
       <Link
         href="/workspace/coursefiles/new"
         className={cn(
-          "fixed bottom-24 right-4 z-50",
+          "fixed bottom-[5.5rem] right-4 z-40",
           "flex h-14 w-14 items-center justify-center rounded-full shadow-lg",
           "transition-[background-color,box-shadow] duration-150",
           "focus-visible:outline-3 focus-visible:outline-offset-2",
