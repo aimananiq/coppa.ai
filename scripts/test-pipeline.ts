@@ -201,7 +201,60 @@ async function main() {
     }
   }
 
-  // 6. Summary
+  // 6. Generate DOCX and PDF from templates
+  console.log("[6] GENERATING DOCX & PDF documents...\n");
+  const { generateDocxFromTemplate, convertDocxToPdf } = await import("../src/lib/whatsapp/docx-generator.js");
+  const { join: joinPath } = await import("node:path");
+
+  const templateDir = joinPath(process.cwd(), "src", "lib", "whatsapp", "templates");
+  const templateMap: Record<string, string> = {
+    table4: "table4-review-template.docx",
+    textbook: "textbook-template.docx",
+    lesson_plan: "lesson-plan-template.docx",
+    jsu: "jsu-cloplo-template.docx",
+    cap: "cap-template.docx",
+    teaching_activities: "teaching-activities-template.docx",
+    cqi: "cqi-template.docx",
+  };
+
+  for (const r of results) {
+    if (r.score === 0) {
+      console.log(`  ⊘ ${r.label}: skipping (score 0)`);
+      continue;
+    }
+
+    const templateFile = templateMap[r.docType];
+    if (!templateFile) continue;
+
+    try {
+      // Load assembled JSON
+      const assembledPath = join(OUTPUT_DIR, `${r.docType}_assembled.json`);
+      const assembled = JSON.parse(readFileSync(assembledPath, "utf-8"));
+
+      // Generate DOCX
+      const templatePath = joinPath(templateDir, templateFile);
+      const docxBuffer = await generateDocxFromTemplate(templatePath, assembled);
+      const docxFilename = `${r.docType}.docx`;
+      writeFileSync(join(OUTPUT_DIR, docxFilename), docxBuffer);
+      console.log(`  ✓ ${r.label}: ${docxFilename} (${(docxBuffer.length / 1024).toFixed(0)} KB)`);
+
+      // Convert to PDF
+      const pdfBuffer = await convertDocxToPdf(docxBuffer);
+      if (pdfBuffer) {
+        const pdfFilename = `${r.docType}.pdf`;
+        writeFileSync(join(OUTPUT_DIR, pdfFilename), pdfBuffer);
+        console.log(`    → ${pdfFilename} (${(pdfBuffer.length / 1024).toFixed(0)} KB)`);
+      } else {
+        console.log(`    △ PDF conversion not available (needs LibreOffice)`);
+      }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      console.log(`  ✗ ${r.label}: DOCX failed — ${err.message}`);
+    }
+  }
+  console.log("");
+
+  // 7. Summary
   console.log("\n═══════════════════════════════════════════════════════════");
   console.log("  RESULTS SUMMARY");
   console.log("═══════════════════════════════════════════════════════════\n");
