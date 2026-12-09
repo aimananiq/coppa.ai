@@ -89,3 +89,9 @@
   --md-score-attention-container: #93000A;
   --md-score-attention-on: #FFDAD6;
 }
+
+/* Panel animations */
+@keyframes slideUpIn {
+  from { transform: translateY(24px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}

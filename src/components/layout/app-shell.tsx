@@ -7,6 +7,7 @@ import { NavDrawer } from "./nav-drawer";
 import { NavRail } from "./nav-rail";
 import { NavBar } from "./nav-bar";
 import { Icon } from "@/components/m3/icon";
+import { JarvisFab } from "@/components/chat/jarvis-fab";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "./nav-drawer";
 
@@ -72,6 +73,7 @@ export function AppShell({ children }: AppShellProps) {
       <div className="flex h-full flex-row">
         <NavDrawer items={withActive(NAV_ITEMS)} />
         <main className="min-w-0 flex-1 overflow-auto">{children}</main>
+        <JarvisFab />
       </div>
     );
   }
@@ -81,6 +83,7 @@ export function AppShell({ children }: AppShellProps) {
       <div className="flex h-full flex-row">
         <NavRail items={withActive(NAV_ITEMS)} />
         <main className="min-w-0 flex-1 overflow-auto">{children}</main>
+        <JarvisFab />
       </div>
     );
   }
@@ -107,6 +110,7 @@ export function AppShell({ children }: AppShellProps) {
       >
         <Icon name="edit" size={24} />
       </Link>
+      <JarvisFab />
     </div>
   );
 }
