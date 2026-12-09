@@ -17,7 +17,7 @@ describe("CSP builder", () => {
   it("production policy: nonce + strict-dynamic, no unsafe-inline/eval for scripts or style elements", () => {
     const csp = buildCsp("abc", { dev: false, supabaseUrl: "https://x.supabase.co", appUrl: "https://app.example" });
     expect(csp).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic'");
-    expect(csp).toContain("style-src 'self' 'nonce-abc'");
+    expect(csp).toContain("style-src 'self' https://fonts.googleapis.com 'nonce-abc'");
     expect(csp).not.toMatch(/'unsafe-eval'/);
     expect(csp).toContain("connect-src 'self' https://x.supabase.co");
     expect(csp).toContain("upgrade-insecure-requests");
