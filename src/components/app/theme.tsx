@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { MotionConfig } from "motion/react";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Icon } from "@/components/m3/icon";
 import { Button } from "@/components/ui/button";
 
 export type ThemeChoice = "system" | "light" | "dark";
@@ -42,7 +42,7 @@ function apply(choice: ThemeChoice) {
 }
 
 const NEXT: Record<ThemeChoice, ThemeChoice> = { system: "light", light: "dark", dark: "system" };
-const ICON = { system: Monitor, light: Sun, dark: Moon } as const;
+const ICON_NAME: Record<ThemeChoice, string> = { system: "monitor", light: "light_mode", dark: "dark_mode" };
 export interface ThemeLabels {
   label: string;
   system: string;
@@ -53,10 +53,9 @@ const DEFAULT_LABELS: ThemeLabels = { label: "Theme", system: "system", light: "
 
 export function ThemeToggle({ labels = DEFAULT_LABELS }: { labels?: ThemeLabels }) {
   const choice = useSyncExternalStore(subscribe, read, () => "system" as ThemeChoice);
-  const Icon = ICON[choice];
   return (
     <Button type="button" variant="ghost" size="sm" onClick={() => apply(NEXT[choice])} aria-label={`${labels.label}: ${labels[choice]}`}>
-      <Icon aria-hidden /> <span className="text-xs">{labels[choice]}</span>
+      <Icon name={ICON_NAME[choice]} size={18} aria-hidden /> <span className="text-xs">{labels[choice]}</span>
     </Button>
   );
 }

@@ -32,6 +32,14 @@
   --md-sys-color-inverse-surface: #2f3033;
   --md-sys-color-inverse-on-surface: #f1f0f4;
   --md-sys-color-inverse-primary: #a8c8ff;
+  /* Surface container tones */
+  --md-sys-color-surface-dim: #dad9dd;
+  --md-sys-color-surface-bright: #fdfbff;
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-low: #f4f3f7;
+  --md-sys-color-surface-container: #eeedf1;
+  --md-sys-color-surface-container-high: #e8e8ec;
+  --md-sys-color-surface-container-highest: #e3e2e6;
 }
 
 :root.dark {
@@ -64,6 +72,14 @@
   --md-sys-color-inverse-surface: #e3e2e6;
   --md-sys-color-inverse-on-surface: #2f3033;
   --md-sys-color-inverse-primary: #275ea7;
+  /* Surface container tones (dark) */
+  --md-sys-color-surface-dim: #1a1b1e;
+  --md-sys-color-surface-bright: #3f4044;
+  --md-sys-color-surface-container-lowest: #15161a;
+  --md-sys-color-surface-container-low: #22232b;
+  --md-sys-color-surface-container: #262730;
+  --md-sys-color-surface-container-high: #313035;
+  --md-sys-color-surface-container-highest: #3b3b3f;
 }
 
 /* Score bands (custom) */
