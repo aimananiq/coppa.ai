@@ -7,6 +7,8 @@ RUN npm install -g pnpm@12.25.1
 WORKDIR /app
 
 FROM base AS deps
+# canvas (chartjs-node-canvas) needs native build tools + cairo/pango
+RUN apk add --no-cache python3 make g++ pkgconfig cairo-dev pango-dev libjpeg-turbo-dev giflib-dev
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
@@ -23,6 +25,8 @@ RUN pnpm build
 FROM node:${NODE_VERSION}-alpine AS web
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Runtime libs for canvas (chart generation in DOCX pipeline)
+RUN apk add --no-cache cairo pango libjpeg-turbo giflib
 RUN addgroup -S coppa && adduser -S coppa -G coppa
 COPY --from=build --chown=coppa:coppa /app/.next/standalone ./
 COPY --from=build --chown=coppa:coppa /app/.next/static ./.next/static
