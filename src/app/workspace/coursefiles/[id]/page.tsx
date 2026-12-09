@@ -2,10 +2,17 @@ import "server-only";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ExternalLink, FileEdit, RefreshCw } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
+import {
+  Icon,
+  Button,
+  Breadcrumb,
+  ScoreRing,
+  ScoreBand,
+  StatusChip,
+  EmptyState,
+} from "@/components/m3";
 
 export const metadata: Metadata = { title: "Coursefile" };
 
@@ -15,7 +22,6 @@ type Generation = {
   id: string;
   course_code: string | null;
   course_name: string | null;
-  
   status: string | null;
   quality_score: number | null;
   channel: string | null;
@@ -28,7 +34,8 @@ type CoursefileDocument = {
   title: string | null;
   quality_score: number | null;
   page_count: number | null;
-  file_path: string | null; file_format: string | null;
+  file_path: string | null;
+  file_format: string | null;
   created_at: string;
 };
 
@@ -42,18 +49,44 @@ type GenerationEvent = {
   drive_folder_url: string | null;
 };
 
-function qualityBadge(score: number | null) {
-  if (score === null) return <span className="text-muted-foreground">—</span>;
-  const pct = score > 1 ? Math.round(score) : Math.round(score * 100);
-  const variant: "default" | "secondary" | "destructive" =
-    pct >= 80 ? "default" : pct >= 60 ? "secondary" : "destructive";
-  return <Badge variant={variant}>{pct}/100</Badge>;
-}
-
 function formatDuration(ms: number | null): string {
   if (ms === null) return "—";
   if (ms < 1000) return `${ms}ms`;
   return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function normalizeScore(score: number | null): number | null {
+  if (score === null) return null;
+  return score > 1 ? Math.round(score) : Math.round(score * 100);
+}
+
+function docTypeIcon(docType: string | null): string {
+  const map: Record<string, string> = {
+    course_information: "info",
+    course_learning_outcomes: "school",
+    course_content: "menu_book",
+    teaching_methodology: "psychology",
+    assessment: "assignment",
+    student_learning_time: "schedule",
+    references: "library_books",
+  };
+  return map[docType ?? ""] ?? "description";
+}
+
+function statusToVariant(
+  status: string | null
+): "completed" | "processing" | "needs-review" | "failed" | "not-configured" {
+  if (status === "completed") return "completed";
+  if (status === "processing") return "processing";
+  if (status === "needs_review") return "needs-review";
+  if (status === "failed") return "failed";
+  return "not-configured";
+}
+
+function accentColor(score: number): string {
+  if (score >= 90) return "var(--md-score-excellent)";
+  if (score >= 70) return "var(--md-score-good)";
+  return "var(--md-score-attention)";
 }
 
 export default async function CoursefileDetailPage({
@@ -88,8 +121,6 @@ export default async function CoursefileDetailPage({
     }>
   );
 
-  // Query generation_events for metadata matching this institution + course.
-  // The table is not in generated types — use `as never` casts.
   const { data: eventRow } = await (
     supabase
       .from("generation_events" as never)
@@ -106,156 +137,201 @@ export default async function CoursefileDetailPage({
   const docs = documents ?? [];
   const event: GenerationEvent | null = eventRow;
 
-  return (
-    <div className="mx-auto grid max-w-5xl gap-6 p-4 sm:p-8">
-      <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
-        <Link href="/workspace/coursefiles" className="hover:text-foreground hover:underline">
-          Coursefiles
-        </Link>
-        <span className="mx-2" aria-hidden>
-          /
-        </span>
-        <span className="text-foreground">{generation.course_code ?? "Unknown course"}</span>
-      </nav>
+  const normalizedScore = normalizeScore(generation.quality_score);
 
-      <header className="grid gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
+  const docsAt90Plus = docs.filter((d) => {
+    const s = normalizeScore(d.quality_score) ?? 0;
+    return s >= 90;
+  }).length;
+
+  return (
+    <div className="grid gap-6 p-4 sm:p-6 max-w-5xl mx-auto">
+      <Breadcrumb
+        items={[
+          { label: "Home", href: "/workspace" },
+          { label: "Coursefiles", href: "/workspace/coursefiles" },
+          { label: generation.course_code ?? "Coursefile" },
+        ]}
+      />
+
+      {/* Hero card */}
+      <div className="rounded-[28px] bg-[var(--md-sys-color-surface-container)] p-6 grid gap-4">
+        <div className="flex flex-wrap items-start gap-6">
+          {normalizedScore !== null && (
+            <ScoreRing
+              size={128}
+              score={normalizedScore}
+              className="shrink-0"
+            />
+          )}
+          <div className="grid gap-2 flex-1 min-w-0">
+            <h1 className="text-[28px] leading-[36px] font-bold text-[var(--md-sys-color-on-surface)]">
               {generation.course_code ?? "—"}
-              {generation.course_name ? (
-                <span className="ml-2 font-normal text-muted-foreground">
-                  {generation.course_name}
-                </span>
-              ) : null}
             </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {generation.channel && (
-              <Badge variant="outline" className="capitalize">
-                {generation.channel === "whatsapp" ? "WhatsApp" : generation.channel}
-              </Badge>
+            {generation.course_name && (
+              <p className="text-[22px] leading-[28px] text-[var(--md-sys-color-on-surface-variant)]">
+                {generation.course_name}
+              </p>
             )}
-            {generation.status && (
-              <Badge variant="secondary" className="capitalize">
-                {generation.status}
-              </Badge>
-            )}
-            {qualityBadge(generation.quality_score)}
+            <div className="flex flex-wrap gap-2 items-center">
+              <StatusChip variant={statusToVariant(generation.status)} />
+              {normalizedScore !== null && <ScoreBand score={normalizedScore} />}
+            </div>
+
+            {/* Metadata row */}
+            <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] leading-[20px] text-[var(--md-sys-color-on-surface-variant)]">
+              <div className="flex items-center gap-1">
+                <Icon name="calendar_today" size={18} aria-hidden="true" />
+                <dt className="sr-only">Generated</dt>
+                <dd>{dateFmt.format(new Date(generation.created_at))}</dd>
+              </div>
+              {event?.total_tokens != null && (
+                <div className="flex items-center gap-1">
+                  <Icon name="token" size={18} aria-hidden="true" />
+                  <dt className="sr-only">Tokens</dt>
+                  <dd className="tabular-nums">{event.total_tokens.toLocaleString()}</dd>
+                </div>
+              )}
+              {event?.cost_myr != null && (
+                <div className="flex items-center gap-1">
+                  <Icon name="payments" size={18} aria-hidden="true" />
+                  <dt className="sr-only">Cost</dt>
+                  <dd className="tabular-nums">MYR {event.cost_myr.toFixed(4)}</dd>
+                </div>
+              )}
+              {event?.duration_ms != null && (
+                <div className="flex items-center gap-1">
+                  <Icon name="timer" size={18} aria-hidden="true" />
+                  <dt className="sr-only">Duration</dt>
+                  <dd className="tabular-nums">{formatDuration(event.duration_ms)}</dd>
+                </div>
+              )}
+            </dl>
+
+            {/* Action buttons */}
+            <div className="flex flex-wrap gap-2 mt-2">
+              <Button variant="filled" icon="download" disabled>
+                Download All
+              </Button>
+              {event?.drive_folder_url && (
+                <a
+                  href={event.drive_folder_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 items-center gap-2 rounded-[20px] pl-4 pr-6 text-[14px] font-medium bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                >
+                  <Icon name="open_in_new" size={18} />
+                  View in Drive
+                </a>
+              )}
+              <Button variant="outlined" icon="refresh" disabled>
+                Re-generate All
+              </Button>
+            </div>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Generated {dateFmt.format(new Date(generation.created_at))}
-        </p>
+      </div>
 
-        {/* Generation metadata */}
-        {event && (
-          <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-2 rounded-xl border bg-muted/40 px-4 py-3 text-sm">
-            <div className="flex items-center gap-1.5">
-              <dt className="text-muted-foreground">Tokens</dt>
-              <dd className="font-medium tabular-nums">
-                {event.total_tokens !== null
-                  ? event.total_tokens.toLocaleString()
-                  : "—"}
-              </dd>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <dt className="text-muted-foreground">Cost</dt>
-              <dd className="font-medium tabular-nums">
-                {event.cost_myr !== null
-                  ? `MYR ${event.cost_myr.toFixed(4)}`
-                  : "—"}
-              </dd>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <dt className="text-muted-foreground">Duration</dt>
-              <dd className="font-medium tabular-nums">{formatDuration(event.duration_ms)}</dd>
-            </div>
-            {event.drive_folder_url && (
-              <div className="flex items-center gap-1.5">
-                <dt className="sr-only">Google Drive</dt>
-                <dd>
-                  <a
-                    href={event.drive_folder_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                    View in Drive
-                  </a>
-                </dd>
-              </div>
-            )}
-          </dl>
-        )}
-      </header>
+      {/* Documents section */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">
+          Documents
+        </h2>
+        <span className="text-[14px] leading-[20px] text-[var(--md-sys-color-on-surface-variant)]">
+          {docsAt90Plus} of {docs.length} at 90+
+        </span>
+      </div>
 
       {docs.length === 0 ? (
-        <div className="rounded-2xl border bg-card p-8 text-center">
-          <p className="text-sm text-muted-foreground">No documents in this generation yet.</p>
-        </div>
+        <EmptyState
+          icon="description"
+          title="No documents yet"
+          description="Documents will appear here once generation completes."
+        />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border bg-card">
-          <table className="w-full text-sm">
-            <thead className="border-b bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">Document</th>
-                <th className="px-4 py-2 font-medium">Score</th>
-                <th className="px-4 py-2 font-medium">Pages</th>
-                <th className="px-4 py-2 font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {docs.map((doc) => (
-                <tr key={doc.id}>
-                  <td className="px-4 py-3 font-medium">
-                    {doc.title ?? doc.doc_type ?? "Document"}
-                  </td>
-                  <td className="px-4 py-3">{qualityBadge(doc.quality_score)}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {doc.page_count !== null ? doc.page_count : "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-3">
-                      {doc.file_path ? (
-                        <a
-                          href={doc.file_path}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          View in Drive
-                        </a>
-                      ) : (
-                        <span className="text-muted-foreground">Not available</span>
-                      )}
-                      {doc.doc_type && (
-                        <Link
-                          href={`/workspace/coursefiles/${generation.id}/edit/${doc.doc_type}`}
-                          className="inline-flex items-center gap-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          aria-label={`Edit ${doc.title ?? doc.doc_type}`}
-                        >
-                          <FileEdit aria-hidden="true" className="h-3.5 w-3.5" />
-                          Edit
-                        </Link>
-                      )}
-                      <button
-                        type="button"
-                        disabled
-                        aria-label={`Re-generate ${doc.title ?? doc.doc_type ?? "document"}`}
-                        className="inline-flex cursor-not-allowed items-center gap-1 text-muted-foreground opacity-50"
-                        title="Re-generate (coming soon)"
-                      >
-                        <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
-                        Re-generate
-                      </button>
+        <div className="flex flex-wrap gap-3">
+          {docs.map((doc) => {
+            const docScore = normalizeScore(doc.quality_score);
+            const accent = docScore !== null ? accentColor(docScore) : "var(--md-sys-color-outline-variant)";
+            return (
+              <div
+                key={doc.id}
+                className="basis-[400px] flex-1 min-w-[280px] flex flex-col gap-4 rounded-[12px] bg-[var(--md-sys-color-surface-container)] p-4 border-l-4"
+                style={{ borderLeftColor: accent }}
+              >
+                {/* Top row */}
+                <div className="flex items-start gap-3">
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      backgroundColor: "var(--md-sys-color-primary-container)",
+                      color: "var(--md-sys-color-on-primary-container)",
+                    }}
+                  >
+                    <Icon name={docTypeIcon(doc.doc_type)} size={20} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[16px] leading-[24px] font-medium text-[var(--md-sys-color-on-surface)] truncate">
+                      {doc.title ?? doc.doc_type ?? "Document"}
+                    </p>
+                    {doc.page_count != null && (
+                      <p className="text-[12px] leading-[16px] text-[var(--md-sys-color-on-surface-variant)]">
+                        {doc.page_count} {doc.page_count === 1 ? "page" : "pages"}
+                      </p>
+                    )}
+                  </div>
+                  {docScore !== null && <ScoreBand score={docScore} className="shrink-0" />}
+                </div>
+
+                {/* Score bar */}
+                {docScore !== null && (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-[12px] leading-[16px] text-[var(--md-sys-color-on-surface-variant)]">
+                      <span>Quality score</span>
+                      <span className="font-medium" style={{ color: accent }}>
+                        {docScore}
+                      </span>
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <div className="h-1.5 w-full rounded-full bg-[var(--md-sys-color-outline-variant)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-[width] duration-300"
+                        style={{ width: `${docScore}%`, backgroundColor: accent }}
+                        role="progressbar"
+                        aria-valuenow={docScore}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`Quality score: ${docScore} out of 100`}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {doc.doc_type && (
+                    <Link
+                      href={`/workspace/coursefiles/${generation.id}/edit/${doc.doc_type}`}
+                      className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                    >
+                      <Icon name="edit_document" size={18} />
+                      Edit
+                    </Link>
+                  )}
+                  {doc.file_path && (
+                    <a
+                      href={doc.file_path}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium text-[var(--md-sys-color-primary)]"
+                    >
+                      <Icon name="open_in_new" size={18} />
+                      View in Drive
+                    </a>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
