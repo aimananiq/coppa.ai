@@ -280,3 +280,14 @@ img.ProseMirror-separator {
 .ProseMirror-focused .ProseMirror-gapcursor {
   display: block;
 }
+
+/* M3 Score ring animation */
+@keyframes ringIn {
+  from { stroke-dasharray: 0 100; }
+}
+.ring {
+  animation: ringIn 0.7s cubic-bezier(0.2, 0, 0, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring { animation: none; }
+}
