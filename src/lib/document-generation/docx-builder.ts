@@ -308,7 +308,7 @@ function coverPage(opts: {
   subtitle?: string;
   metadata?: Array<[string, string]>;
 }): Array<Paragraph | Table> {
-  const children: Paragraph[] = [];
+  const children: Array<Paragraph | Table> = [];
 
   // Top spacing
   children.push(emptyPara(600));
@@ -703,11 +703,13 @@ async function buildTable4Content(data: Record<string, string>): Promise<Array<P
       });
       if (sltLabels.length > 0 && sltHours.some((h) => h > 0)) {
         const chartBuf = await tryRenderChart("renderSltDistributionChart", sltLabels, sltHours);
-        content.push(new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 100 },
-          children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
-        }));
+        if (chartBuf) {
+          content.push(new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 100 },
+            children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
+          }));
+        }
       }
     } catch {
       // Chart generation is non-critical; skip gracefully
@@ -831,12 +833,14 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
         const safeLabels = chartLabels.filter((_, i) => chartPcts[i]! >= 0);
         const safePcts = chartPcts.filter((p) => p >= 0);
         const chartBuf = await tryRenderChart("renderAssessmentAttainmentChart", safeLabels, safePcts, 65);
-        content.push(emptyPara(60));
-        content.push(new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 100 },
-          children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
-        }));
+        if (chartBuf) {
+          content.push(emptyPara(60));
+          content.push(new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 100 },
+            children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
+          }));
+        }
       }
     } catch {
       // Chart generation is non-critical; skip gracefully
@@ -1298,12 +1302,14 @@ async function buildJSUContent(data: Record<string, string>): Promise<Array<Para
         const totalWeight = chartWeights.reduce((s, w) => s + w, 0);
         const equalShare = totalWeight > 0 ? Math.round(totalWeight / chartLabels.length) : 100 / chartLabels.length;
         const chartBuf = await tryRenderChart("renderCloWeightDistributionChart", chartLabels, chartWeights, equalShare);
-        content.push(emptyPara(60));
-        content.push(new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 100 },
-          children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
-        }));
+        if (chartBuf) {
+          content.push(emptyPara(60));
+          content.push(new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 100 },
+            children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
+          }));
+        }
       }
     } catch {
       // Chart generation is non-critical; skip gracefully
@@ -1552,7 +1558,7 @@ export async function buildDocx(options: BuildDocxOptions): Promise<Buffer> {
 
   // Build content based on doc type
   resetSections();
-  let docContent: Paragraph[];
+  let docContent: Array<Paragraph | Table>;
   switch (docType) {
     case "table4":
       docContent = await buildTable4Content(data);
