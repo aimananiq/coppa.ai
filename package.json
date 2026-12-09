@@ -29,6 +29,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@base-ui/react": "^1.9.0",
+    "@material/material-color-utilities": "^0.4.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "@tiptap/extension-table": "3.35.1",
@@ -36,6 +37,8 @@
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
     "bullmq": "^6.7.10",
+    "chart.js": "^4.6.3",
+    "chartjs-node-canvas": "^5.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",

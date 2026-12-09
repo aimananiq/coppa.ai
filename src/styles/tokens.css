@@ -1,0 +1,91 @@
+/* Auto-generated M3 tokens — do not edit manually */
+/* Seed: #014181 */
+/* Run: npx tsx scripts/generate-m3-tokens.ts */
+
+:root {
+  --md-sys-color-primary: #275ea7;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #d6e3ff;
+  --md-sys-color-on-primary-container: #001b3d;
+  --md-sys-color-secondary: #555f71;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #d9e3f8;
+  --md-sys-color-on-secondary-container: #121c2b;
+  --md-sys-color-tertiary: #6f5675;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #f9d8fe;
+  --md-sys-color-on-tertiary-container: #28132f;
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #ffdad6;
+  --md-sys-color-on-error-container: #410002;
+  --md-sys-color-background: #fdfbff;
+  --md-sys-color-on-background: #1a1b1e;
+  --md-sys-color-surface: #fdfbff;
+  --md-sys-color-on-surface: #1a1b1e;
+  --md-sys-color-surface-variant: #e0e2ec;
+  --md-sys-color-on-surface-variant: #43474e;
+  --md-sys-color-outline: #74777f;
+  --md-sys-color-outline-variant: #c4c6cf;
+  --md-sys-color-shadow: #000000;
+  --md-sys-color-scrim: #000000;
+  --md-sys-color-inverse-surface: #2f3033;
+  --md-sys-color-inverse-on-surface: #f1f0f4;
+  --md-sys-color-inverse-primary: #a8c8ff;
+}
+
+:root.dark {
+  --md-sys-color-primary: #a8c8ff;
+  --md-sys-color-on-primary: #003062;
+  --md-sys-color-primary-container: #00468b;
+  --md-sys-color-on-primary-container: #d6e3ff;
+  --md-sys-color-secondary: #bdc7dc;
+  --md-sys-color-on-secondary: #273141;
+  --md-sys-color-secondary-container: #3e4758;
+  --md-sys-color-on-secondary-container: #d9e3f8;
+  --md-sys-color-tertiary: #dcbce1;
+  --md-sys-color-on-tertiary: #3e2845;
+  --md-sys-color-tertiary-container: #563e5c;
+  --md-sys-color-on-tertiary-container: #f9d8fe;
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: #93000a;
+  --md-sys-color-on-error-container: #ffb4ab;
+  --md-sys-color-background: #1a1b1e;
+  --md-sys-color-on-background: #e3e2e6;
+  --md-sys-color-surface: #1a1b1e;
+  --md-sys-color-on-surface: #e3e2e6;
+  --md-sys-color-surface-variant: #43474e;
+  --md-sys-color-on-surface-variant: #c4c6cf;
+  --md-sys-color-outline: #8e9099;
+  --md-sys-color-outline-variant: #43474e;
+  --md-sys-color-shadow: #000000;
+  --md-sys-color-scrim: #000000;
+  --md-sys-color-inverse-surface: #e3e2e6;
+  --md-sys-color-inverse-on-surface: #2f3033;
+  --md-sys-color-inverse-primary: #275ea7;
+}
+
+/* Score bands (custom) */
+:root {
+  --md-score-excellent: #157A50;
+  --md-score-excellent-container: #C2F0D8;
+  --md-score-excellent-on: #0A3D28;
+  --md-score-good: #8A6500;
+  --md-score-good-container: #FFDFA0;
+  --md-score-good-on: #261A00;
+  --md-score-attention: #BA1A1A;
+  --md-score-attention-container: #FFDAD6;
+  --md-score-attention-on: #410002;
+}
+:root.dark {
+  --md-score-excellent: #6CD4A8;
+  --md-score-excellent-container: #0A5C3A;
+  --md-score-excellent-on: #C2F0D8;
+  --md-score-good: #EBC155;
+  --md-score-good-container: #5B4300;
+  --md-score-good-on: #FFDFA0;
+  --md-score-attention: #FFB4AB;
+  --md-score-attention-container: #93000A;
+  --md-score-attention-on: #FFDAD6;
+}
