@@ -2,8 +2,10 @@
  * Chart generation for DOCX academic documents.
  * Uses chartjs-node-canvas to produce PNG buffers for embedding in Word files.
  */
-import { ChartJSNodeCanvas } from "chartjs-node-canvas";
-import type { ChartConfiguration } from "chart.js";
+/**
+ * All imports are dynamic — this module is only usable when
+ * chartjs-node-canvas (+ canvas native) is installed.
+ */
 
 const WIDTH = 600;
 const HEIGHT = 350;
@@ -15,7 +17,8 @@ const ACCENT = "#C4953A";
 const GRID = "#E5E7EB";
 const TEXT = "#333333";
 
-function makeCanvas(): ChartJSNodeCanvas {
+async function makeCanvas() {
+  const { ChartJSNodeCanvas } = await import("chartjs-node-canvas");
   return new ChartJSNodeCanvas({
     width: WIDTH,
     height: HEIGHT,
@@ -36,9 +39,10 @@ export async function renderCloWeightDistributionChart(
   weights: number[],
   equalShare: number,
 ): Promise<Buffer> {
-  const canvas = makeCanvas();
+  const canvas = await makeCanvas();
 
-  const config: ChartConfiguration = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const config: any = {
     type: "bar",
     data: {
       labels: cloLabels,
@@ -116,9 +120,10 @@ export async function renderAssessmentAttainmentChart(
   attainmentPcts: number[],
   benchmark: number,
 ): Promise<Buffer> {
-  const canvas = makeCanvas();
+  const canvas = await makeCanvas();
 
-  const config: ChartConfiguration = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const config: any = {
     type: "bar",
     data: {
       labels: assessmentLabels,
@@ -195,7 +200,7 @@ export async function renderSltDistributionChart(
   labels: string[],
   hours: number[],
 ): Promise<Buffer> {
-  const canvas = makeCanvas();
+  const canvas = await makeCanvas();
 
   const palette = [
     PRIMARY,
@@ -208,7 +213,8 @@ export async function renderSltDistributionChart(
     "#6BAFAF",
   ];
 
-  const config: ChartConfiguration = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const config: any = {
     type: "pie",
     data: {
       labels,
