@@ -14,7 +14,7 @@ describe("mail templates", () => {
     expect(m.html).toContain("&lt;script&gt;");
     expect(m.html).toContain('href="http://localhost:3000/invite/abc"');
     expect(m.text).toContain("Accept invitation: http://localhost:3000/invite/abc");
-    expect(m.subject).toBe("You're invited to <script>alert(1)</script> Uni on COPPA.ai");
+    expect(m.subject).toBe("You're invited to <script>alert(1)</script> Uni on coursefile.ai");
   });
 
   it("review decision mail includes the comment only when present", () => {
