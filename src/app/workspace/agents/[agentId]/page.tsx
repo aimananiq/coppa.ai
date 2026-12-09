@@ -129,21 +129,21 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
     <div className="flex h-[calc(100dvh-var(--appshell-topbar-height,0px))] overflow-hidden">
       {/* Conversation list sidebar */}
       <aside
-        className="hidden w-[280px] shrink-0 flex-col border-r border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container-low] overflow-hidden sm:flex"
+        className="hidden w-[280px] shrink-0 flex-col border-r border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] overflow-hidden sm:flex"
         aria-label="Conversation history"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-3 py-3 border-b border-[--md-sys-color-outline-variant]">
+        <div className="flex items-center justify-between px-3 py-3 border-b border-[var(--md-sys-color-outline-variant)]">
           <div className="flex items-center gap-2">
             <AgentAvatar agent={agent} size="sm" />
             <div>
               <p className="type-title-small font-semibold">{agent.codename}</p>
-              <p className="type-body-small text-[--md-sys-color-on-surface-variant]">{agent.title}</p>
+              <p className="type-body-small text-[var(--md-sys-color-on-surface-variant)]">{agent.title}</p>
             </div>
           </div>
           <Link
             href={`/workspace/agents/${agent.id}`}
-            className="type-label-medium text-[--md-sys-color-primary] hover:underline"
+            className="type-label-medium text-[var(--md-sys-color-primary)] hover:underline"
           >
             New
           </Link>
@@ -162,7 +162,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
         </div>
         {/* JEBAT project panel */}
         {isJebat && (
-          <div className="border-t border-[--md-sys-color-outline-variant] p-3">
+          <div className="border-t border-[var(--md-sys-color-outline-variant)] p-3">
             <ProjectPanel projects={projects} activeId={activeProjectId} />
           </div>
         )}
@@ -173,7 +173,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
         {/* Context chip */}
         {course && (
           <div className="px-4 pt-3 shrink-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[--md-sys-color-secondary-container] text-[--md-sys-color-on-secondary-container] px-3 py-1 type-label-medium">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] px-3 py-1 type-label-medium">
               <Icon name="menu_book" size={18} aria-hidden />
               Context: {course.code}
             </span>

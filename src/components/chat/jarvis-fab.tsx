@@ -128,23 +128,23 @@ export function JarvisFab() {
             "fixed bottom-20 right-4 z-50 max-sm:bottom-0 max-sm:right-0 max-sm:left-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none",
             "w-[460px] max-w-[calc(100vw-2rem)] h-[700px] max-h-[80dvh]",
             "rounded-[28px] flex flex-col overflow-hidden",
-            "bg-[--md-sys-color-surface-container-low]",
+            "bg-[var(--md-sys-color-surface-container-low)]",
             "shadow-[0_4px_8px_3px_rgba(0,0,0,.15),0_1px_3px_rgba(0,0,0,.3)]"
           )}
           style={{ animation: "slideUpIn 200ms cubic-bezier(.2,0,0,1)" }}
         >
           {/* Panel header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[--md-sys-color-outline-variant] shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--md-sys-color-outline-variant)] shrink-0">
             <div className="flex items-center gap-2">
-              <div className="size-8 rounded-full bg-[--md-sys-color-tertiary-container] flex items-center justify-center">
-                <Icon name="auto_awesome" size={18} className="text-[--md-sys-color-on-tertiary-container]" aria-hidden />
+              <div className="size-8 rounded-full bg-[var(--md-sys-color-tertiary-container)] flex items-center justify-center">
+                <Icon name="auto_awesome" size={18} className="text-[var(--md-sys-color-on-tertiary-container)]" aria-hidden />
               </div>
-              <span className="type-title-small font-semibold text-[--md-sys-color-on-surface]">JARVIS</span>
+              <span className="type-title-small font-semibold text-[var(--md-sys-color-on-surface)]">JARVIS</span>
             </div>
             <div className="flex items-center gap-1">
               <Link
                 href="/workspace/agents/jarvis"
-                className="type-label-medium text-[--md-sys-color-primary] hover:underline px-2"
+                className="type-label-medium text-[var(--md-sys-color-primary)] hover:underline px-2"
               >
                 Open full chat
               </Link>
@@ -160,11 +160,11 @@ export function JarvisFab() {
           >
             {messages.length === 0 && (
               <div className="flex flex-col items-center justify-center h-full gap-3 text-center">
-                <div className="size-12 rounded-full bg-[--md-sys-color-tertiary-container] flex items-center justify-center">
-                  <Icon name="auto_awesome" size={24} className="text-[--md-sys-color-on-tertiary-container]" aria-hidden />
+                <div className="size-12 rounded-full bg-[var(--md-sys-color-tertiary-container)] flex items-center justify-center">
+                  <Icon name="auto_awesome" size={24} className="text-[var(--md-sys-color-on-tertiary-container)]" aria-hidden />
                 </div>
-                <p className="type-title-small text-[--md-sys-color-on-surface]">Ask JARVIS anything</p>
-                <p className="type-body-small text-[--md-sys-color-on-surface-variant]">Academic guidance, compliance checks, document review.</p>
+                <p className="type-title-small text-[var(--md-sys-color-on-surface)]">Ask JARVIS anything</p>
+                <p className="type-body-small text-[var(--md-sys-color-on-surface-variant)]">Academic guidance, compliance checks, document review.</p>
               </div>
             )}
             {messages.map((m) => (
@@ -179,24 +179,24 @@ export function JarvisFab() {
                   className={cn(
                     "max-w-[80%] px-3 py-2 type-body-medium",
                     m.role === "user"
-                      ? "rounded-[10px_10px_3px_10px] bg-[--md-sys-color-primary-container] text-[--md-sys-color-on-primary-container]"
-                      : "rounded-[3px_10px_10px_10px] bg-[--md-sys-color-surface-container] text-[--md-sys-color-on-surface]"
+                      ? "rounded-[10px_10px_3px_10px] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
+                      : "rounded-[3px_10px_10px_10px] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)]"
                   )}
                 >
                   {m.content || (
-                    <span className="animate-pulse text-[--md-sys-color-on-surface-variant]">Thinking…</span>
+                    <span className="animate-pulse text-[var(--md-sys-color-on-surface-variant)]">Thinking…</span>
                   )}
                 </div>
               </div>
             ))}
             {error && (
-              <p className="type-body-small text-[--md-sys-color-error] text-center">{error}</p>
+              <p className="type-body-small text-[var(--md-sys-color-error)] text-center">{error}</p>
             )}
             <div ref={endRef} />
           </div>
 
           {/* Input */}
-          <div className="shrink-0 border-t border-[--md-sys-color-outline-variant] px-3 py-2 flex items-end gap-2">
+          <div className="shrink-0 border-t border-[var(--md-sys-color-outline-variant)] px-3 py-2 flex items-end gap-2">
             <label htmlFor="jarvis-fab-input" className="sr-only">
               Ask JARVIS
             </label>
@@ -212,10 +212,10 @@ export function JarvisFab() {
               disabled={busy}
               className={cn(
                 "flex-1 max-h-32 min-h-10 resize-none rounded-[10px] px-3 py-2",
-                "border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container-low]",
-                "type-body-medium text-[--md-sys-color-on-surface]",
-                "placeholder:text-[--md-sys-color-on-surface-variant]",
-                "focus:outline-2 focus:outline-[--md-sys-color-primary]",
+                "border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]",
+                "type-body-medium text-[var(--md-sys-color-on-surface)]",
+                "placeholder:text-[var(--md-sys-color-on-surface-variant)]",
+                "focus:outline-2 focus:outline-[var(--md-sys-color-primary)]",
                 "disabled:opacity-50 transition-colors"
               )}
             />

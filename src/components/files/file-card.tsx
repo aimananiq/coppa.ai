@@ -26,7 +26,7 @@ const FORMAT_ICONS: Record<"pdf" | "docx" | "xlsx", string> = {
 export function FileCard({ file }: { file: FileCardData }) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-3" data-testid="file-card">
-      <Icon name={FORMAT_ICONS[file.format]} size={40} className="shrink-0 text-[--md-sys-color-primary]" aria-hidden />
+      <Icon name={FORMAT_ICONS[file.format]} size={40} className="shrink-0 text-[var(--md-sys-color-primary)]" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium" title={file.fileName}>
           {file.fileName}

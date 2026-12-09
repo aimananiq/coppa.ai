@@ -73,9 +73,9 @@ function ExportButtons({ message, agentId, conversationId }: { message: UiMessag
   }
 
   const btn =
-    "inline-flex h-6 items-center gap-1 rounded-md border border-[--md-sys-color-outline-variant] px-1.5 type-label-small text-[--md-sys-color-on-surface-variant] hover:bg-[--md-sys-color-surface-container-high] hover:text-[--md-sys-color-on-surface] disabled:opacity-50 transition-colors";
+    "inline-flex h-6 items-center gap-1 rounded-md border border-[var(--md-sys-color-outline-variant)] px-1.5 type-label-small text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] disabled:opacity-50 transition-colors";
   return (
-    <div className="mt-2 grid gap-2 border-t border-[--md-sys-color-outline-variant] pt-2">
+    <div className="mt-2 grid gap-2 border-t border-[var(--md-sys-color-outline-variant)] pt-2">
       <div className="flex flex-wrap gap-1.5" aria-label="Answer actions">
         <button
           type="button"
@@ -105,7 +105,7 @@ function ExportButtons({ message, agentId, conversationId }: { message: UiMessag
           </button>
         )}
       </div>
-      {error && <p role="alert" className="type-body-small text-[--md-sys-color-error]">{error}</p>}
+      {error && <p role="alert" className="type-body-small text-[var(--md-sys-color-error)]">{error}</p>}
       {files.map((f) => (
         <FileCard key={f.id} file={f} />
       ))}
@@ -304,15 +304,15 @@ export function ChatPanel({
               <AgentAvatar agent={agent} size="lg" />
             </div>
             <h2 className="type-title-large font-semibold">{agent.codename}</h2>
-            <p className="mt-2 type-body-medium text-[--md-sys-color-on-surface-variant]">{agent.summary}</p>
+            <p className="mt-2 type-body-medium text-[var(--md-sys-color-on-surface-variant)]">{agent.summary}</p>
             {welcome && !hasTable4 && (
               <div
-                className="mt-6 rounded-[16px] border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container] p-4 text-left"
+                className="mt-6 rounded-[16px] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-4 text-left"
                 data-testid="jebat-welcome"
               >
                 <p className="type-body-medium">{welcome.en}</p>
-                <p className="mt-3 type-body-medium text-[--md-sys-color-on-surface-variant]">{welcome.ms}</p>
-                <p className="mt-3 type-body-small text-[--md-sys-color-on-surface-variant]">
+                <p className="mt-3 type-body-medium text-[var(--md-sys-color-on-surface-variant)]">{welcome.ms}</p>
+                <p className="mt-3 type-body-small text-[var(--md-sys-color-on-surface-variant)]">
                   {projectId ? "Use the upload area in the Academic project panel." : "Create a project in the Academic project panel first, then upload your Table 4."}
                 </p>
               </div>
@@ -325,7 +325,7 @@ export function ChatPanel({
                       type="button"
                       disabled={!hydrated || busy}
                       onClick={() => void send(undefined, q)}
-                      className="w-full rounded-[12px] border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container] px-4 py-3 text-left type-body-medium hover:bg-[--md-sys-color-surface-container-high] disabled:opacity-50 transition-colors"
+                      className="w-full rounded-[12px] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] px-4 py-3 text-left type-body-medium hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-50 transition-colors"
                     >
                       {q}
                     </button>
@@ -351,12 +351,12 @@ export function ChatPanel({
                     className={cn(
                       "max-w-[75%] min-w-0 px-4 py-3 type-body-large",
                       m.role === "user"
-                        ? "rounded-[12px_12px_4px_12px] bg-[--md-sys-color-primary-container] text-[--md-sys-color-on-primary-container] whitespace-pre-wrap"
-                        : "rounded-[4px_12px_12px_12px] bg-[--md-sys-color-surface-container] text-[--md-sys-color-on-surface]"
+                        ? "rounded-[12px_12px_4px_12px] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] whitespace-pre-wrap"
+                        : "rounded-[4px_12px_12px_12px] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)]"
                     )}
                   >
                     {m.role === "assistant" && (
-                      <p className="mb-1 type-label-medium text-[--md-sys-color-on-surface-variant]">{speaker.codename}</p>
+                      <p className="mb-1 type-label-medium text-[var(--md-sys-color-on-surface-variant)]">{speaker.codename}</p>
                     )}
                     {m.role === "assistant" && m.activities && m.activities.length > 0 && (
                       <ul className="mb-2 grid gap-1" aria-label="Tool activity">
@@ -365,7 +365,7 @@ export function ChatPanel({
                             key={a.id}
                             className={cn(
                               "flex items-center gap-1.5 type-body-small",
-                              a.status === "error" ? "text-[--md-sys-color-error]" : "text-[--md-sys-color-on-surface-variant]"
+                              a.status === "error" ? "text-[var(--md-sys-color-error)]" : "text-[var(--md-sys-color-on-surface-variant)]"
                             )}
                           >
                             <Icon
@@ -380,7 +380,7 @@ export function ChatPanel({
                       </ul>
                     )}
                     {!m.content && !m.files?.length ? (
-                      <span className="animate-pulse text-[--md-sys-color-on-surface-variant]">
+                      <span className="animate-pulse text-[var(--md-sys-color-on-surface-variant)]">
                         {m.activities?.some((a) => a.status === "running") ? "Working…" : "Thinking…"}
                       </span>
                     ) : m.role === "assistant" ? (
@@ -396,7 +396,7 @@ export function ChatPanel({
                       </div>
                     )}
                     {m.role === "assistant" && m.sources && m.sources.length > 0 && (
-                      <p className="mt-2 border-t border-[--md-sys-color-outline-variant] pt-2 type-body-small text-[--md-sys-color-on-surface-variant]">
+                      <p className="mt-2 border-t border-[var(--md-sys-color-outline-variant)] pt-2 type-body-small text-[var(--md-sys-color-on-surface-variant)]">
                         Sources: {m.sources.map((s) => `[${s.label}] ${s.title}`).join(" · ")}
                       </p>
                     )}
@@ -416,11 +416,11 @@ export function ChatPanel({
       <form
         method="post"
         onSubmit={send}
-        className="shrink-0 border-t border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface] px-4 py-3 sm:px-6"
+        className="shrink-0 border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] px-4 py-3 sm:px-6"
       >
         <div className="mx-auto grid max-w-3xl gap-2">
           {error && (
-            <p role="alert" className="type-body-small text-[--md-sys-color-error]">
+            <p role="alert" className="type-body-small text-[var(--md-sys-color-error)]">
               {error}
             </p>
           )}
@@ -432,7 +432,7 @@ export function ChatPanel({
                   type="button"
                   disabled={busy || !hydrated}
                   onClick={() => void send(undefined, q.prompt)}
-                  className="rounded-full border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container] px-3 py-1 type-label-medium hover:bg-[--md-sys-color-surface-container-high] disabled:opacity-50 transition-colors"
+                  className="rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] px-3 py-1 type-label-medium hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-50 transition-colors"
                 >
                   {q.label}
                 </button>
@@ -440,7 +440,7 @@ export function ChatPanel({
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="chat-model" className="type-label-medium text-[--md-sys-color-on-surface-variant]">
+            <label htmlFor="chat-model" className="type-label-medium text-[var(--md-sys-color-on-surface-variant)]">
               Model
             </label>
             {models.length > 0 ? (
@@ -449,15 +449,15 @@ export function ChatPanel({
                 value={model ?? ""}
                 onChange={(e) => setModel(e.target.value)}
                 disabled={busy}
-                className="h-7 max-w-full rounded-md border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container] px-2 type-label-medium focus:outline-[--md-sys-color-primary]"
+                className="h-7 max-w-full rounded-md border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] px-2 type-label-medium focus:outline-[var(--md-sys-color-primary)]"
               >
                 <ModelOptions models={models} />
               </select>
             ) : (
-              <span className="type-body-small text-[--md-sys-color-on-surface-variant]">
+              <span className="type-body-small text-[var(--md-sys-color-on-surface-variant)]">
                 No models available.{" "}
                 {canConfigureAi ? (
-                  <a href="/workspace/settings/ai" className="text-[--md-sys-color-primary] underline">
+                  <a href="/workspace/settings/ai" className="text-[var(--md-sys-color-primary)] underline">
                     Add an API key in Settings → AI
                   </a>
                 ) : (
@@ -480,10 +480,10 @@ export function ChatPanel({
               maxLength={8000}
               className={cn(
                 "flex-1 max-h-48 min-h-12 resize-none rounded-[12px] px-4 py-3",
-                "border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface-container-low]",
-                "type-body-large text-[--md-sys-color-on-surface]",
-                "placeholder:text-[--md-sys-color-on-surface-variant]",
-                "focus:outline-2 focus:outline-[--md-sys-color-primary] focus:outline-offset-0",
+                "border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]",
+                "type-body-large text-[var(--md-sys-color-on-surface)]",
+                "placeholder:text-[var(--md-sys-color-on-surface-variant)]",
+                "focus:outline-2 focus:outline-[var(--md-sys-color-primary)] focus:outline-offset-0",
                 "transition-colors"
               )}
             />
@@ -502,7 +502,7 @@ export function ChatPanel({
               />
             )}
           </div>
-          <p className="type-body-small text-[--md-sys-color-on-surface-variant]">
+          <p className="type-body-small text-[var(--md-sys-color-on-surface-variant)]">
             AI drafts can be wrong. Verify requirements against your official sources.
           </p>
         </div>

@@ -32,7 +32,7 @@ export default async function Home() {
     body: t(`landing.docs.${n}.body` as MessageKey),
   }));
   return (
-    <div className="flex flex-1 flex-col bg-[--md-sys-color-background] text-[--md-sys-color-on-background]">
+    <div className="flex flex-1 flex-col bg-[var(--md-sys-color-background)] text-[var(--md-sys-color-on-background)]">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
         <Logo />
         <nav className="flex items-center gap-2">
@@ -40,7 +40,7 @@ export default async function Home() {
           <ThemeToggle labels={themeLabels(t)} />
           <Link
             href="/login"
-            className="inline-flex h-10 items-center rounded-[20px] px-6 text-sm font-medium text-[--md-sys-color-primary] transition-colors hover:bg-[--md-sys-color-primary-container]/30"
+            className="inline-flex h-10 items-center rounded-[20px] px-6 text-sm font-medium text-[var(--md-sys-color-primary)] transition-colors hover:bg-[var(--md-sys-color-primary-container)]/30"
           >
             {t("nav.signIn")}
           </Link>
@@ -53,13 +53,13 @@ export default async function Home() {
       <main className="flex-1">
         {/* Hero */}
         <section className="mx-auto max-w-6xl px-4 pt-16 pb-20 text-center sm:px-6">
-          <p className="mx-auto mb-5 w-fit rounded-full bg-[--md-sys-color-secondary-container] px-3 py-1 text-xs font-medium text-[--md-sys-color-on-secondary-container]">
+          <p className="mx-auto mb-5 w-fit rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)]">
             {t("landing.eyebrow")}
           </p>
           <h1 className="type-headline-large mx-auto max-w-3xl text-balance sm:text-[3.5rem] sm:leading-[4rem]">
             {t("landing.title")}
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl type-body-large text-pretty text-[--md-sys-color-on-surface-variant]">
+          <p className="mx-auto mt-6 max-w-2xl type-body-large text-pretty text-[var(--md-sys-color-on-surface-variant)]">
             {t("landing.lead")}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -77,33 +77,33 @@ export default async function Home() {
           {PILLARS.map(({ icon, title, body }) => (
             <div
               key={title}
-              className="rounded-[28px] bg-[--md-sys-color-surface-container] p-6"
+              className="rounded-[28px] bg-[var(--md-sys-color-surface-container)] p-6"
             >
-              <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-[--md-sys-color-primary-container]">
-                <Icon name={icon} size={20} className="text-[--md-sys-color-on-primary-container]" aria-hidden />
+              <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-[var(--md-sys-color-primary-container)]">
+                <Icon name={icon} size={20} className="text-[var(--md-sys-color-on-primary-container)]" aria-hidden />
               </div>
               <h2 className="type-title-medium font-semibold">{title}</h2>
-              <p className="mt-2 type-body-medium text-[--md-sys-color-on-surface-variant]">{body}</p>
+              <p className="mt-2 type-body-medium text-[var(--md-sys-color-on-surface-variant)]">{body}</p>
             </div>
           ))}
         </section>
 
         {/* Document cards */}
-        <section className="bg-[--md-sys-color-surface-container-low]">
+        <section className="bg-[var(--md-sys-color-surface-container-low)]">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
             <h2 className="type-headline-small font-semibold">{t("landing.docs.title")}</h2>
-            <p className="mt-2 type-body-large text-[--md-sys-color-on-surface-variant]">{t("landing.docs.lead")}</p>
+            <p className="mt-2 type-body-large text-[var(--md-sys-color-on-surface-variant)]">{t("landing.docs.lead")}</p>
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {DOCS.map(({ icon, title, body }) => (
                 <li
                   key={title}
-                  className="rounded-[28px] border border-[--md-sys-color-outline-variant] bg-[--md-sys-color-surface] p-5"
+                  className="rounded-[28px] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5"
                 >
-                  <div className="mb-3 flex size-9 items-center justify-center rounded-full bg-[--md-sys-color-secondary-container]">
-                    <Icon name={icon} size={18} className="text-[--md-sys-color-on-secondary-container]" aria-hidden />
+                  <div className="mb-3 flex size-9 items-center justify-center rounded-full bg-[var(--md-sys-color-secondary-container)]">
+                    <Icon name={icon} size={18} className="text-[var(--md-sys-color-on-secondary-container)]" aria-hidden />
                   </div>
                   <p className="type-title-small font-semibold">{title}</p>
-                  <p className="mt-1 type-body-medium text-[--md-sys-color-on-surface-variant]">{body}</p>
+                  <p className="mt-1 type-body-medium text-[var(--md-sys-color-on-surface-variant)]">{body}</p>
                 </li>
               ))}
             </ul>
@@ -113,7 +113,7 @@ export default async function Home() {
         {/* CTA footer section */}
         <section className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6">
           <h2 className="type-headline-medium font-semibold">{t("landing.title")}</h2>
-          <p className="mx-auto mt-4 max-w-xl type-body-large text-[--md-sys-color-on-surface-variant]">
+          <p className="mx-auto mt-4 max-w-xl type-body-large text-[var(--md-sys-color-on-surface-variant)]">
             {t("landing.lead")}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -124,7 +124,7 @@ export default async function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-[--md-sys-color-outline-variant] py-8 text-center type-body-small text-[--md-sys-color-on-surface-variant]">
+      <footer className="border-t border-[var(--md-sys-color-outline-variant)] py-8 text-center type-body-small text-[var(--md-sys-color-on-surface-variant)]">
         © {new Date().getFullYear()} coursefile.ai · {t("landing.footer")}
         {" · "}
         <Link href="/privacy" className="underline-offset-4 hover:underline">
