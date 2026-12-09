@@ -28,7 +28,13 @@ import {
   TableBorders,
   VerticalAlign,
   PageBreak,
+  ImageRun,
 } from "docx";
+import {
+  renderCloWeightDistributionChart,
+  renderSltDistributionChart,
+  renderAssessmentAttainmentChart,
+} from "./charts";
 
 // ---------------------------------------------------------------------------
 // Design tokens
@@ -133,6 +139,53 @@ function richPara(
 
 function emptyPara(height = 200): Paragraph {
   return new Paragraph({ spacing: { after: height }, children: [] });
+}
+
+function bulletPara(text: string, num?: number): Paragraph {
+  return new Paragraph({
+    spacing: { before: 40, after: 60 },
+    children: [
+      run(num != null ? `${num}. ` : "• ", { bold: true, size: SIZE.small, color: COLOR.secondary }),
+      run(text, { size: SIZE.small }),
+    ],
+  });
+}
+
+/**
+ * Parse a markdown table string into headers + rows.
+ * Returns null if the text does not look like a markdown table.
+ */
+function parseMarkdownTable(text: string): { headers: string[]; rows: string[][] } | null {
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  // Need at least a header row and a separator
+  if (lines.length < 2) return null;
+
+  // First line must start and end with |
+  if (!lines[0]!.startsWith("|") || !lines[0]!.endsWith("|")) return null;
+
+  // Second line must be a separator (--- cells)
+  if (!/^\|[\s|:-]+\|$/.test(lines[1]!)) return null;
+
+  const splitRow = (line: string): string[] =>
+    line
+      .slice(1, -1) // remove leading/trailing |
+      .split("|")
+      .map((c) => c.trim());
+
+  const headers = splitRow(lines[0]!);
+  const rows: string[][] = [];
+
+  for (let i = 2; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (!line.startsWith("|") || !line.endsWith("|")) continue;
+    rows.push(splitRow(line));
+  }
+
+  return { headers, rows };
 }
 
 // ---------------------------------------------------------------------------
@@ -513,7 +566,7 @@ function val(data: Record<string, string>, key: string, fallback = ""): string {
 // Document builders
 // ---------------------------------------------------------------------------
 
-function buildTable4Content(data: Record<string, string>): Paragraph[] {
+async function buildTable4Content(data: Record<string, string>): Promise<Paragraph[]> {
   const content: Paragraph[] = [];
 
   // Course Info
@@ -579,6 +632,29 @@ function buildTable4Content(data: Record<string, string>): Paragraph[] {
         run(variance, { size: SIZE.small, color: isFlag ? COLOR.major : COLOR.pass }),
       ]));
     }
+    content.push(emptyPara(60));
+
+    // SLT pie chart — labels from rows, sum column values
+    try {
+      const sltLabels = sltRows.map((r) => r["Mode"] ?? "").filter(Boolean);
+      const sltHours = sltRows.map((r) => {
+        const cell = r["Hours per Session × Sessions = Subtotal"] ?? r["Hours"] ?? "0";
+        // Extract the final number from "2 × 14 = 28" style strings
+        const match = cell.match(/=\s*(\d+)/);
+        return match ? Number(match[1]) : Number(cell) || 0;
+      });
+      if (sltLabels.length > 0 && sltHours.some((h) => h > 0)) {
+        const chartBuf = await renderSltDistributionChart(sltLabels, sltHours);
+        content.push(new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 100 },
+          children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
+        }));
+      }
+    } catch {
+      // Chart generation is non-critical; skip gracefully
+    }
+
     content.push(emptyPara(100));
   }
 
@@ -610,7 +686,7 @@ function buildTable4Content(data: Record<string, string>): Paragraph[] {
   return content;
 }
 
-function buildCQIContent(data: Record<string, string>, triggers?: TriggerData[]): Paragraph[] {
+async function buildCQIContent(data: Record<string, string>, triggers?: TriggerData[]): Promise<Paragraph[]> {
   const content: Paragraph[] = [];
 
   // Executive Summary with KPI cards
@@ -673,14 +749,41 @@ function buildCQIContent(data: Record<string, string>, triggers?: TriggerData[])
       run("[A7.S1]", { bold: true, size: SIZE.caption, color: COLOR.pass }),
     ], { spacingAfter: 120 }));
     content.push(dataTable(
-      ["CLO", "Attainment Rate", "Benchmark", "Status"],
+      ["CLO", "Description", "Attainment Rate", "PLO", "Status"],
       attainment.map((r) => [
         r["clo"] ?? r["CLO"] ?? "",
-        r["attainment_rate"] ?? r["Attainment Rate (%)"] ?? "",
-        r["benchmark"] ?? r["Benchmark (%)"] ?? "65%",
-        r["status"] ?? r["Status"] ?? "",
+        (r["description"] ?? "").slice(0, 100),
+        r["attainment_rate"] ?? r["Attainment Rate (%)"] ?? "[DATA REQUIRED]",
+        r["plo"] ?? "",
+        r["status"] ?? r["Status"] ?? "[DATA REQUIRED]",
       ]),
+      [8, 42, 15, 10, 25],
     ));
+
+    // Attainment chart — only if we have real numeric data
+    try {
+      const chartLabels = attainment.map((r) => r["clo"] ?? r["CLO"] ?? "");
+      const chartPcts = attainment.map((r) => {
+        const v = r["attainment_rate"] ?? r["Attainment Rate (%)"] ?? "";
+        const n = parseFloat(v.replace(/[^0-9.]/g, ""));
+        return isNaN(n) ? -1 : n;
+      });
+      const hasData = chartPcts.some((p) => p >= 0);
+      if (hasData && chartLabels.length > 0) {
+        const safeLabels = chartLabels.filter((_, i) => chartPcts[i]! >= 0);
+        const safePcts = chartPcts.filter((p) => p >= 0);
+        const chartBuf = await renderAssessmentAttainmentChart(safeLabels, safePcts, 65);
+        content.push(emptyPara(60));
+        content.push(new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 100 },
+          children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
+        }));
+      }
+    } catch {
+      // Chart generation is non-critical; skip gracefully
+    }
+
     content.push(emptyPara(100));
   }
 
@@ -786,23 +889,124 @@ function buildLessonPlanContent(data: Record<string, string>): Paragraph[] {
   }
 
   // Assessment Briefs with Rubrics
-  const briefs = extractArray(data, "assessment_briefs");
-  if (briefs.length > 0) {
+  // Keys follow pattern: assessment_briefs_<N>_<field>, with nested:
+  //   _submission_requirements_<field>  → 2-col table
+  //   _required_evidence_<N>            → numbered bullet points
+  //   _rubric_<N>_criterion / _rubric_<N>_levels_<Level> / _rubric_<N>_weight → rubric table
+  const briefIndices = new Set<string>();
+  for (const key of Object.keys(data)) {
+    const m = key.match(/^assessment_briefs_(\d+)_/);
+    if (m) briefIndices.add(m[1]!);
+  }
+  const sortedBriefIndices = [...briefIndices].sort((a, b) => Number(a) - Number(b));
+
+  if (sortedBriefIndices.length > 0) {
     content.push(sectionHeading("Assessment Briefs"));
-    for (const brief of briefs) {
-      const name = brief["assessment_name"] ?? brief["name"] ?? brief["value"] ?? "Assessment";
-      content.push(subHeading(name));
-      for (const [key, value] of Object.entries(brief)) {
-        if (key === "assessment_name" || key === "name" || key === "value") continue;
-        const label = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-        if (value.length > 200) {
-          content.push(richPara([run(label, { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
-          content.push(para(value, { size: SIZE.small }));
-        } else {
-          content.push(richPara([run(`${label}: `, { bold: true, size: SIZE.small }), run(value, { size: SIZE.small })]));
-        }
+
+    for (const idx of sortedBriefIndices) {
+      const prefix = `assessment_briefs_${idx}`;
+
+      // Top-level brief metadata
+      const title = val(data, `${prefix}_title`, val(data, `${prefix}_assessment_name`, `Assessment ${Number(idx) + 1}`));
+      const briefId = val(data, `${prefix}_assessment_id`);
+      const weight = val(data, `${prefix}_weight`);
+      const type = val(data, `${prefix}_type`);
+      const timing = val(data, `${prefix}_timing`);
+      const purpose = val(data, `${prefix}_purpose`);
+
+      content.push(subHeading(briefId ? `${briefId}: ${title}` : title));
+
+      // Brief metadata table
+      const metaRows: Array<[string, string]> = [];
+      if (weight) metaRows.push(["Weight", weight]);
+      if (type) metaRows.push(["Type", type]);
+      if (timing) metaRows.push(["Timing", timing]);
+
+      // CLOs and PLOs assessed (array keys)
+      const closAssessed = Object.keys(data)
+        .filter((k) => k.startsWith(`${prefix}_clos_assessed_`))
+        .sort()
+        .map((k) => data[k]!)
+        .join(", ");
+      if (closAssessed) metaRows.push(["CLOs Assessed", closAssessed]);
+
+      const plosAssessed = Object.keys(data)
+        .filter((k) => k.startsWith(`${prefix}_plos_assessed_`))
+        .sort()
+        .map((k) => data[k]!)
+        .join(", ");
+      if (plosAssessed) metaRows.push(["PLOs Assessed", plosAssessed]);
+
+      if (metaRows.length > 0) {
+        content.push(metadataTable(metaRows) as unknown as Paragraph);
+        content.push(emptyPara(60));
       }
-      content.push(emptyPara(80));
+
+      if (purpose) {
+        content.push(richPara([run("Purpose: ", { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
+        content.push(para(purpose, { size: SIZE.small }));
+      }
+
+      // Submission Requirements — 2-column table
+      const subReqKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_submission_requirements_`));
+      if (subReqKeys.length > 0) {
+        content.push(emptyPara(60));
+        content.push(subSubHeading("Submission Requirements"));
+        const subRows = subReqKeys
+          .sort()
+          .map((k) => {
+            const field = k.replace(`${prefix}_submission_requirements_`, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+            return [field, data[k]!] as [string, string];
+          });
+        content.push(dataTable(["Requirement", "Detail"], subRows, [30, 70]) as unknown as Paragraph);
+        content.push(emptyPara(60));
+      }
+
+      // Required Evidence — numbered bullet points
+      const evidenceKeys = Object.keys(data)
+        .filter((k) => k.startsWith(`${prefix}_required_evidence_`))
+        .sort((a, b) => {
+          const ia = Number(a.replace(`${prefix}_required_evidence_`, ""));
+          const ib = Number(b.replace(`${prefix}_required_evidence_`, ""));
+          return ia - ib;
+        });
+      if (evidenceKeys.length > 0) {
+        content.push(subSubHeading("Required Evidence"));
+        evidenceKeys.forEach((k, i) => {
+          content.push(bulletPara(data[k]!, i + 1));
+        });
+        content.push(emptyPara(60));
+      }
+
+      // Rubric — build table with Criterion | Excellent | Good | Satisfactory | Weak
+      // Keys: _rubric_<N>_criterion, _rubric_<N>_levels_Excellent, etc.
+      const rubricIndices = new Set<string>();
+      for (const key of Object.keys(data)) {
+        const rm = key.match(new RegExp(`^${prefix}_rubric_(\\d+)_`));
+        if (rm) rubricIndices.add(rm[1]!);
+      }
+      const sortedRubricIndices = [...rubricIndices].sort((a, b) => Number(a) - Number(b));
+
+      if (sortedRubricIndices.length > 0) {
+        content.push(subSubHeading("Marking Rubric"));
+        const rubricRows = sortedRubricIndices.map((ri) => {
+          const rp = `${prefix}_rubric_${ri}`;
+          return [
+            val(data, `${rp}_criterion`),
+            val(data, `${rp}_levels_Excellent`),
+            val(data, `${rp}_levels_Good`),
+            val(data, `${rp}_levels_Satisfactory`),
+            val(data, `${rp}_levels_Weak`),
+          ];
+        });
+        content.push(dataTable(
+          ["Criterion", "Excellent", "Good", "Satisfactory", "Weak"],
+          rubricRows,
+          [18, 22, 20, 20, 20],
+        ) as unknown as Paragraph);
+      }
+
+      content.push(emptyPara(120));
     }
   }
 
@@ -929,11 +1133,16 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Paragraph
     content.push(emptyPara(100));
   }
 
-  // Assessment Alignment
+  // Assessment Alignment — may be a markdown table string
   const alignment = val(data, "assessment_alignment");
   if (alignment) {
     content.push(sectionHeading("Assessment Alignment"));
-    content.push(para(alignment));
+    const mdTable = parseMarkdownTable(alignment);
+    if (mdTable) {
+      content.push(dataTable(mdTable.headers, mdTable.rows) as unknown as Paragraph);
+    } else {
+      content.push(para(alignment));
+    }
     content.push(emptyPara(100));
   }
 
@@ -951,7 +1160,7 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Paragraph
 // JSU (CLO-PLO Analysis) builder
 // ---------------------------------------------------------------------------
 
-function buildJSUContent(data: Record<string, string>): Paragraph[] {
+async function buildJSUContent(data: Record<string, string>): Promise<Paragraph[]> {
   const content: Paragraph[] = [];
 
   // Executive Summary
@@ -962,19 +1171,21 @@ function buildJSUContent(data: Record<string, string>): Paragraph[] {
     content.push(emptyPara(100));
   }
 
-  // CLO-PLO Mapping
+  // CLO-PLO Mapping — keys: clo_id, clo_statement, bloom_code, mapped_plo, mqf_domain, interpretation
   const cloPlo = extractArray(data, "clo_plo_mapping");
   if (cloPlo.length > 0) {
     content.push(sectionHeading("CLO-PLO Mapping"));
     content.push(dataTable(
-      ["CLO", "Outcome Statement", "Bloom", "PLO"],
+      ["CLO", "Outcome Statement", "Bloom", "MQF Domain", "PLO", "Lesson Plan Weeks"],
       cloPlo.map((c) => [
-        c["clo"] ?? c["CLO"] ?? "",
-        c["outcome_statement"] ?? c["statement"] ?? "",
+        c["clo_id"] ?? c["clo"] ?? c["CLO"] ?? "",
+        c["clo_statement"] ?? c["outcome_statement"] ?? c["statement"] ?? "",
         c["bloom_code"] ?? c["bloom"] ?? "",
-        c["plo"] ?? c["PLO"] ?? "",
+        c["mqf_domain"] ?? "",
+        c["mapped_plo"] ?? c["plo"] ?? c["PLO"] ?? "",
+        c["lesson_plan_weeks"] ?? "",
       ]),
-      [8, 52, 15, 25],
+      [8, 36, 8, 12, 10, 26],
     ));
     content.push(emptyPara(100));
   }
@@ -1025,6 +1236,26 @@ function buildJSUContent(data: Record<string, string>): Paragraph[] {
       run("Column totals: ", { bold: true, size: SIZE.small }),
       run(clos.map((c) => `${c}: ${totals[c] ?? "—"}%`).join("  |  "), { size: SIZE.small }),
     ]));
+
+    // CLO weight distribution chart
+    try {
+      const chartLabels = clos.filter((c) => totals[c]);
+      const chartWeights = chartLabels.map((c) => Number(totals[c]) || 0);
+      if (chartLabels.length > 0 && chartWeights.some((w) => w > 0)) {
+        const totalWeight = chartWeights.reduce((s, w) => s + w, 0);
+        const equalShare = totalWeight > 0 ? Math.round(totalWeight / chartLabels.length) : 100 / chartLabels.length;
+        const chartBuf = await renderCloWeightDistributionChart(chartLabels, chartWeights, equalShare);
+        content.push(emptyPara(60));
+        content.push(new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 100 },
+          children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
+        }));
+      }
+    } catch {
+      // Chart generation is non-critical; skip gracefully
+    }
+
     content.push(emptyPara(100));
   }
 
@@ -1271,10 +1502,10 @@ export async function buildDocx(options: BuildDocxOptions): Promise<Buffer> {
   let docContent: Paragraph[];
   switch (docType) {
     case "table4":
-      docContent = buildTable4Content(data);
+      docContent = await buildTable4Content(data);
       break;
     case "cqi":
-      docContent = buildCQIContent(data, triggers);
+      docContent = await buildCQIContent(data, triggers);
       break;
     case "lesson_plan":
       docContent = buildLessonPlanContent(data);
@@ -1286,7 +1517,7 @@ export async function buildDocx(options: BuildDocxOptions): Promise<Buffer> {
       docContent = buildTeachingActivitiesContent(data);
       break;
     case "jsu":
-      docContent = buildJSUContent(data);
+      docContent = await buildJSUContent(data);
       break;
     case "textbook":
       docContent = buildTextbookContent(data);
