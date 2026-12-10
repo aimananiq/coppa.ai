@@ -9,8 +9,13 @@ import { getMonthlyGenerationCount } from "@/lib/tenant/events";
 import { TIER_LIMITS, type Tier } from "@/lib/tenant/types";
 import { Card } from "@/components/m3/card";
 import { Icon } from "@/components/m3/icon";
+import { getActiveSubscription, checkAndExpire } from "@/lib/payment/subscriptions";
+import { listPayments } from "@/lib/payment/payments";
+import { listInvoices } from "@/lib/payment/invoices";
 import { PaymentBanner } from "./payment-banner";
 import { UpgradeButton } from "./upgrade-button";
+import { AutoRenewToggle } from "./auto-renew-toggle";
+import { PaymentHistory } from "./payment-history";
 
 export const metadata: Metadata = { title: "Subscription" };
 
@@ -76,6 +81,11 @@ export default async function SubscriptionPage() {
   const currentTier = config.tier;
   const limits = TIER_LIMITS[currentTier];
   const maxLabel = limits.maxGenerations === -1 ? "Unlimited" : String(limits.maxGenerations);
+
+  await checkAndExpire(supabase, membership.institutionId);
+  const subscription = await getActiveSubscription(supabase, membership.institutionId);
+  const { data: payments } = await listPayments(supabase, membership.institutionId, { limit: 10 });
+  const { data: invoices } = await listInvoices(supabase, membership.institutionId, { limit: 10 });
 
   return (
     <div className="grid gap-6 max-w-3xl">
@@ -173,6 +183,29 @@ export default async function SubscriptionPage() {
           })}
         </div>
       </section>
+
+      {subscription && subscription.status !== "expired" && (
+        <AutoRenewToggle
+          enabled={subscription.autoRenew}
+          activeUntil={subscription.currentPeriodEnd}
+        />
+      )}
+
+      {subscription?.status === "active" && subscription.currentPeriodEnd && (
+        <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+          Active until{" "}
+          <time dateTime={subscription.currentPeriodEnd}>
+            {new Date(subscription.currentPeriodEnd).toLocaleDateString(undefined, {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            })}
+          </time>
+          .
+        </p>
+      )}
+
+      <PaymentHistory payments={payments} invoices={invoices} />
     </div>
   );
 }

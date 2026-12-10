@@ -29,8 +29,8 @@ export async function GET(request: Request) {
   ]);
 
   return NextResponse.json({
-    payments: paymentsResult.payments,
-    invoices: invoicesResult.invoices,
+    payments: paymentsResult.data,
+    invoices: invoicesResult.data,
     total: paymentsResult.total,
   });
 }
