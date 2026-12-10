@@ -21,6 +21,7 @@ function rowToConfig(row: Record<string, unknown>): TenantConfig {
     aiProvider: (row["ai_provider"] as TenantConfig["aiProvider"]) ?? "platform",
     aiApiKey: (row["ai_api_key"] as string | null) ?? null,
     tier: (row["tier"] as Tier) ?? "free",
+    onboardingComplete: (row["onboarding_complete"] as boolean) ?? true,
   };
 }
 
@@ -42,7 +43,8 @@ export async function getTenantConfig(
 export async function createTenantConfig(
   supabase: AnyClient,
   institutionId: string,
-  tier: Tier = "free"
+  tier: Tier = "free",
+  onboardingComplete = true
 ): Promise<TenantConfig> {
   const insert = {
     institution_id: institutionId,
@@ -51,6 +53,7 @@ export async function createTenantConfig(
     hermes_status: "inactive",
     ai_provider: "platform",
     google_drive_connected: false,
+    onboarding_complete: onboardingComplete,
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -89,6 +92,8 @@ export async function updateTenantConfig(
   if (updates.aiProvider !== undefined) dbUpdates["ai_provider"] = updates.aiProvider;
   if (updates.aiApiKey !== undefined) dbUpdates["ai_api_key"] = updates.aiApiKey;
   if (updates.tier !== undefined) dbUpdates["tier"] = updates.tier;
+  if (updates.onboardingComplete !== undefined)
+    dbUpdates["onboarding_complete"] = updates.onboardingComplete;
 
   if (Object.keys(dbUpdates).length === 0) return;
 

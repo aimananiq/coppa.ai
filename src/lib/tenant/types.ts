@@ -19,6 +19,7 @@ export interface TenantConfig {
   aiProvider: AiProvider;
   aiApiKey: string | null;
   tier: Tier;
+  onboardingComplete: boolean;
 }
 
 export interface GenerationEvent {
