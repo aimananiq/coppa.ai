@@ -7,7 +7,7 @@ vi.mock("@/lib/agents/tools/registry.server", () => ({
   toolSpecs: (names: string[]) => names.map((name) => ({ name, description: name, inputSchema: { type: "object" } })),
   runTool: async (name: string, input: unknown, ctx: { consult?: (a: string, t: string) => Promise<string> }) => {
     ran.push({ name, input });
-    if (name === "consult_specialist") return { content: await ctx.consult!("lekir", "check mapping"), summary: "Consulted LEKIR" };
+    if (name === "consult_specialist") return { content: await ctx.consult!("lekir", "check mapping"), summary: "Consulted Hermes CLO-PLO" };
     if (name === "generate_document") return { content: '{"ok":true}', summary: "Generated x.pdf", file: { id: "f1", title: "x", fileName: "x.pdf", format: "pdf", sizeBytes: 10, pageCount: 2, documentType: null } };
     return { content: '{"ok":true}', summary: `ran ${name}` };
   },
@@ -51,7 +51,7 @@ describe("agent engine (tool loop)", () => {
     // Second request carries the assistant tool call and the tool result.
     expect(p.requests[1]!.messages.map((m) => m.role)).toEqual(["user", "assistant", "tool"]);
     expect(p.requests[0]!.tools?.map((t) => t.name)).toContain("generate_document");
-    expect(p.requests[0]!.system).toContain("You are JEBAT"); // SKILL.md loaded into the real prompt
+    expect(p.requests[0]!.system).toContain("You are Hermes Table 4"); // SKILL.md loaded into the real prompt
   });
 
   it("stops offering tools after the round budget (no infinite loops)", async () => {
@@ -85,11 +85,11 @@ describe("agent engine (tool loop)", () => {
 
   it("consultations are real calls, tool-less and budgeted", async () => {
     const p = fakeProvider((req) => {
-      if (req.system.includes("You are being consulted by")) return [{ type: "text", text: "LEKIR says mapping is fine." }, done];
+      if (req.system.includes("You are being consulted by")) return [{ type: "text", text: "Hermes CLO-PLO says mapping is fine." }, done];
       return req.messages.some((m) => m.role === "tool") ? [{ type: "text", text: "ok" }, done] : [toolCall("consult_specialist"), done];
     });
     const events = await collect(p, "tuah", { maxConsultations: 1 });
-    const consultReq = p.requests.find((r) => r.system.includes("You are being consulted by TUAH"))!;
+    const consultReq = p.requests.find((r) => r.system.includes("You are being consulted by Hermes QA"))!;
     expect(consultReq.tools).toBeUndefined();
     expect(events.at(-1)).toMatchObject({ meta: { consulted: ["lekir"] } });
   });
