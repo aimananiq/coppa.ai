@@ -1,6 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { getCurrentUser, getActiveMembership } from "@/lib/auth/dal";
+import { getCurrentUser, getActiveMembership, mfaPending } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantConfig, createTenantConfig } from "@/lib/tenant/config";
 import { getMonthlyGenerationCount } from "@/lib/tenant/events";
@@ -59,6 +59,7 @@ export async function POST(request: Request) {
   // Auth
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in to generate documents.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
 
   const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_membership", "No active institution membership.");
@@ -112,6 +113,19 @@ export async function POST(request: Request) {
       "unsupported_type",
       "Unsupported file type. Upload a PDF, Word (.docx), or Excel (.xlsx/.xlsm) file.",
     );
+  }
+
+  // Magic byte validation: reject files whose header doesn't match the claimed MIME type.
+  {
+    const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    const isPdf = header[0] === 0x25 && header[1] === 0x50 && header[2] === 0x44 && header[3] === 0x46; // %PDF
+    const isZip = header[0] === 0x50 && header[1] === 0x4b; // PK (ZIP — DOCX/XLSX are ZIP archives)
+    if (file.type === "application/pdf" && !isPdf) {
+      return jsonError(415, "magic_mismatch", "File content does not match PDF format.");
+    }
+    if (file.type !== "application/pdf" && !isZip) {
+      return jsonError(415, "magic_mismatch", "File content does not match Office document format.");
+    }
   }
 
   // Extract text

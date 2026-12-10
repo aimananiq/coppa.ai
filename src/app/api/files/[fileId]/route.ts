@@ -5,6 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { CONTENT_TYPES, safeFileName, type GeneratedFormat } from "@/lib/document-generation/schema";
 import { GENERATED_BUCKET } from "@/lib/document-generation/service.server";
 
+/** Sanitize a filename for use in Content-Disposition headers (strip control chars, quotes, non-ASCII). */
+function sanitizeDispositionFilename(name: string): string {
+  return name.replace(/["\\\n\r]/g, "").replace(/[^\x20-\x7E]/g, "_");
+}
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -29,7 +34,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/files/[fileI
       return new Response(Buffer.from(record.data, "base64"), {
         headers: {
           "Content-Type": record.content_type,
-          "Content-Disposition": `${inlineView ? "inline" : "attachment"}; filename="${record.file_name}"`,
+          "Content-Disposition": `${inlineView ? "inline" : "attachment"}; filename="${sanitizeDispositionFilename(record.file_name)}"`,
           "Cache-Control": "private, max-age=86400",
         },
       });

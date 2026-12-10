@@ -2,7 +2,7 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getCurrentUser, getActiveMembership } from "@/lib/auth/dal";
+import { getCurrentUser, getActiveMembership, mfaPending } from "@/lib/auth/dal";
 import { createPaymentRequest, PLAN_PRICES } from "@/lib/payment/hitpay";
 import { jsonError, fromZod } from "@/lib/http/errors";
 import { publicEnv } from "@/lib/env";
@@ -18,6 +18,7 @@ export async function POST(request: Request) {
   // Auth
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
 
   const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "No active institution.");

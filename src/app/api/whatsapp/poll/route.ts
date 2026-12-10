@@ -17,8 +17,19 @@ const seenIds = new Set<string>();
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const debug = url.searchParams.get("debug") === "1";
   const env = serverEnv();
+
+  // Bearer token auth (backward compatible — skips if WHATSAPP_POLL_TOKEN is not set)
+  const pollToken = process.env.WHATSAPP_POLL_TOKEN;
+  const authHeader = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  const isAuthed = !pollToken || (authHeader.length > 0 && authHeader === pollToken);
+  if (!isAuthed) {
+    return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+  }
+
+  // Debug/raw mode only available when token is provided (authenticated)
+  const debug = url.searchParams.get("debug") === "1" && (!!pollToken && authHeader === pollToken);
+
   if (!env.WAHA_API_URL || !env.WAHA_API_KEY || !env.WAHA_SESSION || !env.WHATSAPP_DEFAULT_INSTITUTION_ID) {
     return new Response(JSON.stringify({ error: "not configured" }), { status: 503 });
   }

@@ -9,3 +9,7 @@ playwright-report
 coverage
 supabase/.temp
 supabase/.branches
+tests
+docs
+screenshots
+*.md

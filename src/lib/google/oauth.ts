@@ -1,10 +1,31 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { serverEnv } from "@/lib/env";
 import type { OAuthTokens } from "./types";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
+
+/** Generate a CSRF nonce for the OAuth state parameter. */
+export function generateOAuthNonce(): string {
+  return randomBytes(16).toString("hex");
+}
+
+/** Encode institutionId + nonce into the OAuth state parameter. */
+export function encodeOAuthState(institutionId: string, nonce: string): string {
+  return `${nonce}:${institutionId}`;
+}
+
+/** Decode the OAuth state parameter back to nonce and institutionId. Returns null on invalid format. */
+export function decodeOAuthState(state: string): { nonce: string; institutionId: string } | null {
+  const colonIdx = state.indexOf(":");
+  if (colonIdx < 1) return null;
+  const nonce = state.slice(0, colonIdx);
+  const institutionId = state.slice(colonIdx + 1);
+  if (!nonce || !institutionId) return null;
+  return { nonce, institutionId };
+}
 
 function getConfig() {
   const env = serverEnv();

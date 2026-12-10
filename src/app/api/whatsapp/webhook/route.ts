@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { serverEnv } from "@/lib/env";
@@ -8,6 +9,21 @@ import { handleWhatsAppMessage } from "@/lib/whatsapp/handler";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
+
+/** Verify HMAC signature from WAHA webhook. Backward compatible: skips if secret is not set. */
+function verifyWebhookSignature(rawBody: string, request: Request, secret: string | undefined): boolean {
+  if (!secret) return true; // No secret configured — skip verification
+  // Check common signature headers (WAHA uses X-Hub-Signature-256, same as Meta webhooks)
+  const signature = request.headers.get("x-hub-signature-256") ?? request.headers.get("x-webhook-hmac");
+  if (!signature) return false;
+  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
+  // Signature may be prefixed with "sha256="
+  const provided = signature.replace(/^sha256=/, "");
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(provided, "hex");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 export async function POST(request: Request) {
   const env = serverEnv();
@@ -20,9 +36,23 @@ export async function POST(request: Request) {
     return jsonError(503, "institution_not_configured", "Default institution is not configured for WhatsApp.");
   }
 
+  // Read raw body for HMAC verification, then parse as JSON.
+  let rawBody: string;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return jsonError(400, "invalid_body", "Could not read request body.");
+  }
+
+  // HMAC verification (backward compatible — skips if WHATSAPP_WEBHOOK_SECRET is not set)
+  if (!verifyWebhookSignature(rawBody, request, env.WHATSAPP_WEBHOOK_SECRET)) {
+    log.warn("whatsapp.webhook_hmac_failed", { ip: request.headers.get("x-forwarded-for")?.slice(0, 45) });
+    return jsonError(401, "invalid_signature", "Webhook signature verification failed.");
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(rawBody);
   } catch {
     return jsonError(400, "invalid_json", "Invalid JSON body.");
   }

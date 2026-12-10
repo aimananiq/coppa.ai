@@ -1,21 +1,38 @@
 import "server-only";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { exchangeCode } from "@/lib/google/oauth";
+import { exchangeCode, decodeOAuthState } from "@/lib/google/oauth";
 import { DriveManager } from "@/lib/google/drive";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getTenantConfig, updateTenantConfig } from "@/lib/tenant/config";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/google/callback?code=...&state=<institutionId> */
+/** GET /api/google/callback?code=...&state=<nonce:institutionId> */
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const institutionId = url.searchParams.get("state");
+  const stateParam = url.searchParams.get("state");
 
-  if (!code || !institutionId) {
+  if (!code || !stateParam) {
     redirect("/workspace/settings/drive?error=invalid_callback");
+  }
+
+  // Decode state and verify CSRF nonce
+  const decoded = decodeOAuthState(stateParam);
+  if (!decoded) {
+    redirect("/workspace/settings/drive?error=invalid_state");
+  }
+  const { nonce, institutionId } = decoded;
+
+  const jar = await cookies();
+  const storedNonce = jar.get("google_oauth_state")?.value;
+  // Clear the nonce cookie regardless of outcome
+  jar.delete("google_oauth_state");
+
+  if (!storedNonce || storedNonce !== nonce) {
+    redirect("/workspace/settings/drive?error=csrf_mismatch");
   }
 
   try {
@@ -43,11 +60,8 @@ export async function GET(request: Request) {
       googleDriveFolderId: folder.id,
       googleDriveConnected: true,
     });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "unknown_error";
-    redirect(
-      `/workspace/settings/drive?error=${encodeURIComponent(message.slice(0, 200))}`,
-    );
+  } catch {
+    redirect("/workspace/settings/drive?error=connection_failed");
   }
 
   redirect("/workspace/settings/drive?success=1");

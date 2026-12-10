@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { createTenantConfig, getTenantConfig } from "@/lib/tenant/config";
@@ -14,8 +15,19 @@ export const metadata: Metadata = { title: "Google Drive settings" };
 
 async function getOAuthUrl(institutionId: string): Promise<string | null> {
   try {
-    const { getAuthUrl } = await import("@/lib/google/oauth");
-    return getAuthUrl(institutionId);
+    const { getAuthUrl, generateOAuthNonce, encodeOAuthState } = await import("@/lib/google/oauth");
+    const nonce = generateOAuthNonce();
+    const state = encodeOAuthState(institutionId, nonce);
+    // Store nonce in an httpOnly cookie for CSRF verification in the callback.
+    const jar = await cookies();
+    jar.set("google_oauth_state", nonce, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 600, // 10 minutes
+      path: "/api/google/callback",
+    });
+    return getAuthUrl(state);
   } catch {
     return null;
   }

@@ -183,6 +183,7 @@ settings:
 
 overrides:
   uuid: '>=11.1.1'
+  xmldom: npm:@xmldom/xmldom@>=0.9.5
 
 importers:
 
@@ -5110,11 +5111,6 @@ packages:
     resolution: {integrity: sha512-6gRk4NY/Jvg67xn7OzJuxLRsGgiXBaPUQplVJ/9l99uIugxh4FTOewYz5ic8WScj7Xx/2WvhENiQKwkK9RpE4w==}
     engines: {node: '>=12.0.0'}
 
-  xmldom@0.1.31:
-    resolution: {integrity: sha512-yS2uJflVQs6n+CyjHoaBmVSqIDevTAWrzMmjG1Gc7h1qQ7uVozNhEPJAwZXWyGQ/Gafo3fCwrcaokezLPupVyQ==}
-    engines: {node: '>=0.1'}
-    deprecated: Deprecated due to CVE-2021-21366 resolved in 0.5.0
-
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
 
@@ -7219,7 +7215,7 @@ snapshots:
 
   docxtemplater-image-module-free@1.1.1:
     dependencies:
-      xmldom: 0.1.31
+      xmldom: '@xmldom/xmldom@0.9.12'
 
   docxtemplater@3.71.1:
     dependencies:
@@ -10213,8 +10209,6 @@ snapshots:
   xmldoc@2.0.3:
     dependencies:
       sax: 1.6.1
-
-  xmldom@0.1.31: {}
 
   yallist@3.1.1: {}
 

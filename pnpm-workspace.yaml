@@ -7,3 +7,5 @@ allowBuilds:
 overrides:
   # GHSA-w5hq-g745-h8pq (transitive via exceljs). Remove once exceljs ships uuid >= 11.1.1.
   uuid: ">=11.1.1"
+  # Security: replace deprecated xmldom (via docxtemplater-image-module-free) with the maintained fork.
+  xmldom: npm:@xmldom/xmldom@>=0.9.5

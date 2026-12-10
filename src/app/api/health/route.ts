@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { Redis } from "ioredis";
 import { NextResponse } from "next/server";
-import { isSupabaseConfigured, supabaseServerUrl } from "@/lib/env";
+import { supabaseServerUrl } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +34,7 @@ function authorised(request: Request): boolean {
 export async function GET(request: Request) {
   const base = {
     status: "ok",
-    service: "coppa-ai",
-    checks: { supabaseConfigured: isSupabaseConfigured(), aiConfigured: Boolean(process.env.ANTHROPIC_API_KEY) },
+    service: "coursefile-ai",
     time: new Date().toISOString(),
   };
   if (new URL(request.url).searchParams.get("deep") !== "1") return NextResponse.json(base);
@@ -71,7 +70,7 @@ export async function GET(request: Request) {
   ]);
   const ok = database.ok && redis.ok;
   return NextResponse.json(
-    { ...base, status: ok ? "ok" : "degraded", dependencies: { database, redis, ai: { ok: base.checks.aiConfigured, ms: 0 } } },
+    { ...base, status: ok ? "ok" : "degraded", dependencies: { database, redis, ai: { ok: Boolean(process.env.ANTHROPIC_API_KEY), ms: 0 } } },
     { status: ok ? 200 : 503 },
   );
 }
