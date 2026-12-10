@@ -32,6 +32,16 @@ describe("payment references", () => {
   });
 });
 
+import { formatInvoiceNumber } from "@/lib/payment/invoices";
+
+describe("invoices", () => {
+  it("formats invoice number with year and padded sequence", () => {
+    expect(formatInvoiceNumber(1, 2026)).toBe("INV-2026-0001");
+    expect(formatInvoiceNumber(42, 2027)).toBe("INV-2027-0042");
+    expect(formatInvoiceNumber(999, 2026)).toBe("INV-2026-0999");
+  });
+});
+
 import { isExpired, periodEnd } from "@/lib/payment/subscriptions";
 
 describe("subscriptions", () => {
