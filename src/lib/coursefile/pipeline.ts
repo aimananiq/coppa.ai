@@ -450,7 +450,64 @@ export async function runPipeline(
       }
     }
 
-    // 11. Upload to Google Drive if connected
+    // 11a. Store in Supabase Storage as fallback (users can download even without Drive)
+    const storedPaths: Array<{ docType: DocType; storagePath: string; format: string }> = [];
+    if (pdfBuffers.length > 0) {
+      await progress("Storing documents in Supabase Storage...");
+      for (const { docType, docxBuffer } of pdfBuffers) {
+        try {
+          const storagePath = `coursefiles/${eventId}/${courseContext.course.code}_${docType}.docx`;
+          const { error: upErr } = await supabase.storage
+            .from("generated-files")
+            .upload(storagePath, docxBuffer, {
+              contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+              upsert: true,
+            });
+          if (upErr) {
+            // Bucket may not exist yet — log and continue. Created via:
+            //   INSERT INTO storage.buckets (id, name, public, file_size_limit)
+            //   VALUES ('generated-files', 'generated-files', false, 26214400);
+            log.warn("pipeline: Supabase Storage upload failed (bucket may not exist)", {
+              docType,
+              message: upErr.message,
+            });
+          } else {
+            storedPaths.push({ docType, storagePath, format: "docx" });
+          }
+        } catch (err) {
+          log.warn("pipeline: Supabase Storage upload error", {
+            docType,
+            err: err instanceof Error ? err : new Error(String(err)),
+          });
+        }
+      }
+      if (storedPaths.length > 0) {
+        await progress(`Stored ${storedPaths.length} document(s) in Supabase Storage.`);
+      }
+    }
+
+    // 11b. Save document records to coursefile_documents (storage paths for download)
+    for (const stored of storedPaths) {
+      const result = results.find((r) => r.docType === stored.docType);
+      try {
+        await supabase.from("coursefile_documents").insert({
+          generation_id: eventId,
+          institution_id: tenantConfig.institutionId,
+          doc_type: stored.docType,
+          title: `${courseContext.course.code} - ${docTitles[stored.docType] ?? stored.docType}`,
+          file_path: stored.storagePath,
+          file_format: stored.format,
+          quality_score: result?.score ?? null,
+        });
+      } catch (err) {
+        log.warn("pipeline: failed to record coursefile_document", {
+          docType: stored.docType,
+          err: err instanceof Error ? err : new Error(String(err)),
+        });
+      }
+    }
+
+    // 11c. Upload to Google Drive if connected
     let driveFolderUrl: string | null = null;
 
     if (
