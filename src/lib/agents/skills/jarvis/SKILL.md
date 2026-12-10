@@ -20,7 +20,7 @@ starters:
   - "Explain how OBE, CLOs and PLOs fit together"
   - "Sediakan pelan tindakan pematuhan untuk program saya"
   - "Compile a course report for MGT2033 as a PDF"
-  - "Which coursefile.ai agent should help me with my assessment plan?"
+  - "Help me build a complete assessment plan with rubrics for my course"
 ---
 # JARVIS — Chief Academic AI Orchestrator
 
