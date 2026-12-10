@@ -1,0 +1,36 @@
+import "server-only";
+
+import { NextResponse } from "next/server";
+import { getCurrentUser, getActiveMembership, mfaPending } from "@/lib/auth/dal";
+import { createClient } from "@/lib/supabase/server";
+import { listPayments } from "@/lib/payment/payments";
+import { listInvoices } from "@/lib/payment/invoices";
+import { jsonError } from "@/lib/http/errors";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
+
+  const membership = await getActiveMembership();
+  if (!membership) return jsonError(403, "no_institution", "No active institution.");
+
+  const url = new URL(request.url);
+  const page = Number(url.searchParams.get("page") ?? "1");
+  const limit = Math.min(Number(url.searchParams.get("limit") ?? "10"), 50);
+
+  const supabase = await createClient();
+
+  const [paymentsResult, invoicesResult] = await Promise.all([
+    listPayments(supabase, membership.institutionId, { page, limit }),
+    listInvoices(supabase, membership.institutionId, { page, limit }),
+  ]);
+
+  return NextResponse.json({
+    payments: paymentsResult.payments,
+    invoices: invoicesResult.invoices,
+    total: paymentsResult.total,
+  });
+}
