@@ -36,6 +36,12 @@ const GROUPS = [
       { label: "Security", href: "/account/security" },
     ],
   },
+  {
+    label: "Support",
+    items: [
+      { label: "Help & FAQ", href: "/workspace/settings/help" },
+    ],
+  },
 ] as const;
 
 export function SettingsNav() {
