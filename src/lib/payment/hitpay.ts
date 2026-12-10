@@ -86,3 +86,62 @@ export function verifyWebhook(rawBody: string, signature: string): boolean {
   const computed = crypto.createHmac("sha256", salt()).update(rawBody).digest("hex");
   return crypto.timingSafeEqual(Buffer.from(computed), Buffer.from(signature));
 }
+
+// ---------------------------------------------------------------------------
+// createRecurringBilling — set up card tokenisation for auto-renewal
+// ---------------------------------------------------------------------------
+
+export async function createRecurringBilling(params: {
+  amount: string;
+  currency: string;
+  customerEmail: string;
+  customerName: string;
+  name: string;
+  redirectUrl: string;
+}): Promise<{ id: string; url: string }> {
+  const body = new URLSearchParams({
+    name: params.name,
+    amount: params.amount,
+    currency: params.currency,
+    customer_email: params.customerEmail,
+    customer_name: params.customerName,
+    "payment_methods[]": "card",
+    cycle: "monthly",
+    redirect_url: params.redirectUrl,
+    save_payment_method: "true",
+    generate_direct_link: "true",
+  });
+
+  const res = await fetch(`${baseUrl()}/recurring-billing`, {
+    method: "POST",
+    headers: {
+      "X-BUSINESS-API-KEY": apiKey(),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: body.toString(),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`HitPay recurring error (${res.status}): ${text}`);
+  }
+
+  const data = (await res.json()) as { id: string; url: string };
+  return { id: data.id, url: data.url };
+}
+
+// ---------------------------------------------------------------------------
+// cancelRecurring — cancel an active recurring billing
+// ---------------------------------------------------------------------------
+
+export async function cancelRecurring(recurringId: string): Promise<void> {
+  const res = await fetch(`${baseUrl()}/recurring-billing/${recurringId}/cancel`, {
+    method: "POST",
+    headers: { "X-BUSINESS-API-KEY": apiKey() },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`HitPay cancel error (${res.status}): ${text}`);
+  }
+}
