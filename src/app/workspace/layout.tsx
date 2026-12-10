@@ -79,6 +79,15 @@ export default async function WorkspaceLayout({ children }: LayoutProps<"/worksp
     // Non-critical — sidebar works without recent coursefiles
   }
 
+  // Lazy subscription expiry check — downgrades expired non-renewing subscriptions to free
+  try {
+    const supabaseForExpiry = await createClient();
+    const { checkAndExpire } = await import("@/lib/payment/subscriptions");
+    await checkAndExpire(supabaseForExpiry, active.institutionId);
+  } catch {
+    // Non-critical — expiry checked on next request
+  }
+
   return (
     <AppShell user={navUser} recent={recent}>
       {children}
