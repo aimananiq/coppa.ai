@@ -58,6 +58,68 @@ export async function handleWhatsAppMessage(
   // 0.5. Mark message as read (human-like behavior — read before replying).
   await markAsRead(config, replyTo, input.messageId);
 
+  // --- Upgrade / subscription flow ---
+  const upgradeKeywords = /^(upgrade|subscribe|langganan|bayar)$/i;
+  const planSelection = /^[12]$/;
+
+  if (upgradeKeywords.test(text.trim())) {
+    const { PLAN_PRICES } = await import("@/lib/payment/hitpay");
+    const { getRedis } = await import("@/lib/queue/connection");
+
+    const redis = getRedis();
+    await redis.set(`wa:upgrade:${phone}`, "pending", "EX", 300); // 5 min TTL
+
+    await sendText(config, replyTo,
+      `📋 coursefile.ai Plans\n\n` +
+      `1️⃣ Basic — RM${PLAN_PRICES.basic!.amount}/mo\n` +
+      `   10 generations, Drive, WhatsApp, quality retries\n\n` +
+      `2️⃣ Pro — RM${PLAN_PRICES.pro!.amount}/mo\n` +
+      `   Unlimited generations, max references & retries\n\n` +
+      `Reply 1 or 2 to upgrade.`
+    );
+    return;
+  }
+
+  if (planSelection.test(text.trim())) {
+    const { getRedis } = await import("@/lib/queue/connection");
+    const redis = getRedis();
+    const pending = await redis.get(`wa:upgrade:${phone}`);
+
+    if (pending) {
+      await redis.del(`wa:upgrade:${phone}`);
+
+      const { PLAN_PRICES, createPaymentRequest } = await import("@/lib/payment/hitpay");
+      const { buildReference } = await import("@/lib/payment/payments");
+
+      const tier = text.trim() === "1" ? "basic" : "pro";
+      const plan = PLAN_PRICES[tier]!;
+      const ref = buildReference(institutionId, tier, "whatsapp");
+
+      try {
+        const result = await createPaymentRequest({
+          amount: plan.amount,
+          currency: "MYR",
+          email: "",
+          name: pushName ?? "WhatsApp User",
+          purpose: `coursefile.ai ${plan.label}`,
+          referenceNumber: ref,
+          redirectUrl: input.appUrl + "/workspace/settings/subscription?payment=complete",
+        });
+
+        await sendText(config, replyTo,
+          `Here's your payment link for ${plan.label} (RM${plan.amount}):\n\n` +
+          `${result.url}\n\n` +
+          `Link expires in 24 hours.`
+        );
+      } catch (err) {
+        log.error("whatsapp.payment_link_failed", { err, phone, tier });
+        await sendText(config, replyTo, "Sorry, couldn't generate payment link. Please try again later.");
+      }
+      return;
+    }
+    // If no pending state, fall through to normal message handling
+  }
+
   // 1. Verify institution.
   const { data: institution } = await supabase.from("institutions").select("id, name").eq("id", institutionId).single();
   if (!institution) { log.error("whatsapp.institution_not_found", { institutionId }); return; }
@@ -242,8 +304,9 @@ export async function handleWhatsAppMessage(
       const limits = TIER_LIMITS[tc.tier];
       if (limits.maxGenerations !== -1 && monthlyCount >= limits.maxGenerations) {
         await sendText(config, replyTo,
-          `Generation limit reached (${monthlyCount}/${limits.maxGenerations} this month).\n` +
-          `Upgrade your plan at ${input.appUrl}/workspace/settings/subscription`);
+          `Generation limit reached (${monthlyCount}/${limits.maxGenerations} this month).\n\n` +
+          `To unlock more generations, reply *upgrade* to see available plans, or visit:\n` +
+          `${input.appUrl}/workspace/settings/subscription`);
         return;
       }
 
