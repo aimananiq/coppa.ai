@@ -23,6 +23,10 @@ interface HandleMessageInput {
   institutionId: string;
   appUrl: string;
   document?: DocumentInfo | null;
+  /** true for first-ever message from this phone (auto-created institution). */
+  isNewUser?: boolean;
+  /** The generated claim token for new users. */
+  claimToken?: string | null;
 }
 
 // Track processed message IDs with timestamps to prevent duplicate processing.
@@ -71,14 +75,86 @@ export async function handleWhatsAppMessage(
     await db.from("whatsapp_contacts").update({ display_name: pushName, updated_at: new Date().toISOString() }).eq("id", contact.id);
   }
 
+  // =========================================================================
+  // 2.5. New user welcome — send once, then return
+  // =========================================================================
+  if (input.isNewUser) {
+    const welcomeMsg =
+      `Hi ${pushName ?? "there"}! I'm JARVIS from coursefile.ai. ` +
+      `I help lecturers generate 7 MQA-quality coursefiles from your Table 4.\n\n` +
+      `You get 2 free generations to try it out.\n\n` +
+      `Before we start, what is your institution name?`;
+    await sendText(config, replyTo, welcomeMsg);
+
+    // Store welcome in a new conversation so the onboarding flow can continue.
+    const { data: conv } = await db.from("whatsapp_conversations")
+      .insert({ institution_id: institutionId, contact_id: contact!.id, agent_id: "jarvis", title: "Onboarding" })
+      .select("id").single();
+    if (conv) {
+      await db.from("whatsapp_messages").insert({
+        conversation_id: (conv as { id: string }).id, institution_id: institutionId,
+        role: "user", content: text,
+        metadata: { phone: phone.slice(-4), messageId: input.messageId },
+      });
+      await db.from("whatsapp_messages").insert({
+        conversation_id: (conv as { id: string }).id, institution_id: institutionId,
+        role: "assistant", agent_id: "jarvis", content: welcomeMsg,
+      });
+    }
+    return;
+  }
+
+  // =========================================================================
+  // 2.6. Onboarding check — route to onboarding if not complete
+  // =========================================================================
+  const { getTenantConfig } = await import("@/lib/tenant/config");
+  const tenantConfig = await getTenantConfig(supabase, institutionId);
+
+  if (tenantConfig && !tenantConfig.onboardingComplete) {
+    // If a document arrives mid-onboarding, process it normally below, then remind.
+    if (!input.document) {
+      // Find or create conversation for onboarding messages.
+      let onboardingConvId = await findActiveConversation(supabase, contact!.id);
+      if (!onboardingConvId) {
+        const { data: conv } = await db.from("whatsapp_conversations")
+          .insert({ institution_id: institutionId, contact_id: contact!.id, agent_id: "jarvis", title: "Onboarding" })
+          .select("id").single();
+        onboardingConvId = conv ? (conv as { id: string }).id : null;
+      }
+
+      if (onboardingConvId) {
+        // Store user message.
+        await db.from("whatsapp_messages").insert({
+          conversation_id: onboardingConvId, institution_id: institutionId,
+          role: "user", content: text,
+          metadata: { phone: phone.slice(-4), messageId: input.messageId },
+        });
+
+        const result = await handleOnboarding(supabase, config, input, institutionId, institution, onboardingConvId, replyTo);
+        if (result === "in_progress") return;
+        // "done" → fall through to normal flow for this message.
+      }
+    }
+    // Document during onboarding: fall through to pipeline, then remind at step 7.
+  }
+
   // 3. Find or create conversation.
   let conversationId = await findActiveConversation(supabase, contact!.id);
+  const conversationIsNew = !conversationId;
   if (!conversationId) {
     const { data, error } = await db.from("whatsapp_conversations")
       .insert({ institution_id: institutionId, contact_id: contact!.id, agent_id: "jarvis", title: text.slice(0, 80) })
       .select("id").single();
     if (error || !data) { log.error("whatsapp.conversation_create_failed", { err: error }); return; }
     conversationId = (data as { id: string }).id;
+  }
+
+  // =========================================================================
+  // 3.5. Returning user greeting — new conversation for a known user
+  // =========================================================================
+  if (!input.isNewUser && conversationIsNew && !input.document) {
+    const greeting = `Hi ${contact!.displayName ?? pushName ?? "there"}, ${institution.name}. How can I help you?`;
+    await sendText(config, replyTo, greeting);
   }
 
   // 4. Extract document text if attached.
@@ -152,18 +228,18 @@ export async function handleWhatsAppMessage(
   if (documentText && input.document) {
     try {
       // 1. Get tenant config
-      const { getTenantConfig, createTenantConfig } = await import("@/lib/tenant/config");
+      const { getTenantConfig: getTc, createTenantConfig } = await import("@/lib/tenant/config");
       const { getMonthlyGenerationCount } = await import("@/lib/tenant/events");
       const { TIER_LIMITS } = await import("@/lib/tenant/types");
 
-      let tenantConfig = await getTenantConfig(supabase, institutionId);
-      if (!tenantConfig) {
-        tenantConfig = await createTenantConfig(supabase, institutionId);
+      let tc = tenantConfig ?? await getTc(supabase, institutionId);
+      if (!tc) {
+        tc = await createTenantConfig(supabase, institutionId);
       }
 
       // 2. Check generation limits
       const monthlyCount = await getMonthlyGenerationCount(supabase, institutionId);
-      const limits = TIER_LIMITS[tenantConfig.tier];
+      const limits = TIER_LIMITS[tc.tier];
       if (limits.maxGenerations !== -1 && monthlyCount >= limits.maxGenerations) {
         await sendText(config, replyTo,
           `Generation limit reached (${monthlyCount}/${limits.maxGenerations} this month).\n` +
@@ -175,7 +251,7 @@ export async function handleWhatsAppMessage(
       const { runPipeline } = await import("@/lib/coursefile/pipeline");
       const result = await runPipeline({
         documentText: documentText.slice(0, 25000),
-        tenantConfig,
+        tenantConfig: tc,
         userId: contact!.id,
         channel: "whatsapp",
         supabase,
@@ -208,6 +284,14 @@ export async function handleWhatsAppMessage(
       });
 
       await db.from("whatsapp_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+
+      // 6. If onboarding is not complete, remind about pending setup.
+      if (tenantConfig && !tenantConfig.onboardingComplete) {
+        await sendText(config, replyTo,
+          "By the way, what is your institution name? I need it to organise your files."
+        );
+      }
+
       return;
 
     } catch (err) {
@@ -266,6 +350,162 @@ export async function handleWhatsAppMessage(
   }
 
   log.info("whatsapp.handled", { phone: phone.slice(-4), agent: effectiveAgent, routing: routing.reason, replyLength: cleanReply.length });
+}
+
+// ---------------------------------------------------------------------------
+// Onboarding state machine
+// ---------------------------------------------------------------------------
+
+/**
+ * Handle the conversational onboarding flow for WhatsApp-created institutions.
+ * Checks what data is still missing and collects it step-by-step.
+ * Returns "done" when onboarding is complete, "in_progress" when waiting for more input.
+ */
+async function handleOnboarding(
+  supabase: SupabaseClient<Database>,
+  config: EvolutionConfig,
+  input: HandleMessageInput,
+  institutionId: string,
+  institution: { id: string; name: string },
+  conversationId: string,
+  replyTo: string,
+): Promise<"done" | "in_progress"> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+  const { text } = input;
+
+  // Step 1: Check if institution name still needs collecting.
+  if (institution.name.endsWith("'s Institution")) {
+    // User's reply IS the institution name — use it directly.
+    const newName = text.trim();
+    if (newName.length < 2) {
+      await sendReplyAndStore(db, config, replyTo, conversationId, institutionId,
+        "Could you give me a name that's at least 2 characters?");
+      return "in_progress";
+    }
+
+    await db.from("institutions")
+      .update({ name: newName.slice(0, 200), updated_at: new Date().toISOString() })
+      .eq("id", institutionId);
+
+    await sendReplyAndStore(db, config, replyTo, conversationId, institutionId,
+      `Got it, ${newName}!\n\nWhat programme are you teaching in? (e.g. "MBA" or "Diploma in IT")`);
+    return "in_progress";
+  }
+
+  // Step 2: Check if a programme exists.
+  const { count: progCount } = await db
+    .from("programmes")
+    .select("id", { count: "exact", head: true })
+    .eq("institution_id", institutionId);
+
+  if (!progCount || progCount === 0) {
+    // Parse programme from user's text: first word = code if multi-word, else whole = both.
+    const { code, name } = parseCodeAndName(text);
+
+    await db.from("programmes").insert({
+      institution_id: institutionId,
+      code: code.slice(0, 50),
+      name: name.slice(0, 200),
+    });
+
+    await sendReplyAndStore(db, config, replyTo, conversationId, institutionId,
+      `Programme "${code} - ${name}" added.\n\nNow, what course would you like to generate coursefiles for? (e.g. "MBA1123 Accounting and Finance")`);
+    return "in_progress";
+  }
+
+  // Step 3: Check if a course exists.
+  const { count: courseCount } = await db
+    .from("courses")
+    .select("id", { count: "exact", head: true })
+    .eq("institution_id", institutionId);
+
+  if (!courseCount || courseCount === 0) {
+    const { code, name } = parseCodeAndName(text);
+
+    // Get the first programme for linking.
+    const { data: prog } = await db
+      .from("programmes")
+      .select("id")
+      .eq("institution_id", institutionId)
+      .limit(1)
+      .single();
+
+    await db.from("courses").insert({
+      institution_id: institutionId,
+      programme_id: prog ? (prog as { id: string }).id : null,
+      code: code.slice(0, 50),
+      name: name.slice(0, 200),
+    });
+
+    // All data collected — mark onboarding complete.
+    const { updateTenantConfig } = await import("@/lib/tenant/config");
+    await updateTenantConfig(supabase, institutionId, { onboardingComplete: true });
+
+    // Fetch updated institution name.
+    const { data: updatedInst } = await db.from("institutions").select("name").eq("id", institutionId).single();
+    const instName = updatedInst ? (updatedInst as { name: string }).name : institution.name;
+
+    const claimUrl = input.claimToken
+      ? `${input.appUrl}/claim/${input.claimToken}`
+      : `${input.appUrl}/signup`;
+
+    await sendReplyAndStore(db, config, replyTo, conversationId, institutionId,
+      `All set! Here's your workspace:\n` +
+      `Institution: ${instName}\n` +
+      `Programme: ${code} - ${name}\n` +
+      `2 free generations available.\n\n` +
+      `Send me a Table 4 (PDF, Word, or Excel) to generate your coursefiles.\n\n` +
+      `Access your workspace online:\n${claimUrl}`);
+
+    log.info("whatsapp.onboarding_complete", { institutionId, phone: input.phone.slice(-4) });
+    return "done";
+  }
+
+  // All steps already filled (shouldn't normally reach here).
+  const { updateTenantConfig } = await import("@/lib/tenant/config");
+  await updateTenantConfig(supabase, institutionId, { onboardingComplete: true });
+  return "done";
+}
+
+/**
+ * Parse a user message into code + name.
+ * If message contains a space, first word = code, rest = name.
+ * Otherwise code = message, name = message.
+ */
+function parseCodeAndName(text: string): { code: string; name: string } {
+  const trimmed = text.trim();
+  const spaceIdx = trimmed.indexOf(" ");
+  if (spaceIdx > 0) {
+    return {
+      code: trimmed.slice(0, spaceIdx),
+      name: trimmed.slice(spaceIdx + 1).trim(),
+    };
+  }
+  return { code: trimmed, name: trimmed };
+}
+
+/** Send a text reply and store it as an assistant message in the conversation. */
+async function sendReplyAndStore(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: any,
+  config: EvolutionConfig,
+  replyTo: string,
+  conversationId: string,
+  institutionId: string,
+  message: string,
+): Promise<void> {
+  await sendText(config, replyTo, message);
+  await db.from("whatsapp_messages").insert({
+    conversation_id: conversationId,
+    institution_id: institutionId,
+    role: "assistant",
+    agent_id: "jarvis",
+    content: message,
+  });
+  await db.from("whatsapp_conversations")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", conversationId);
 }
 
 // ---------------------------------------------------------------------------
