@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser, getActiveMembership, mfaPending } from "@/lib/auth/dal";
 import { createPaymentRequest, PLAN_PRICES } from "@/lib/payment/hitpay";
+import { buildReference } from "@/lib/payment/payments";
 import { jsonError, fromZod } from "@/lib/http/errors";
 import { publicEnv } from "@/lib/env";
 import type { Tier } from "@/lib/tenant/types";
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
   if (!plan) return jsonError(400, "invalid_tier", "Unknown subscription tier.");
 
   const appUrl = publicEnv().NEXT_PUBLIC_APP_URL;
-  const referenceNumber = `${membership.institutionId}:${tier}:${Date.now()}`;
+  const referenceNumber = buildReference(membership.institutionId, tier, "web");
 
   try {
     const data = await createPaymentRequest({
