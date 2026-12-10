@@ -102,9 +102,7 @@ function PricingCard({ tier }: { tier: PricingTier }) {
 /* ------------------------------------------------------------------ */
 
 const STATS = [
-  { value: "94/100", label: "Avg quality" },
   { value: "7", label: "Documents" },
-  { value: "RM0.36", label: "Per generation" },
   { value: "MQA COPPA", label: "Aligned" },
 ];
 
