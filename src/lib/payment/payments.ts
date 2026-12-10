@@ -102,6 +102,7 @@ function rowToPayment(row: Record<string, unknown>): PaymentRecord {
 // DB operations
 // ---------------------------------------------------------------------------
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnySupabase = SupabaseClient<any, any, any>;
 
 /**
@@ -124,6 +125,7 @@ export async function createPaymentRecord(
   },
 ): Promise<PaymentRecord> {
   // Check for existing record first (idempotency guard)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: existing, error: lookupError } = await (supabase as any)
     .from("payments")
     .select("*")
@@ -133,6 +135,7 @@ export async function createPaymentRecord(
   if (lookupError) throw new Error(lookupError.message);
   if (existing) return rowToPayment(existing as Record<string, unknown>);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: inserted, error: insertError } = await (supabase as any)
     .from("payments")
     .insert({
@@ -165,6 +168,7 @@ export async function listPayments(
   const from = (page - 1) * limit;
   const to = from + limit - 1;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: rows, error, count } = await (supabase as any)
     .from("payments")
     .select("*", { count: "exact" })

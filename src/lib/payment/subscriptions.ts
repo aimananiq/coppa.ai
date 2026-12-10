@@ -86,6 +86,7 @@ export async function getActiveSubscription(
   supabase: AnySupabase,
   institutionId: string,
 ): Promise<Subscription | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("subscriptions")
     .select("*")
@@ -123,6 +124,7 @@ export async function activateSubscription(
     cancelled_at: null,
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("subscriptions")
     .insert(payload)
@@ -143,6 +145,7 @@ export async function enableAutoRenew(
   subscriptionId: string,
   hitpayRecurringId: string,
 ): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("subscriptions")
     .update({
@@ -159,6 +162,7 @@ export async function disableAutoRenew(
   supabase: AnySupabase,
   subscriptionId: string,
 ): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("subscriptions")
     .update({
@@ -179,6 +183,7 @@ export async function extendPeriod(
   const now = new Date();
   const end = periodEnd(now);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("subscriptions")
     .update({
@@ -203,6 +208,7 @@ export async function checkAndExpire(
   if (!sub) return;
   if (!isExpired(sub)) return;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("subscriptions")
     .update({ status: "expired" as SubscriptionStatus })

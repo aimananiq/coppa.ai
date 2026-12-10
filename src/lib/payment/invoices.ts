@@ -72,6 +72,7 @@ export async function nextInvoiceNumber(supabase: AnySupabase): Promise<string> 
   const year = new Date().getFullYear();
 
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase as any).rpc("nextval_text", {
       seq_name: "invoice_seq",
     });
@@ -111,6 +112,7 @@ export async function createInvoice(
 ): Promise<Invoice> {
   const invoiceNumber = await nextInvoiceNumber(supabase);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: inserted, error } = await (supabase as any)
     .from("invoices")
     .insert({
@@ -139,6 +141,7 @@ export async function updateInvoicePdf(
   invoiceId: string,
   pdfPath: string,
 ): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any)
     .from("invoices")
     .update({ pdf_path: pdfPath })
@@ -158,6 +161,7 @@ export async function listInvoices(
   const from = (page - 1) * limit;
   const to = from + limit - 1;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: rows, error, count } = await (supabase as any)
     .from("invoices")
     .select("*", { count: "exact" })
