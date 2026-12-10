@@ -31,3 +31,28 @@ describe("payment references", () => {
     expect(parseReference("bad")).toBeNull();
   });
 });
+
+import { isExpired, periodEnd } from "@/lib/payment/subscriptions";
+
+describe("subscriptions", () => {
+  it("calculates period end as 30 days from start", () => {
+    const start = new Date("2026-12-01T00:00:00Z");
+    const end = periodEnd(start);
+    expect(end.toISOString()).toBe("2026-12-31T00:00:00.000Z");
+  });
+
+  it("detects expired subscription", () => {
+    const sub = { currentPeriodEnd: "2026-12-01T00:00:00Z", autoRenew: false, status: "active" as const };
+    expect(isExpired(sub, new Date("2026-12-02T00:00:00Z"))).toBe(true);
+  });
+
+  it("does not expire active auto-renew subscription", () => {
+    const sub = { currentPeriodEnd: "2026-12-01T00:00:00Z", autoRenew: true, status: "active" as const };
+    expect(isExpired(sub, new Date("2026-12-02T00:00:00Z"))).toBe(false);
+  });
+
+  it("does not expire future subscription", () => {
+    const sub = { currentPeriodEnd: "2026-12-31T00:00:00Z", autoRenew: false, status: "active" as const };
+    expect(isExpired(sub, new Date("2026-12-15T00:00:00Z"))).toBe(false);
+  });
+});
