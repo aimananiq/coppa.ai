@@ -63,7 +63,7 @@ interface FeatureRow {
 }
 
 const FEATURES: FeatureRow[] = [
-  { feature: "Generations / month", free: "2", basic: "10", pro: "Unlimited" },
+  { feature: "Free generations", free: "2", basic: "10", pro: "Unlimited" },
   { feature: "Documents per generation", free: "7", basic: "7", pro: "7" },
   { feature: "Quality target", free: "85%", basic: "90%", pro: "90%" },
   { feature: "Quality retries", free: "0", basic: "3", pro: "5" },
@@ -129,7 +129,7 @@ const TIERS: PricingTier[] = [
     name: "Free",
     price: "RM0",
     period: "/forever",
-    highlight: "2 generations per month. Perfect for trying it out.",
+    highlight: "2 free generations to try it out.",
     cta: "Get started",
     ctaVariant: "outlined",
   },
@@ -188,7 +188,7 @@ export default function PricingPage() {
             Simple, transparent pricing
           </h1>
           <p className="mx-auto mt-4 max-w-2xl type-body-large text-[var(--md-sys-color-on-surface-variant)]">
-            Start free with 2 generations per month. Upgrade when you need more capacity, WhatsApp
+            Start free with 2 generations. Upgrade when you need more capacity, WhatsApp
             delivery, or Google Drive integration.
           </p>
         </section>

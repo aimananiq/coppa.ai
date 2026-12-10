@@ -152,7 +152,7 @@ const PRICING_TIERS: PricingTier[] = [
     price: "RM0",
     period: "/forever",
     features: [
-      "2 generations per month",
+      "2 free generations",
       "7 documents per generation",
       "Web workspace",
       "MQA compliance scoring",
