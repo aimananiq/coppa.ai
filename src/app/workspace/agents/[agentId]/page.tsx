@@ -121,7 +121,9 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
 
   const [loadedAi, skill] = await Promise.all([loadAiConfig(supabase, membership.institutionId), loadSkill(agent.id)]);
   const aiConfig = { ...loadedAi, models: modelsForRole(loadedAi, membership.role) };
-  const models = toModelChoices(aiConfig.models);
+  const models = toModelChoices(
+    aiConfig.models.filter((m) => !/:(?:tencent|night|netra)$/.test(m.key)),
+  );
   const conversationModel = conversationId ? (conversations?.find((c) => c.id === conversationId)?.model ?? null) : null;
   const initialModel = chooseModel(aiConfig.models, conversationModel, aiConfig.defaultModel);
 

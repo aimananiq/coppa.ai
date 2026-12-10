@@ -1,7 +1,9 @@
 import { cn } from "@/lib/utils";
 import type { AgentDefinition } from "@/lib/agents/registry";
+import { Icon } from "@/components/m3/icon";
 
 export function AgentAvatar({ agent, size = "md" }: { agent: AgentDefinition; size?: "sm" | "md" | "lg" }) {
+  const isJarvis = agent.id === "jarvis";
   return (
     <span
       aria-hidden
@@ -13,7 +15,15 @@ export function AgentAvatar({ agent, size = "md" }: { agent: AgentDefinition; si
         size === "lg" && "size-14 text-sm",
       )}
     >
-      {agent.codename.slice(0, 2)}
+      {isJarvis ? (
+        <Icon
+          name="auto_awesome"
+          size={size === "lg" ? 24 : 18}
+          className="text-white"
+        />
+      ) : (
+        agent.codename.slice(0, 2)
+      )}
     </span>
   );
 }

@@ -29,7 +29,7 @@ const TIER_DEFS: TierDef[] = [
     price: "RM0",
     priceNote: "forever",
     features: [
-      `${TIER_LIMITS.free.maxGenerations} generations / month`,
+      `${TIER_LIMITS.free.maxGenerations} free generations`,
       "Web workspace only",
       `Up to ${TIER_LIMITS.free.maxRefs} references per document`,
       `Quality target: ${TIER_LIMITS.free.qualityTarget}%`,

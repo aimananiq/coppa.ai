@@ -63,26 +63,28 @@ export function CoursefileCard({
       {/* Score band */}
       <ScoreBand score={score} />
 
-      {/* Progress bar */}
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between text-[12px] leading-[16px] text-[var(--md-sys-color-on-surface-variant)]">
-          <span>Docs at 90%+</span>
-          <span>
-            {docsAt90}/{totalDocs}
-          </span>
+      {/* Progress bar — hidden when no document data yet */}
+      {totalDocs > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-[12px] leading-[16px] text-[var(--md-sys-color-on-surface-variant)]">
+            <span>Docs at 90%+</span>
+            <span>
+              {docsAt90}/{totalDocs}
+            </span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-[var(--md-sys-color-outline-variant)] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-[width] duration-300"
+              style={{ width: `${progressPct}%` }}
+              aria-label={`${progressPct}% of documents at 90 or above`}
+              role="progressbar"
+              aria-valuenow={progressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            />
+          </div>
         </div>
-        <div className="h-1.5 w-full rounded-full bg-[var(--md-sys-color-outline-variant)] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-[width] duration-300"
-            style={{ width: `${progressPct}%` }}
-            aria-label={`${progressPct}% of documents at 90 or above`}
-            role="progressbar"
-            aria-valuenow={progressPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          />
-        </div>
-      </div>
+      )}
 
       {/* Footer: date */}
       <div className="flex items-center gap-1.5 text-[12px] leading-[16px] text-[var(--md-sys-color-on-surface-variant)]">

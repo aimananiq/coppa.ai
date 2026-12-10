@@ -33,9 +33,6 @@ export default async function SettingsOverviewPage() {
         <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">
           {membership.institutionName}
         </h1>
-        <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)] font-mono">
-          {membership.institutionId}
-        </p>
       </div>
 
       <Card variant="filled" className="p-6 grid gap-4">

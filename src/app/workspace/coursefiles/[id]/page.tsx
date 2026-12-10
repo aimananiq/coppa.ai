@@ -276,7 +276,7 @@ export default async function CoursefileDetailPage({
                     <Icon name={docTypeIcon(doc.doc_type)} size={20} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[16px] leading-[24px] font-medium text-[var(--md-sys-color-on-surface)] truncate">
+                    <p className="text-[16px] leading-[24px] font-medium text-[var(--md-sys-color-on-surface)] line-clamp-2">
                       {doc.title ?? doc.doc_type ?? "Document"}
                     </p>
                     {doc.page_count != null && (

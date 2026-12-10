@@ -72,7 +72,16 @@ export default async function AuditPage() {
                   {l.entity_type}{l.entity_id ? ` · ${l.entity_id.slice(0, 8)}` : ""}
                 </td>
                 <td className="px-4 py-3 text-[12px] text-[var(--md-sys-color-on-surface-variant)]">
-                  {l.details && typeof l.details === "object" && Object.keys(l.details).length > 0 ? JSON.stringify(l.details) : "—"}
+                  {l.details && typeof l.details === "object" && Object.keys(l.details).length > 0 ? (
+                    <dl className="grid gap-0.5">
+                      {Object.entries(l.details as Record<string, unknown>).map(([k, v]) => (
+                        <div key={k} className="flex gap-1.5">
+                          <dt className="font-medium text-[var(--md-sys-color-on-surface)] shrink-0">{k}:</dt>
+                          <dd className="break-all">{typeof v === "object" ? JSON.stringify(v) : String(v)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : "—"}
                 </td>
               </tr>
             ))}
