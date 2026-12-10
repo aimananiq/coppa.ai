@@ -1,7 +1,7 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
-import { validateHash, type WebhookPayload } from "@/lib/payment/toyyibpay";
+import { verifyWebhook } from "@/lib/payment/hitpay";
 import { createServiceClient } from "@/lib/supabase/server";
 import { updateTenantConfig } from "@/lib/tenant/config";
 import { log } from "@/lib/log";
@@ -10,60 +10,74 @@ import type { Tier } from "@/lib/tenant/types";
 export const dynamic = "force-dynamic";
 
 /**
- * ToyyibPay callback webhook.
- * Receives form-urlencoded POST with: refno, status, billcode, order_id, amount, hash.
- * status: 1 = success, 2 = pending, 3 = failed.
+ * HitPay webhook handler.
+ * Receives JSON POST for payment_request.completed events.
+ * Signature verified with HMAC-SHA256 using HITPAY_SALT.
  */
 export async function POST(request: Request) {
-  let payload: WebhookPayload;
+  // Read raw body for HMAC verification
+  let rawBody: string;
   try {
-    const formData = await request.formData();
-    payload = {
-      refno: (formData.get("refno") as string) ?? "",
-      status: (formData.get("status") as string) ?? "",
-      billcode: (formData.get("billcode") as string) ?? "",
-      order_id: (formData.get("order_id") as string) ?? "",
-      amount: (formData.get("amount") as string) ?? "",
-      transaction_time: (formData.get("transaction_time") as string) ?? undefined,
-      msg: (formData.get("msg") as string) ?? undefined,
-      hash: (formData.get("hash") as string) ?? undefined,
-    };
+    rawBody = await request.text();
   } catch {
-    log.error("toyyibpay.webhook_parse_failed");
+    log.error("hitpay.webhook_read_failed");
     return NextResponse.json({ error: "invalid_payload" }, { status: 400 });
   }
 
-  log.info("toyyibpay.webhook_received", {
-    billcode: payload.billcode,
-    status: payload.status,
-    order_id: payload.order_id,
-    refno: payload.refno,
-  });
+  const signature = request.headers.get("Hitpay-Signature") ?? "";
 
-  // Validate hash
-  const valid = await validateHash(payload);
+  if (!signature) {
+    log.warn("hitpay.webhook_missing_signature");
+    return NextResponse.json({ error: "missing_signature" }, { status: 400 });
+  }
+
+  // Verify HMAC-SHA256 signature
+  let valid: boolean;
+  try {
+    valid = verifyWebhook(rawBody, signature);
+  } catch (err) {
+    log.error("hitpay.webhook_verify_error", { err });
+    return NextResponse.json({ error: "signature_check_failed" }, { status: 500 });
+  }
+
   if (!valid) {
-    log.warn("toyyibpay.webhook_invalid_hash", { billcode: payload.billcode });
-    // Still return 200 to prevent retries — log the issue
+    log.warn("hitpay.webhook_invalid_signature");
     return NextResponse.json({ received: true, valid: false });
   }
 
-  // Parse external reference: {institutionId}:{tier}:{timestamp}
-  const parts = payload.order_id.split(":");
+  // Parse JSON body after verification
+  let payload: Record<string, unknown>;
+  try {
+    payload = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    log.error("hitpay.webhook_parse_failed");
+    return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+  }
+
+  const eventType = request.headers.get("Hitpay-Event-Type") ?? "";
+  const referenceNumber = (payload["reference_number"] as string | undefined) ?? "";
+  const status = (payload["status"] as string | undefined) ?? "";
+  const paymentId = (payload["id"] as string | undefined) ?? "";
+  const amount = (payload["amount"] as string | undefined) ?? "";
+
+  log.info("hitpay.webhook_received", { eventType, referenceNumber, status, paymentId });
+
+  // Parse reference number: {institutionId}:{tier}:{timestamp}
+  const parts = referenceNumber.split(":");
   if (parts.length < 3) {
-    log.error("toyyibpay.webhook_bad_order_id", { order_id: payload.order_id });
-    return NextResponse.json({ received: true, error: "bad_order_id" });
+    log.error("hitpay.webhook_bad_reference", { referenceNumber });
+    return NextResponse.json({ received: true, error: "bad_reference" });
   }
 
   const [institutionId, tier] = parts as [string, string, ...string[]];
 
   if (tier !== "basic" && tier !== "pro") {
-    log.error("toyyibpay.webhook_bad_tier", { tier, order_id: payload.order_id });
+    log.error("hitpay.webhook_bad_tier", { tier, referenceNumber });
     return NextResponse.json({ received: true, error: "bad_tier" });
   }
 
-  // Only process successful payments
-  if (payload.status === "1") {
+  // Only process completed payments
+  if (status === "completed") {
     try {
       const supabase = createServiceClient();
 
@@ -77,29 +91,25 @@ export async function POST(request: Request) {
         actor_id: institutionId, // system action — no user context in webhook
         action: "subscription.upgraded",
         entity_type: "subscription",
-        entity_id: payload.billcode,
+        entity_id: paymentId,
         details: {
           tier,
-          amount: payload.amount,
-          refno: payload.refno,
-          billcode: payload.billcode,
-          order_id: payload.order_id,
-          transaction_time: payload.transaction_time ?? null,
+          amount,
+          payment_id: paymentId,
+          reference_number: referenceNumber,
+          event_type: eventType,
         },
       });
 
-      log.info("toyyibpay.upgrade_success", { institutionId, tier, billcode: payload.billcode });
+      log.info("hitpay.upgrade_success", { institutionId, tier, paymentId });
     } catch (err) {
-      log.error("toyyibpay.upgrade_failed", { err, institutionId, tier });
-      // Return 500 so ToyyibPay retries
+      log.error("hitpay.upgrade_failed", { err, institutionId, tier });
+      // Return 500 so HitPay retries
       return NextResponse.json({ error: "processing_failed" }, { status: 500 });
     }
   } else {
-    log.info("toyyibpay.payment_not_success", {
-      status: payload.status,
-      billcode: payload.billcode,
-    });
+    log.info("hitpay.payment_not_completed", { status, paymentId });
   }
 
-  return NextResponse.json({ received: true, status: payload.status });
+  return NextResponse.json({ received: true, status });
 }

@@ -3,7 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser, getActiveMembership } from "@/lib/auth/dal";
-import { createBill, PLAN_PRICES } from "@/lib/payment/toyyibpay";
+import { createPaymentRequest, PLAN_PRICES } from "@/lib/payment/hitpay";
 import { jsonError, fromZod } from "@/lib/http/errors";
 import { publicEnv } from "@/lib/env";
 import type { Tier } from "@/lib/tenant/types";
@@ -34,24 +34,24 @@ export async function POST(request: Request) {
   }
 
   const tier = body.tier as Exclude<Tier, "free">;
-  const amount = PLAN_PRICES[tier];
+  const plan = PLAN_PRICES[tier];
+  if (!plan) return jsonError(400, "invalid_tier", "Unknown subscription tier.");
+
   const appUrl = publicEnv().NEXT_PUBLIC_APP_URL;
-  const externalRef = `${membership.institutionId}:${tier}:${Date.now()}`;
+  const referenceNumber = `${membership.institutionId}:${tier}:${Date.now()}`;
 
   try {
-    const result = await createBill({
-      billName: `coursefile.ai ${tier} Plan`,
-      billDescription: `coursefile.ai ${tier} subscription upgrade`,
-      billAmount: amount,
-      billReturnUrl: `${appUrl}/workspace/settings/subscription?payment=complete`,
-      billCallbackUrl: `${appUrl}/api/subscription/webhook`,
-      billExternalReferenceNo: externalRef,
-      billTo: user.fullName ?? user.email ?? "Customer",
-      billEmail: user.email ?? "",
-      billPaymentChannel: 2,
+    const data = await createPaymentRequest({
+      amount: plan.amount,
+      currency: "MYR",
+      email: user.email ?? "",
+      name: user.fullName ?? user.email ?? "Customer",
+      purpose: `coursefile.ai ${tier} Plan Subscription`,
+      referenceNumber,
+      redirectUrl: `${appUrl}/workspace/settings/subscription?payment=complete`,
     });
 
-    return NextResponse.json({ paymentUrl: result.paymentUrl });
+    return NextResponse.json({ paymentUrl: data.url });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Payment service error";
     return jsonError(502, "payment_error", message);
