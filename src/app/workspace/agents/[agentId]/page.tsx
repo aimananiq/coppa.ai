@@ -160,7 +160,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
             initial={(conversations ?? []).map((c) => ({ id: c.id, title: c.title, courseCode: c.course?.code ?? null }))}
           />
         </div>
-        {/* Hermes Table 4 project panel */}
+        {/* JARVIS Table 4 project panel */}
         {isJebat && (
           <div className="border-t border-[var(--md-sys-color-outline-variant)] p-3">
             <ProjectPanel projects={projects} activeId={activeProjectId} />

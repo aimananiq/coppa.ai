@@ -30,7 +30,7 @@ export default async function TextbookStudioPage({ params }: PageProps<"/workspa
     <div className="mx-auto grid max-w-5xl gap-6 p-4 sm:p-8">
       <div>
         <Link href={`/workspace/agents/jebat?p=${project.id}`} className="text-sm text-primary hover:underline">
-          ← Back to Hermes Table 4
+          ← Back to JARVIS Table 4
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">Textbook Studio</h1>
         <p className="text-sm text-muted-foreground">

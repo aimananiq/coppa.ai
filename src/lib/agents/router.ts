@@ -24,8 +24,8 @@ function countMatches(text: string, keyword: string): number {
 }
 
 /**
- * Deterministic HERMES router: scores each specialist by keyword cues.
- * Returns HERMES itself when nothing matches or the top score is tied, so
+ * Deterministic JARVIS router: scores each specialist by keyword cues.
+ * Returns JARVIS itself when nothing matches or the top score is tied, so
  * ambiguous or multi-part requests stay with the orchestrator.
  * (An LLM-based planner is planned for Phase 2 — see docs/ROADMAP.md.)
  */
@@ -52,14 +52,14 @@ export function routeRequest(message: string): RoutingDecision {
   const second = ranked[1]!;
 
   if (scores[top] === 0) {
-    return { agentId: "jarvis", scores, matched, reason: "No specialist cue found; HERMES handles the request." };
+    return { agentId: "jarvis", scores, matched, reason: "No specialist cue found; JARVIS handles the request." };
   }
   if (scores[top] === scores[second]) {
     return {
       agentId: "jarvis",
       scores,
       matched,
-      reason: `Request spans ${AGENTS[top].codename} and ${AGENTS[second].codename}; HERMES will coordinate.`,
+      reason: `Request spans ${AGENTS[top].codename} and ${AGENTS[second].codename}; JARVIS will coordinate.`,
     };
   }
   return { agentId: top, scores, matched, reason: `Routed to ${AGENTS[top].codename} (${AGENTS[top].title}).` };

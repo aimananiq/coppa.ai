@@ -6,7 +6,7 @@ import type { ToolContext, ToolOutcome } from "./registry.server";
 import type { TOOL_INPUTS, ToolName } from "./schemas";
 
 const json = (v: unknown) => JSON.stringify(v, null, 1).slice(0, 20_000);
-const NO_PROJECT = "No academic project is selected. Ask the user to create or select a project in the Hermes Table 4 workspace and upload their Table 4 first.";
+const NO_PROJECT = "No academic project is selected. Ask the user to create or select a project in the JARVIS Table 4 workspace and upload their Table 4 first.";
 
 /** Textbook tools: thin wrappers over the same actions the Studio API uses (user-scoped, RLS enforced). */
 export async function textbookTool(name: ToolName, input: unknown, ctx: ToolContext): Promise<ToolOutcome> {

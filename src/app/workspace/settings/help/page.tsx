@@ -17,7 +17,7 @@ const FAQ_ITEMS: FaqItem[] = [
     answer: (
       <ol className="list-decimal pl-5 space-y-2 text-sm">
         <li>Upload your Table 4 document (Word, Excel, or PDF) in the workspace.</li>
-        <li>HERMES will extract course information and validate completeness.</li>
+        <li>JARVIS will extract course information and validate completeness.</li>
         <li>Review the extracted data and confirm generation.</li>
         <li>The system generates 7 course documents with quality scoring.</li>
         <li>Download from Google Drive (if connected) or directly from the app.</li>
@@ -52,7 +52,7 @@ const FAQ_ITEMS: FaqItem[] = [
           </a>{" "}
           and enter your phone number.
         </p>
-        <p>You will receive a pairing code on your phone. Enter it to link your WhatsApp account. Once connected, you can interact with HERMES via WhatsApp messages.</p>
+        <p>You will receive a pairing code on your phone. Enter it to link your WhatsApp account. Once connected, you can interact with JARVIS via WhatsApp messages.</p>
       </div>
     ),
   },
@@ -73,17 +73,17 @@ const FAQ_ITEMS: FaqItem[] = [
     ),
   },
   {
-    question: "How to use HERMES",
+    question: "How to use JARVIS",
     icon: <Bot className="h-5 w-5" />,
     answer: (
       <div className="space-y-2 text-sm">
-        <p>HERMES is your AI coursefile assistant. Access it by:</p>
+        <p>JARVIS is your AI coursefile assistant. Access it by:</p>
         <ul className="list-disc pl-5 space-y-1">
-          <li>Clicking <strong>HERMES</strong> in the navigation sidebar.</li>
+          <li>Clicking <strong>JARVIS</strong> in the navigation sidebar.</li>
           <li>Using the floating chat button in the bottom-right corner.</li>
           <li>Sending a WhatsApp message (if connected).</li>
         </ul>
-        <p>Upload your Table 4 and HERMES will guide you through generating all 7 course documents.</p>
+        <p>Upload your Table 4 and JARVIS will guide you through generating all 7 course documents.</p>
       </div>
     ),
   },

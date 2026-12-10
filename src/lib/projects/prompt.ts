@@ -35,7 +35,7 @@ const STATUS_NOTE: Record<string, string> = {
 };
 
 /**
- * System-prompt block for a Hermes Table 4 project. Everything that originates from uploaded files or saved context
+ * System-prompt block for a JARVIS Table 4 project. Everything that originates from uploaded files or saved context
  * (names, categories, summary) is passed as ESCAPED JSON inside a delimited, explicitly untrusted data section;
  * free-text processing errors are never included (AP-H1). The guidance lines are coursefile.ai's own.
  */

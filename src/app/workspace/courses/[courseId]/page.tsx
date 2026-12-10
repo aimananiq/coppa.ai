@@ -85,8 +85,8 @@ export default async function CoursePage({ params }: PageProps<"/workspace/cours
           {course.programme ? `${course.programme.code} — ${course.programme.name}` : "Not assigned to a programme"}
         </p>
         <p className="mt-2 flex flex-wrap gap-3 text-sm">
-          <Link href={`/workspace/agents/lekir?course=${course.id}`} className="text-[var(--md-sys-color-primary)] hover:underline">Analyse outcomes with Hermes CLO-PLO</Link>
-          <Link href={`/workspace/agents/jarvis?course=${course.id}`} className="text-[var(--md-sys-color-primary)] hover:underline">Plan documents with HERMES</Link>
+          <Link href={`/workspace/agents/lekir?course=${course.id}`} className="text-[var(--md-sys-color-primary)] hover:underline">Analyse outcomes with JARVIS CLO-PLO</Link>
+          <Link href={`/workspace/agents/jarvis?course=${course.id}`} className="text-[var(--md-sys-color-primary)] hover:underline">Plan documents with JARVIS</Link>
         </p>
       </header>
 

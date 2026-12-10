@@ -5,10 +5,10 @@ import { routeRequest } from "@/lib/agents/router";
 describe("agent registry", () => {
   it("defines exactly the seven COPPA.ai agents", () => {
     expect(AGENT_IDS).toEqual(["jarvis", "jebat", "kasturi", "lekir", "bendahara", "lekiu", "tuah"]);
-    expect(listAgents().map((a) => a.codename)).toEqual(["HERMES", "Hermes Table 4", "Hermes Lesson Plan", "Hermes CLO-PLO", "Hermes Assessment", "Hermes Activities", "Hermes QA"]);
+    expect(listAgents().map((a) => a.codename)).toEqual(["JARVIS", "JARVIS Table 4", "JARVIS Lesson Plan", "JARVIS CLO-PLO", "JARVIS Assessment", "JARVIS Activities", "JARVIS QA"]);
   });
 
-  it("every specialist has routing keywords and HERMES has none", () => {
+  it("every specialist has routing keywords and JARVIS has none", () => {
     for (const agent of listAgents()) {
       if (agent.id === "jarvis") expect(agent.routingKeywords).toHaveLength(0);
       else expect(agent.routingKeywords.length).toBeGreaterThan(0);
@@ -27,7 +27,7 @@ describe("agent registry", () => {
     const prompt = buildSystemPrompt("jebat", { rulesetSummary: "RS", institutionContext: "IC", delegatedBy: "jarvis" });
     expect(prompt).toContain("ACTIVE RULESET:\nRS");
     expect(prompt).toContain("INSTITUTION CONTEXT:\nIC");
-    expect(prompt).toContain("routed to you by HERMES");
+    expect(prompt).toContain("routed to you by JARVIS");
   });
 
   it("isAgentId validates input", () => {
@@ -38,7 +38,7 @@ describe("agent registry", () => {
   });
 });
 
-describe("HERMES router", () => {
+describe("JARVIS router", () => {
   it.each([
     ["Please draft the Table 4 for my course", "jebat"],
     ["Prepare a 14-week lesson plan for Data Structures", "kasturi"],
@@ -50,13 +50,13 @@ describe("HERMES router", () => {
     expect(routeRequest(message).agentId).toBe(expected);
   });
 
-  it("keeps general questions with HERMES", () => {
+  it("keeps general questions with JARVIS", () => {
     const decision = routeRequest("Hello, what can you do?");
     expect(decision.agentId).toBe("jarvis");
     expect(decision.reason).toMatch(/No specialist/);
   });
 
-  it("keeps tied multi-domain requests with HERMES", () => {
+  it("keeps tied multi-domain requests with JARVIS", () => {
     const decision = routeRequest("quiz rubric and bloom taxonomy");
     // bendahara: quiz, rubric = 2 ; lekir: bloom, taxonomy = 2
     expect(decision.agentId).toBe("jarvis");
@@ -73,7 +73,7 @@ describe("HERMES router", () => {
   });
 });
 
-describe("HERMES router — outcome codes", () => {
+describe("JARVIS router — outcome codes", () => {
   it("matches numbered outcome codes like CLO2/PLO10", () => {
     expect(routeRequest("map CLO2 to PLO10").scores.lekir).toBe(2);
     expect(routeRequest("please close the plot").scores.lekir).toBe(0);

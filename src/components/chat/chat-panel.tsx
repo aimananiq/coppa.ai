@@ -164,7 +164,7 @@ export function ChatPanel({
   canConfigureAi?: boolean;
   /** Suggested prompts from the agent's SKILL.md. */
   starters?: string[];
-  /** Hermes Table 4 academic project this conversation belongs to. */
+  /** JARVIS Table 4 academic project this conversation belongs to. */
   projectId?: string | null;
   /** Deterministic onboarding text shown in an empty chat while the project has no Table 4. */
   welcome?: { en: string; ms: string } | null;
