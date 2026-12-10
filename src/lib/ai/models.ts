@@ -122,6 +122,10 @@ export function sortModels(models: ModelOption[]): ModelOption[] {
   return [...models].sort((a, b) => {
     if (a.provider !== b.provider) return order.indexOf(a.provider) - order.indexOf(b.provider);
     if (a.lifecycle !== b.lifecycle) return a.lifecycle === "active" ? -1 : 1;
+    // Prefer base models over routing variants (e.g. deepseek-v4.1-flash-1017 over :tencent)
+    const aVariant = a.id.includes(":") ? 1 : 0;
+    const bVariant = b.id.includes(":") ? 1 : 0;
+    if (aVariant !== bVariant) return aVariant - bVariant;
     return (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.id.localeCompare(b.id);
   });
 }
