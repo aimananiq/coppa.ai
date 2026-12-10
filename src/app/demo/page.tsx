@@ -104,7 +104,7 @@ export default function DemoPage() {
                   rel="noopener noreferrer"
                   className="mt-3 inline-flex items-center gap-1.5 type-label-large font-medium text-[var(--md-sys-color-primary)] hover:underline"
                 >
-                  <Icon name="download" size={16} aria-hidden />
+                  <Icon name="download" size={18} aria-hidden />
                   Download sample
                 </a>
               </div>

@@ -24,7 +24,7 @@ function TestimonialCard({ quote, name, title }: { quote: string; name: string; 
     <div className="rounded-[28px] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-6">
       <Icon
         name="format_quote"
-        size={28}
+        size={24}
         className="mb-3 text-[var(--md-sys-color-primary)]"
         aria-hidden
       />
@@ -401,15 +401,15 @@ export default async function Home() {
               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 type-body-small text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
               aria-label="Rate us on Google (coming soon)"
             >
-              <Icon name="star" size={14} aria-hidden />
+              <Icon name="star" size={18} aria-hidden />
               Rate us on Google
             </a>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 type-body-small text-[var(--md-sys-color-on-surface-variant)]">
-              <Icon name="verified" size={14} aria-hidden />
+              <Icon name="verified" size={18} aria-hidden />
               Trustpilot (coming soon)
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 type-body-small text-[var(--md-sys-color-on-surface-variant)]">
-              <Icon name="workspace_premium" size={14} aria-hidden />
+              <Icon name="workspace_premium" size={18} aria-hidden />
               G2 (coming soon)
             </span>
           </div>
