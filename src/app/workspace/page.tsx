@@ -252,16 +252,16 @@ export default async function DashboardPage() {
             </div>
           )}
 
-          {/* JARVIS quick panel */}
+          {/* HERMES quick panel */}
           <Card variant="outlined" className="p-4 grid gap-3">
             <p className="text-[16px] leading-[24px] font-medium text-[var(--md-sys-color-on-surface)]">
-              Ask JARVIS
+              Ask HERMES
             </p>
             <p className="text-[14px] leading-[20px] text-[var(--md-sys-color-on-surface-variant)]">
               Get academic guidance, review a document, or explore compliance.
             </p>
             <Button variant="tonal" icon="auto_awesome" href="/workspace/agents/jarvis">
-              Open JARVIS
+              Open HERMES
             </Button>
           </Card>
         </div>

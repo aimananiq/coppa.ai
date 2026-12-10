@@ -389,7 +389,7 @@ export function ProjectPanel({ projects, activeId }: { projects: Array<{ id: str
               <pre className="whitespace-pre-wrap text-muted-foreground">{overview.project.contextSummary}</pre>
             </div>
           ) : (
-            overview && <p className="text-xs text-muted-foreground">Project memory is empty. It fills when JEBAT analyses your documents.</p>
+            overview && <p className="text-xs text-muted-foreground">Project memory is empty. It fills when Hermes Table 4 analyses your documents.</p>
           )}
         </>
       )}

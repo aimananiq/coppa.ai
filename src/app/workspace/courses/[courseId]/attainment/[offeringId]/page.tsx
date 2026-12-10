@@ -122,7 +122,7 @@ export default async function OfferingPage({ params }: PageProps<"/workspace/cou
         <h2 className="font-semibold">Continual quality improvement</h2>
         <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
           {notMet > 0 ? `${notMet} CLO(s) did not meet the target.` : "Create a CQI report to record findings and actions."} The report is pre-filled with
-          these figures; use "Draft with TUAH" in the report to propose analysis and actions.
+          these figures; use "Draft with Hermes QA" in the report to propose analysis and actions.
         </p>
         <div className="flex flex-wrap gap-3">
           {can(membership.role, "documents.create") && (
@@ -130,7 +130,7 @@ export default async function OfferingPage({ params }: PageProps<"/workspace/cou
               <input type="hidden" name="offeringId" value={a.offering.id} />
             </ActionForm>
           )}
-          <Link href={`/workspace/agents/tuah?course=${a.course.id}`} className="self-center text-sm text-[var(--md-sys-color-primary)] hover:underline">Discuss with TUAH</Link>
+          <Link href={`/workspace/agents/tuah?course=${a.course.id}`} className="self-center text-sm text-[var(--md-sys-color-primary)] hover:underline">Discuss with Hermes QA</Link>
         </div>
       </section>
 

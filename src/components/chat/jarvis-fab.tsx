@@ -59,7 +59,7 @@ export function JarvisFab() {
         body: JSON.stringify({ message: text }),
       });
       if (!res.ok || !res.body) {
-        setError("Failed to reach JARVIS. Try the full chat.");
+        setError("Failed to reach HERMES. Try the full chat.");
         setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
         setInput(text);
         return;
@@ -122,7 +122,7 @@ export function JarvisFab() {
         <div
           ref={panelRef}
           role="dialog"
-          aria-label="JARVIS quick chat"
+          aria-label="HERMES quick chat"
           aria-modal="true"
           className={cn(
             "fixed bottom-20 right-4 z-50 max-sm:bottom-0 max-sm:right-0 max-sm:left-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none",
@@ -139,7 +139,7 @@ export function JarvisFab() {
               <div className="size-8 rounded-full bg-[var(--md-sys-color-tertiary-container)] flex items-center justify-center">
                 <Icon name="auto_awesome" size={18} className="text-[var(--md-sys-color-on-tertiary-container)]" aria-hidden />
               </div>
-              <span className="type-title-small font-semibold text-[var(--md-sys-color-on-surface)]">JARVIS</span>
+              <span className="type-title-small font-semibold text-[var(--md-sys-color-on-surface)]">HERMES</span>
             </div>
             <div className="flex items-center gap-1">
               <Link
@@ -148,7 +148,7 @@ export function JarvisFab() {
               >
                 Open full chat
               </Link>
-              <IconButton icon="close" label="Close JARVIS panel" onClick={() => setOpen(false)} />
+              <IconButton icon="close" label="Close HERMES panel" onClick={() => setOpen(false)} />
             </div>
           </div>
 
@@ -163,7 +163,7 @@ export function JarvisFab() {
                 <div className="size-12 rounded-full bg-[var(--md-sys-color-tertiary-container)] flex items-center justify-center">
                   <Icon name="auto_awesome" size={24} className="text-[var(--md-sys-color-on-tertiary-container)]" aria-hidden />
                 </div>
-                <p className="type-title-small text-[var(--md-sys-color-on-surface)]">Ask JARVIS anything</p>
+                <p className="type-title-small text-[var(--md-sys-color-on-surface)]">Ask HERMES anything</p>
                 <p className="type-body-small text-[var(--md-sys-color-on-surface-variant)]">Academic guidance, compliance checks, document review.</p>
               </div>
             )}
@@ -198,7 +198,7 @@ export function JarvisFab() {
           {/* Input */}
           <div className="shrink-0 border-t border-[var(--md-sys-color-outline-variant)] px-3 py-2 flex items-end gap-2">
             <label htmlFor="jarvis-fab-input" className="sr-only">
-              Ask JARVIS
+              Ask HERMES
             </label>
             <textarea
               ref={inputRef}
@@ -206,7 +206,7 @@ export function JarvisFab() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Ask JARVIS…"
+              placeholder="Ask HERMES…"
               rows={2}
               maxLength={4000}
               disabled={busy}
@@ -229,9 +229,9 @@ export function JarvisFab() {
         </div>
       )}
 
-      {/* FAB — hidden when panel is open; hidden on mobile where JARVIS is in the bottom nav */}
+      {/* FAB — hidden when panel is open; hidden on mobile where HERMES is in the bottom nav */}
       <div className={cn("fixed bottom-4 right-4 z-50 max-sm:hidden", open ? "hidden" : "block")}>
-        <Fab variant="jarvis" icon="auto_awesome" label="JARVIS" onClick={() => setOpen(true)} />
+        <Fab variant="jarvis" icon="auto_awesome" label="HERMES" onClick={() => setOpen(true)} />
       </div>
     </>
   );

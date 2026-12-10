@@ -52,7 +52,7 @@ export async function createTextbook(
   const ctx = academicContextSchema.safeParse(project.context);
   const c = ctx.success ? ctx.data : {};
   if (!c.course?.name && !c.topics?.length && !c.clos?.length) {
-    return fail(422, "no_context", "The project has no course information yet. Analyze the Table 4 with JEBAT first so the textbook can be planned from it.");
+    return fail(422, "no_context", "The project has no course information yet. Analyze the Table 4 with Hermes Table 4 first so the textbook can be planned from it.");
   }
   const config = await loadAiConfig(a.supabase, a.institutionId);
   const models = modelsForRole(config, a.role);

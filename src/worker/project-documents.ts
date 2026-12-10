@@ -77,7 +77,7 @@ export async function processProjectDocument(supabase: SupabaseClient<Database>,
     let detail: string | null = null;
     if (extracted.kind === "pdf" && extracted.scanned) {
       status = "limited";
-      detail = "Very little text could be extracted (probably a scanned PDF). OCR is not available, so JEBAT cannot read this file reliably.";
+      detail = "Very little text could be extracted (probably a scanned PDF). OCR is not available, so Hermes Table 4 cannot read this file reliably.";
     } else if (st.truncated) {
       status = "limited";
       detail = "The file is larger than the processing limits; only the first part was read.";

@@ -19,7 +19,7 @@ const table = (header: string[], rows: string[][]): PmNode => ({
   ],
 });
 
-/** Create a CQI report document pre-filled with the offering's attainment FACTS; analysis is left to people/TUAH. */
+/** Create a CQI report document pre-filled with the offering's attainment FACTS; analysis is left to people/Hermes QA. */
 export async function createCqiReport(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
   try {
     const { supabase, membership, user } = await actionContext("documents.create");

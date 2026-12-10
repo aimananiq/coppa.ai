@@ -25,7 +25,7 @@ export const maxDuration = 300;
 const bodySchema = z.object({
   conversationId: z.uuid().optional(),
   courseId: z.uuid().optional(),
-  /** Academic project (JEBAT workspace); must belong to the caller. */
+  /** Academic project (Hermes Table 4 workspace); must belong to the caller. */
   projectId: z.uuid().optional(),
   /** Model for this conversation (must be one of the institution's available models). */
   model: z
@@ -152,7 +152,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
   while (turns.length > 0 && turns[0]!.role !== "user") turns.shift();
   turns.push({ role: "user", content: message });
 
-  // JARVIS delegates to a specialist when the request clearly belongs to one.
+  // HERMES delegates to a specialist when the request clearly belongs to one.
   const routing = requestedAgent === "jarvis" ? routeRequest(message) : null;
   const effectiveAgent: AgentId = routing?.agentId ?? requestedAgent;
 

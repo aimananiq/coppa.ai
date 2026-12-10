@@ -27,7 +27,7 @@ export interface ToolContext {
   role: Role;
   agentId: AgentId;
   conversationId: string | null;
-  /** Selected academic project (JEBAT workspace), verified by the chat route. */
+  /** Selected academic project (Hermes Table 4 workspace), verified by the chat route. */
   projectId?: string | null;
   /** The model chosen for this conversation (used as the textbook's model). */
   modelKey?: string | null;
@@ -204,7 +204,7 @@ async function execute(name: ToolName, input: unknown, ctx: ToolContext): Promis
   }
 }
 
-const NO_PROJECT = "No academic project is selected in this conversation. Ask the user to create or select a project in the JEBAT workspace and upload their Table 4.";
+const NO_PROJECT = "No academic project is selected in this conversation. Ask the user to create or select a project in the Hermes Table 4 workspace and upload their Table 4.";
 
 async function projectTool(name: ToolName, input: unknown, ctx: ToolContext): Promise<ToolOutcome> {
   const { supabase, institutionId } = ctx;

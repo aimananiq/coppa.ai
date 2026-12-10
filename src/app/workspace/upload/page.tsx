@@ -33,7 +33,7 @@ export default async function UploadPage() {
           Upload Table 4
         </h1>
         <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
-          Upload your Table 4 (Word or Excel) and JEBAT will generate 7 MQA-compliant coursefile
+          Upload your Table 4 (Word or Excel) and Hermes Table 4 will generate 7 MQA-compliant coursefile
           documents automatically.
         </p>
       </header>

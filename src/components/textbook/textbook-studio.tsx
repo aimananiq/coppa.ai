@@ -257,7 +257,7 @@ export function TextbookStudio({
         </h2>
         {!hasContext ? (
           <p className="text-sm text-muted-foreground">
-            The project has no course information yet. Open JEBAT, upload your Table 4 and ask it to analyze it; the textbook is planned from the saved
+            The project has no course information yet. Open Hermes Table 4, upload your Table 4 and ask it to analyze it; the textbook is planned from the saved
             course information (topics and CLOs).
           </p>
         ) : (

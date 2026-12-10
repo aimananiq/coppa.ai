@@ -18,7 +18,7 @@ const NAV_ITEMS: Omit<NavItem, "active">[] = [
   { href: "/workspace/programmes", icon: "folder", label: "Programmes" },
   { href: "/workspace/coursefiles", icon: "content_copy", label: "Coursefiles" },
   { href: "/workspace/documents", icon: "description", label: "Documents" },
-  { href: "/workspace/agents/jarvis", icon: "auto_awesome", label: "JARVIS" },
+  { href: "/workspace/agents/jarvis", icon: "auto_awesome", label: "HERMES" },
 ];
 
 // Mobile nav bar only shows 5 items (no Programmes, replace with Settings)
@@ -26,7 +26,7 @@ const MOBILE_NAV_ITEMS: Omit<NavItem, "active">[] = [
   { href: "/workspace", icon: "home", label: "Home" },
   { href: "/workspace/coursefiles", icon: "content_copy", label: "Coursefiles" },
   { href: "/workspace/documents", icon: "description", label: "Documents" },
-  { href: "/workspace/agents/jarvis", icon: "auto_awesome", label: "JARVIS" },
+  { href: "/workspace/agents/jarvis", icon: "auto_awesome", label: "HERMES" },
   { href: "/workspace/settings", icon: "settings", label: "Settings" },
 ];
 

@@ -138,7 +138,7 @@ export async function planTextbook(deps: GenDeps, textbookId: string): Promise<v
     const ctx = academicContextSchema.safeParse(rawContext ?? {});
     const data = ctx.success ? ctx.data : {};
     if (!data.course?.name && !data.topics?.length && !data.clos?.length) {
-      throw new GenError("The project has no course information yet. Ask JEBAT to analyze the Table 4 first so the textbook can be planned from it.", false);
+      throw new GenError("The project has no course information yet. Ask Hermes Table 4 to analyze the Table 4 first so the textbook can be planned from it.", false);
     }
     const settings = settingsOf(book);
     const provider = await deps.provider(book);
