@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 
+// Set NEXT_PUBLIC_SENTRY_DSN in env to activate Sentry error monitoring.
+// When unset, Sentry silently does nothing — no errors, no network requests.
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN ?? "",
 
