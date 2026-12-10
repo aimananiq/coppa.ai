@@ -33,6 +33,9 @@ const serverSchema = publicSchema.extend({
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   GOOGLE_REDIRECT_URI: z.url().optional(),
+  // Platform AI provider for the ANTHROPIC_API_KEY env var (default: auto-detect from key/URL).
+  // Set to "ariaseta", "openrouter", etc. when ANTHROPIC_API_KEY is not an Anthropic key.
+  PLATFORM_AI_PROVIDER: z.string().optional(),
   // Sentry (optional — error monitoring disabled when unset)
   SENTRY_DSN: z.url().optional(),
   // ToyyibPay payment gateway (optional — upgrade buttons hidden when unset)

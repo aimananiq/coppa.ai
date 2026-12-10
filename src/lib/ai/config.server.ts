@@ -131,16 +131,43 @@ export async function listModelsWithKey(apiKey: string, provider: ProviderId = "
   return sortModels(out);
 }
 
-let envCache: { at: number; models: ModelOption[] } | null = null;
-async function environmentModels(apiKey: string): Promise<ModelOption[]> {
-  if (envCache && Date.now() - envCache.at < 10 * 60_000) return envCache.models;
+/**
+ * Detect which provider the platform (env) key belongs to.
+ * Set PLATFORM_AI_PROVIDER env var to override (e.g. "ariaseta", "openrouter").
+ * Falls back to "anthropic" unless the key format clearly matches another provider.
+ */
+function detectPlatformProvider(): ProviderId {
+  const explicit = process.env.PLATFORM_AI_PROVIDER?.trim();
+  if (explicit && isProviderId(explicit)) return explicit;
+  // Auto-detect from key format
+  const key = process.env.ANTHROPIC_API_KEY ?? "";
+  if (key.startsWith("sk-ant-")) return "anthropic";
+  if (key.startsWith("sk-or-")) return "openrouter";
+  if (key.startsWith("gsk_")) return "groq";
+  if (key.startsWith("xai-")) return "xai";
+  // Generic sk-* keys could be Ariaseta, DeepSeek, OpenAI, etc.
+  // If AI_API_URL points to Ariaseta, use that provider.
+  const apiUrl = process.env.AI_API_URL ?? "";
+  if (apiUrl.includes("ariaseta")) return "ariaseta";
+  if (apiUrl.includes("deepseek")) return "deepseek";
+  if (apiUrl.includes("openrouter")) return "openrouter";
+  // Default to anthropic (the original behaviour)
+  return "anthropic";
+}
+
+let envCache: { at: number; models: ModelOption[]; provider: ProviderId } | null = null;
+async function environmentModels(apiKey: string): Promise<{ models: ModelOption[]; provider: ProviderId }> {
+  const provider = detectPlatformProvider();
+  if (envCache && envCache.provider === provider && Date.now() - envCache.at < 10 * 60_000) {
+    return { models: envCache.models, provider: envCache.provider };
+  }
   try {
-    const models = await listModelsWithKey(apiKey, "anthropic");
-    envCache = { at: Date.now(), models };
-    return models;
+    const models = await listModelsWithKey(apiKey, provider);
+    envCache = { at: Date.now(), models, provider };
+    return { models, provider };
   } catch (err) {
-    log.warn("ai.env_models_failed", { status: keyErrorStatus(err) });
-    return envCache?.models ?? [];
+    log.warn("ai.env_models_failed", { provider, status: keyErrorStatus(err) });
+    return { models: envCache?.models ?? [], provider };
   }
 }
 
@@ -196,16 +223,22 @@ export async function loadAiConfig(supabase: SupabaseClient<Database>, instituti
     });
   }
 
-  if (!connections.some((c) => c.provider === "anthropic") && envKeyFallbackAllowed()) {
-    const allow = envModelAllowlist();
-    const models = (await environmentModels(process.env.ANTHROPIC_API_KEY!)).filter((m) => !allow || allow.has(m.id));
-    connections.push({ provider: "anthropic", source: "environment", apiKey: process.env.ANTHROPIC_API_KEY!, keyLast4: null, models, refreshedAt: null, problem: null });
+  if (envKeyFallbackAllowed()) {
+    const envProvider = detectPlatformProvider();
+    // Only add the env fallback if no institution key exists for this provider
+    if (!connections.some((c) => c.provider === envProvider)) {
+      const allow = envModelAllowlist();
+      const { models: envModels, provider: resolvedProvider } = await environmentModels(process.env.ANTHROPIC_API_KEY!);
+      const filteredModels = envModels.filter((m) => !allow || allow.has(m.id));
+      connections.push({ provider: resolvedProvider, source: "environment", apiKey: process.env.ANTHROPIC_API_KEY!, keyLast4: null, models: filteredModels, refreshedAt: null, problem: null });
+    }
   }
 
   const order = Object.keys(PROVIDERS);
   connections.sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
   const models = sortModels(connections.filter((c) => c.apiKey).flatMap((c) => c.models));
-  const envDefault = process.env.COPPA_AI_MODEL ? `anthropic:${process.env.COPPA_AI_MODEL}` : null;
+  const envProvider = detectPlatformProvider();
+  const envDefault = process.env.COPPA_AI_MODEL ? `${envProvider}:${process.env.COPPA_AI_MODEL}` : null;
   return {
     connections,
     models,
