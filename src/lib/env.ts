@@ -43,6 +43,8 @@ const serverSchema = publicSchema.extend({
   HITPAY_API_KEY: z.string().min(1).optional(),
   HITPAY_SALT: z.string().min(1).optional(),
   HITPAY_SANDBOX: z.string().optional(),
+  // Resend (email receipts — optional)
+  RESEND_API_KEY: z.string().min(1).optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;
