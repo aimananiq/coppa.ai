@@ -1,5 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { serverEnv } from "@/lib/env";
 import { jsonError } from "@/lib/http/errors";
@@ -25,15 +25,129 @@ function verifyWebhookSignature(rawBody: string, request: Request, secret: strin
   return timingSafeEqual(a, b);
 }
 
+// ---------------------------------------------------------------------------
+// Institution resolution — phone lookup + auto-create
+// ---------------------------------------------------------------------------
+
+interface ResolvedInstitution {
+  institutionId: string;
+  isNewUser: boolean;
+  claimToken?: string;
+}
+
+/** Generate a URL-safe slug from pushName + phone suffix. */
+function generateSlug(pushName: string | null, phone: string): string {
+  const base =
+    (pushName ?? "user")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "user";
+  const suffix = phone.slice(-6);
+  return `${base}-${suffix}`;
+}
+
+/**
+ * Look up the inbound phone across ALL institutions.
+ * If found, return the existing institution. Otherwise auto-create one.
+ */
+async function resolveInstitution(
+  supabase: SupabaseClient<Database>,
+  phone: string,
+  pushName: string | null,
+): Promise<ResolvedInstitution> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+
+  // Global phone lookup — no institution_id filter.
+  const { data: existing } = await db
+    .from("whatsapp_contacts")
+    .select("institution_id")
+    .eq("phone", phone)
+    .limit(1)
+    .maybeSingle();
+
+  if (existing) {
+    return { institutionId: existing.institution_id as string, isNewUser: false };
+  }
+
+  return autoCreateInstitution(supabase, phone, pushName);
+}
+
+/**
+ * Auto-create a Free-tier institution for a new WhatsApp user.
+ * Creates: institution, tenant_config, whatsapp_contact, claim token.
+ */
+async function autoCreateInstitution(
+  supabase: SupabaseClient<Database>,
+  phone: string,
+  pushName: string | null,
+): Promise<ResolvedInstitution> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+
+  const displayName = pushName ?? "User";
+  const institutionName = `${displayName}'s Institution`;
+  const slug = generateSlug(pushName, phone);
+
+  // 1. Create institution (created_by is NULL for WhatsApp auto-created rows).
+  let institutionId: string;
+  const { data: inst, error: instErr } = await db
+    .from("institutions")
+    .insert({ name: institutionName, slug, created_by: null })
+    .select("id")
+    .single();
+
+  if (instErr || !inst) {
+    // Slug collision — retry with random suffix.
+    const retrySlug = `${slug}-${randomBytes(2).toString("hex")}`;
+    const { data: inst2, error: instErr2 } = await db
+      .from("institutions")
+      .insert({ name: institutionName, slug: retrySlug, created_by: null })
+      .select("id")
+      .single();
+    if (instErr2 || !inst2) {
+      throw new Error(`Failed to auto-create institution: ${instErr2?.message ?? instErr?.message ?? "unknown"}`);
+    }
+    institutionId = (inst2 as { id: string }).id;
+  } else {
+    institutionId = (inst as { id: string }).id;
+  }
+
+  // 2. Create tenant_config with free tier and onboarding incomplete.
+  const { createTenantConfig } = await import("@/lib/tenant/config");
+  await createTenantConfig(supabase, institutionId, "free", false);
+
+  // 3. Create whatsapp_contact.
+  await db
+    .from("whatsapp_contacts")
+    .insert({ institution_id: institutionId, phone, display_name: pushName });
+
+  // 4. Generate claim token.
+  const claimToken = randomBytes(24).toString("base64url");
+  await db
+    .from("whatsapp_claim_tokens")
+    .insert({ institution_id: institutionId, phone, token: claimToken });
+
+  log.info("whatsapp.auto_created_institution", {
+    institutionId,
+    phone: phone.slice(-4),
+    pushName,
+  });
+
+  return { institutionId, isNewUser: true, claimToken };
+}
+
+// ---------------------------------------------------------------------------
+// POST handler
+// ---------------------------------------------------------------------------
+
 export async function POST(request: Request) {
   const env = serverEnv();
 
   // WhatsApp integration must be configured.
   if (!env.WAHA_API_URL || !env.WAHA_API_KEY || !env.WAHA_SESSION) {
     return jsonError(503, "whatsapp_not_configured", "WhatsApp integration is not configured.");
-  }
-  if (!env.WHATSAPP_DEFAULT_INSTITUTION_ID) {
-    return jsonError(503, "institution_not_configured", "Default institution is not configured for WhatsApp.");
   }
 
   // Read raw body for HMAC verification, then parse as JSON.
@@ -87,15 +201,31 @@ export async function POST(request: Request) {
   );
 
   try {
+    // Resolve institution: look up phone globally, auto-create if new.
+    let resolved: ResolvedInstitution;
+    try {
+      resolved = await resolveInstitution(supabase, message.phone, message.pushName);
+    } catch (err) {
+      log.error("whatsapp.resolve_failed", { err, phone: message.phone.slice(-4) });
+      // Fallback to legacy default institution if configured.
+      if (env.WHATSAPP_DEFAULT_INSTITUTION_ID) {
+        resolved = { institutionId: env.WHATSAPP_DEFAULT_INSTITUTION_ID, isNewUser: false };
+      } else {
+        throw err;
+      }
+    }
+
     await handleWhatsAppMessage(supabase, config, {
       phone: message.phone,
       remoteJid: message.remoteJid,
       text: message.text,
       pushName: message.pushName,
       messageId: message.messageId,
-      institutionId: env.WHATSAPP_DEFAULT_INSTITUTION_ID,
+      institutionId: resolved.institutionId,
       appUrl: env.NEXT_PUBLIC_APP_URL,
       document: message.document,
+      isNewUser: resolved.isNewUser,
+      claimToken: resolved.claimToken ?? null,
     });
   } catch (err) {
     log.error("whatsapp.handle_failed", { err, phone: message.phone.slice(-4) });

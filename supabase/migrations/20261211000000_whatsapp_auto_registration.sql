@@ -4,6 +4,9 @@
 ALTER TABLE public.tenant_config
   ADD COLUMN IF NOT EXISTS onboarding_complete boolean NOT NULL DEFAULT true;
 
+-- 1b. Allow NULL created_by on institutions for WhatsApp auto-created rows (no auth.users row yet)
+ALTER TABLE public.institutions ALTER COLUMN created_by DROP NOT NULL;
+
 -- 2. Claim tokens for linking WhatsApp-created institutions to web accounts
 CREATE TABLE IF NOT EXISTS public.whatsapp_claim_tokens (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
