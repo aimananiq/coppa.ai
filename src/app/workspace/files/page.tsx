@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/app/action-form";
 import { FileCard } from "@/components/files/file-card";
+import { EmptyState } from "@/components/m3";
 import { deleteGeneratedFile, renameGeneratedFile } from "@/lib/actions/files";
 import { getAgent, isAgentId } from "@/lib/agents/registry";
 import { requireMembership } from "@/lib/auth/dal";
@@ -30,9 +31,12 @@ export default async function FilesPage() {
         </p>
       </div>
       {!files || files.length === 0 ? (
-        <p className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-6 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-          No files yet. Ask an agent to "generate a PDF", or use the PDF / Word / Excel buttons under any answer.
-        </p>
+        <EmptyState
+          icon="file_present"
+          title="No files yet"
+          description='Ask an agent to "generate a PDF", or use the PDF / Word / Excel buttons under any answer.'
+          action={{ label: "Open JARVIS", href: "/workspace/agents/jarvis" }}
+        />
       ) : (
         <ul className="grid gap-4" aria-label="Generated files">
           {files.map((f) => {

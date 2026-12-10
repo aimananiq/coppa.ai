@@ -5,8 +5,9 @@ import { createCourse, createProgramme } from "@/lib/actions/academic";
 import { requireMembership } from "@/lib/auth/dal";
 import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
-import { TextField, Button } from "@/components/m3";
+import { TextField } from "@/components/m3";
 import { ProgrammesList } from "@/components/programmes/programmes-list";
+import { CollapsibleForm } from "@/components/programmes/collapsible-form";
 
 export const metadata: Metadata = { title: "Curriculum" };
 
@@ -70,10 +71,7 @@ export default async function ProgrammesPage() {
         <ProgrammesList programmes={programmes} />
 
         {canWrite && (
-          <div className="rounded-[12px] border border-[var(--md-sys-color-outline-variant)] p-6 grid gap-4 bg-[var(--md-sys-color-surface-container-lowest)]">
-            <p className="text-[16px] leading-[24px] font-medium text-[var(--md-sys-color-on-surface)]">
-              Add programme
-            </p>
+          <CollapsibleForm label="Add programme">
             <ActionForm action={createProgramme} submitLabel="Add programme" ariaLabel="Add programme">
               <div className="grid gap-3 sm:grid-cols-[10rem_1fr_12rem]">
                 <TextField label="Code" name="code" required maxLength={20} />
@@ -81,7 +79,7 @@ export default async function ProgrammesPage() {
                 <TextField label="Level (optional)" name="level" maxLength={60} placeholder="e.g. Bachelor" />
               </div>
             </ActionForm>
-          </div>
+          </CollapsibleForm>
         )}
       </section>
 
@@ -130,15 +128,10 @@ export default async function ProgrammesPage() {
         )}
 
         {canWrite && (
-          <div className="rounded-[12px] border border-[var(--md-sys-color-outline-variant)] p-6 grid gap-4 bg-[var(--md-sys-color-surface-container-lowest)]">
-            <div>
-              <p className="text-[16px] leading-[24px] font-medium text-[var(--md-sys-color-on-surface)]">
-                Add course
-              </p>
-              <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
-                Assign a programme to enable CLO–PLO mapping.
-              </p>
-            </div>
+          <CollapsibleForm label="Add course">
+            <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)] -mt-1">
+              Assign a programme to enable CLO–PLO mapping.
+            </p>
             <ActionForm action={createCourse} submitLabel="Add course" ariaLabel="Add course">
               <div className="grid gap-3 sm:grid-cols-[10rem_1fr_7rem_12rem]">
                 <TextField label="Code" name="code" required maxLength={20} />
@@ -166,7 +159,7 @@ export default async function ProgrammesPage() {
                 </div>
               </div>
             </ActionForm>
-          </div>
+          </CollapsibleForm>
         )}
       </section>
     </div>

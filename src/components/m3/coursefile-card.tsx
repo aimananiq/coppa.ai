@@ -61,7 +61,12 @@ export function CoursefileCard({
       </div>
 
       {/* Score band */}
-      <ScoreBand score={score} />
+      <div className="flex flex-col gap-1">
+        <span className="text-[11px] leading-[16px] font-medium tracking-[0.5px] uppercase text-[var(--md-sys-color-on-surface-variant)]">
+          MQA compliance
+        </span>
+        <ScoreBand score={score} />
+      </div>
 
       {/* Progress bar — hidden when no document data yet */}
       {totalDocs > 0 && (

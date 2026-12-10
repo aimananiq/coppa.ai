@@ -62,7 +62,7 @@ function PricingCard({ tier }: { tier: PricingTier }) {
     <div
       className={`relative flex flex-col rounded-[28px] border p-6 ${
         tier.popular
-          ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface)]"
+          ? "border-2 border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]"
           : "border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]"
       }`}
     >
@@ -391,28 +391,7 @@ export default async function Home() {
             </nav>
           </div>
 
-          {/* Item 4: Review links — visual structure for future listings */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4 border-t border-[var(--md-sys-color-outline-variant)] pt-6">
-            {/* TODO: Replace with actual review URLs when Trustpilot/G2 listings are created */}
-            <a
-              href="#"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 type-body-small text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
-              aria-label="Rate us on Google (coming soon)"
-            >
-              <Icon name="star" size={18} aria-hidden />
-              Rate us on Google
-            </a>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 type-body-small text-[var(--md-sys-color-on-surface-variant)]">
-              <Icon name="verified" size={18} aria-hidden />
-              Trustpilot (coming soon)
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5 type-body-small text-[var(--md-sys-color-on-surface-variant)]">
-              <Icon name="workspace_premium" size={18} aria-hidden />
-              G2 (coming soon)
-            </span>
-          </div>
-
-          <p className="mt-6 text-center type-body-small text-[var(--md-sys-color-on-surface-variant)]">
+          <p className="mt-8 text-center type-body-small text-[var(--md-sys-color-on-surface-variant)]">
             &copy; {new Date().getFullYear()} coursefile.ai &middot; {t("landing.footer")}
           </p>
         </div>
