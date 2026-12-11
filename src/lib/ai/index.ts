@@ -5,7 +5,7 @@ import { OpenAICompatibleProvider } from "./openai-compatible";
 import { ProviderUnavailableError, type LlmProvider } from "./types";
 import type { AiConfig } from "./config.server";
 import { parseModelKey, requestParamsFor } from "./models";
-import { PROVIDERS, providerBaseUrl } from "./providers";
+import { PROVIDERS, providerBaseUrl, type ProviderId } from "./providers";
 
 const NOT_CONFIGURED = "AI provider is not configured. An owner or admin can add an API key in Settings → AI.";
 
@@ -46,11 +46,18 @@ export function getLlmProvider(): LlmProvider {
     throw new ProviderUnavailableError("AI provider is not configured. Set ANTHROPIC_API_KEY in the server environment.");
   }
   // OpenRouter keys start with "sk-or-" — route through OpenAI-compatible provider.
-  if (env.ANTHROPIC_API_KEY.startsWith("sk-or-")) {
+  // Ariaseta/custom keys: use AI_API_URL env var or detect non-Anthropic keys.
+  const isOpenRouter = env.ANTHROPIC_API_KEY.startsWith("sk-or-");
+  const isAnthropic = env.ANTHROPIC_API_KEY.startsWith("sk-ant-");
+  const customApiUrl = process.env.AI_API_URL;
+
+  if (isOpenRouter || (!isAnthropic && customApiUrl)) {
+    const provider = isOpenRouter ? "openrouter" : "ariaseta";
+    const baseURL = customApiUrl ?? providerBaseUrl(provider as ProviderId);
     return new OpenAICompatibleProvider({
-      definition: PROVIDERS.openrouter,
+      definition: PROVIDERS[provider as keyof typeof PROVIDERS] ?? PROVIDERS.openrouter,
       apiKey: env.ANTHROPIC_API_KEY,
-      baseURL: providerBaseUrl("openrouter"),
+      baseURL,
       model: env.COPPA_AI_MODEL,
       supportsTools: true,
     });

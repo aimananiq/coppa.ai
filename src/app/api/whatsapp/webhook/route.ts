@@ -123,11 +123,20 @@ async function autoCreateInstitution(
     .from("whatsapp_contacts")
     .insert({ institution_id: institutionId, phone, display_name: pushName });
 
-  // 4. Generate claim token.
-  const claimToken = randomBytes(24).toString("base64url");
-  await db
-    .from("whatsapp_claim_tokens")
-    .insert({ institution_id: institutionId, phone, token: claimToken });
+  // 4. Generate claim token (non-fatal if table doesn't exist yet).
+  let claimToken: string | undefined;
+  try {
+    claimToken = randomBytes(24).toString("base64url");
+    const { error: tokenErr } = await db
+      .from("whatsapp_claim_tokens")
+      .insert({ institution_id: institutionId, phone, token: claimToken });
+    if (tokenErr) {
+      log.warn("whatsapp.claim_token_failed", { err: tokenErr });
+      claimToken = undefined;
+    }
+  } catch {
+    claimToken = undefined;
+  }
 
   log.info("whatsapp.auto_created_institution", {
     institutionId,
