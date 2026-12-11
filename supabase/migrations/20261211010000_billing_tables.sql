@@ -25,7 +25,7 @@ alter table public.subscriptions enable row level security;
 create policy "members_read_subscriptions" on public.subscriptions
   for select using (
     institution_id in (
-      select institution_id from public.members where user_id = auth.uid()
+      select institution_id from public.memberships where user_id = auth.uid()
     )
   );
 
@@ -54,7 +54,7 @@ alter table public.payments enable row level security;
 create policy "members_read_payments" on public.payments
   for select using (
     institution_id in (
-      select institution_id from public.members where user_id = auth.uid()
+      select institution_id from public.memberships where user_id = auth.uid()
     )
   );
 
@@ -80,7 +80,7 @@ alter table public.invoices enable row level security;
 create policy "members_read_invoices" on public.invoices
   for select using (
     institution_id in (
-      select institution_id from public.members where user_id = auth.uid()
+      select institution_id from public.memberships where user_id = auth.uid()
     )
   );
 
