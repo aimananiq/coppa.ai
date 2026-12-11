@@ -23,14 +23,15 @@ export async function GET(request: Request) {
 
   const supabase = await createClient();
 
-  const [paymentsResult, invoicesResult] = await Promise.all([
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [paymentsResult, invoicesResult]: any[] = await Promise.all([
     listPayments(supabase, membership.institutionId, { page, limit }),
     listInvoices(supabase, membership.institutionId, { page, limit }),
   ]);
 
   return NextResponse.json({
-    payments: paymentsResult.data,
-    invoices: invoicesResult.data,
-    total: paymentsResult.total,
+    payments: paymentsResult?.data ?? [],
+    invoices: invoicesResult?.data ?? [],
+    total: paymentsResult?.total ?? 0,
   });
 }
