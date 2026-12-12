@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/m3/icon";
 import { ScoreRing } from "@/components/m3/score-ring";
@@ -23,6 +23,40 @@ interface StatusResponse {
   event: GenerationEvent | null;
 }
 
+/* ---------- SSE types ---------- */
+
+interface SseProgressData {
+  stage: string;
+  message: string;
+  percent: number;
+  docIndex?: number;
+  score?: number;
+  done?: boolean;
+}
+
+interface SseCompleteData {
+  generationId: string;
+  courseCode: string;
+  courseName: string;
+  avgScore: number;
+  documentsGenerated: number;
+  driveFolderUrl?: string;
+}
+
+interface CompletedStep {
+  message: string;
+  score?: number;
+}
+
+export interface GenerationStatusProps {
+  /** When provided, the component consumes this SSE stream instead of polling. */
+  sseResponse?: Response | null;
+  /** Called when the SSE stream emits a `complete` event. */
+  onComplete?: (result: { generationId: string; avgScore: number; courseCode: string }) => void;
+}
+
+/* ---------- Helpers ---------- */
+
 function elapsed(startedAt: string): string {
   const ms = Date.now() - new Date(startedAt).getTime();
   const mins = Math.floor(ms / 60000);
@@ -42,11 +76,146 @@ function statusLabel(status: string): string {
   }
 }
 
-export function GenerationStatus() {
+/**
+ * Parse a chunk of SSE text into individual frames.
+ * Each frame has an `event` name and a JSON `data` string.
+ */
+function parseSseFrames(text: string): Array<{ event: string; data: string }> {
+  const frames: Array<{ event: string; data: string }> = [];
+  const blocks = text.split(/\n\n+/);
+  for (const block of blocks) {
+    const trimmed = block.trim();
+    if (!trimmed) continue;
+    let event = "message";
+    let data = "";
+    for (const line of trimmed.split("\n")) {
+      if (line.startsWith("event:")) {
+        event = line.slice("event:".length).trim();
+      } else if (line.startsWith("data:")) {
+        data = line.slice("data:".length).trim();
+      }
+    }
+    if (data) {
+      frames.push({ event, data });
+    }
+  }
+  return frames;
+}
+
+/* ---------- Component ---------- */
+
+export function GenerationStatus({ sseResponse, onComplete }: GenerationStatusProps) {
+  /* ----- Polling state (existing behaviour) ----- */
   const [data, setData] = useState<StatusResponse | null>(null);
   const [tick, setTick] = useState(0);
 
+  /* ----- SSE state ----- */
+  const [percent, setPercent] = useState(0);
+  const [currentStage, setCurrentStage] = useState("");
+  const [completedSteps, setCompletedSteps] = useState<CompletedStep[]>([]);
+  const [sseComplete, setSseComplete] = useState<SseCompleteData | null>(null);
+  const [sseError, setSseError] = useState<string | null>(null);
+  const stepsRef = useRef<HTMLDivElement>(null);
+
+  // Stable ref for onComplete so we don't re-run the effect when it changes
+  const onCompleteRef = useRef(onComplete);
   useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  /* ----- SSE consumer effect ----- */
+  useEffect(() => {
+    if (!sseResponse) return;
+
+    const body = sseResponse.body;
+    if (!body) {
+      // Defer state update to avoid synchronous setState in effect
+      queueMicrotask(() => setSseError("Response has no body"));
+      return;
+    }
+
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let cancelled = false;
+    // Buffer for incomplete SSE frames across chunks
+    let buffer = "";
+
+    async function consume() {
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done || cancelled) break;
+
+          buffer += decoder.decode(value, { stream: true });
+
+          // Only process complete frames (separated by double newline)
+          const lastDoubleNewline = buffer.lastIndexOf("\n\n");
+          if (lastDoubleNewline === -1) continue;
+
+          const complete = buffer.slice(0, lastDoubleNewline + 2);
+          buffer = buffer.slice(lastDoubleNewline + 2);
+
+          const frames = parseSseFrames(complete);
+          for (const frame of frames) {
+            if (cancelled) break;
+
+            if (frame.event === "progress") {
+              try {
+                const d = JSON.parse(frame.data) as SseProgressData;
+                setPercent(d.percent);
+                setCurrentStage(d.message);
+                if (d.done) {
+                  setCompletedSteps((prev) => [
+                    ...prev,
+                    { message: d.message, score: d.score },
+                  ]);
+                }
+              } catch { /* skip malformed */ }
+            } else if (frame.event === "complete") {
+              try {
+                const d = JSON.parse(frame.data) as SseCompleteData;
+                setSseComplete(d);
+                setPercent(100);
+                onCompleteRef.current?.({
+                  generationId: d.generationId,
+                  avgScore: d.avgScore,
+                  courseCode: d.courseCode,
+                });
+              } catch { /* skip malformed */ }
+            } else if (frame.event === "error") {
+              try {
+                const d = JSON.parse(frame.data) as { message: string };
+                setSseError(d.message);
+              } catch { /* skip malformed */ }
+            }
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setSseError(err instanceof Error ? err.message : "Stream read failed");
+        }
+      }
+    }
+
+    void consume();
+
+    return () => {
+      cancelled = true;
+      reader.cancel().catch(() => {});
+    };
+  }, [sseResponse]);
+
+  /* Auto-scroll the completed steps log */
+  useEffect(() => {
+    if (stepsRef.current) {
+      stepsRef.current.scrollTop = stepsRef.current.scrollHeight;
+    }
+  }, [completedSteps]);
+
+  /* ----- Polling effect (existing, skipped when SSE is active) ----- */
+  useEffect(() => {
+    if (sseResponse) return;
+
     let mounted = true;
     async function poll() {
       try {
@@ -63,7 +232,119 @@ export function GenerationStatus() {
       setTick((t) => t + 1);
     }, data?.active ? 5000 : 30000);
     return () => { mounted = false; clearInterval(interval); };
-  }, [data?.active, tick]);
+  }, [sseResponse, data?.active, tick]);
+
+  /* ========== SSE-mode rendering ========== */
+
+  if (sseResponse) {
+    // Error state
+    if (sseError) {
+      return (
+        <div
+          className="rounded-[16px] border-2 border-[var(--md-sys-color-error)] p-4"
+          style={{ background: "var(--md-sys-color-error-container)" }}
+          role="alert"
+        >
+          <div className="flex items-center gap-3">
+            <Icon name="error" size={24} className="text-[var(--md-sys-color-error)]" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[14px] font-semibold text-[var(--md-sys-color-on-error-container)]">
+                Generation failed
+              </p>
+              <p className="text-[12px] text-[var(--md-sys-color-on-error-container)]/70 mt-0.5">
+                {sseError}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // SSE complete is handled via onComplete callback (parent redirects).
+    // If the callback is not set we still render the final state briefly.
+    if (sseComplete && !onComplete) {
+      return (
+        <div
+          className="rounded-[16px] border-2 border-[var(--md-sys-color-primary)] p-4"
+          style={{ background: "var(--md-sys-color-primary-container)" }}
+        >
+          <div className="flex items-center gap-3">
+            <Icon name="check_circle" size={24} fill className="text-[var(--md-sys-color-primary)]" />
+            <p className="text-[14px] font-semibold text-[var(--md-sys-color-on-primary-container)]">
+              Generation complete — {sseComplete.courseCode}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // In-progress SSE rendering
+    return (
+      <div
+        className="rounded-[16px] border-2 border-[var(--md-sys-color-primary)] p-4"
+        style={{ background: "var(--md-sys-color-primary-container)" }}
+      >
+        {/* Progress bar row */}
+        <div className="flex items-center gap-3">
+          <span
+            className="text-[14px] font-semibold tabular-nums text-[var(--md-sys-color-on-primary-container)] min-w-[3ch] text-right"
+            aria-label={`${percent}% complete`}
+          >
+            {percent}%
+          </span>
+          <div
+            className="flex-1 h-2 rounded-full bg-[var(--md-sys-color-on-primary-container)]/10 overflow-hidden"
+            role="progressbar"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-[width] duration-700"
+              style={{ width: `${percent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Current stage label */}
+        {currentStage && (
+          <p className="mt-2 text-[14px] font-semibold text-[var(--md-sys-color-on-primary-container)]">
+            {currentStage}
+          </p>
+        )}
+
+        {/* Completed steps log */}
+        {completedSteps.length > 0 && (
+          <div
+            ref={stepsRef}
+            className="mt-3 max-h-40 overflow-y-auto space-y-1"
+            aria-label="Completed generation steps"
+          >
+            {completedSteps.map((step, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <Icon
+                  name="check_circle"
+                  size={18}
+                  fill
+                  className="text-[var(--md-sys-color-primary)] shrink-0"
+                />
+                <span className="text-[12px] text-[var(--md-sys-color-on-primary-container)]/80 flex-1 min-w-0">
+                  {step.message}
+                </span>
+                {step.score != null && (
+                  <span className="text-[12px] font-medium tabular-nums text-[var(--md-sys-color-on-primary-container)]">
+                    {step.score}/100
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /* ========== Polling-mode rendering (unchanged) ========== */
 
   if (!data?.event) return null;
 
