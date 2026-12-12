@@ -39,6 +39,21 @@ Multipart `file` (PDF, DOCX, TXT, MD; ≤10 MB; type detected from content, not 
 when the file is stored but processing could not be queued (use Retry on the Knowledge page).
 Errors: 401 · 403 · 400 · 413 too_large · 415 unsupported_type · 500 upload_failed / create_failed.
 
+## POST `/api/generate`
+Multipart `file` (PDF, Word, Excel; ≤10 MB). Requires active membership. Returns an SSE stream
+(`text/event-stream`) with structured progress events instead of a blocking JSON response.
+
+**SSE events:**
+- `event: progress` — `{ stage, message, percent, docIndex?, score? }` where `stage` is one of
+  `extract | validate | refs | triggers | doc | crosscheck | build | upload | complete`.
+  `percent` ranges 0-100 mapping pipeline phases to approximate completion.
+- `event: complete` — `{ generationId, courseCode, courseName, avgScore, documentsGenerated, driveFolderUrl }`.
+- `event: error` — `{ message }` on pipeline failure.
+
+Errors (returned as standard JSON before the stream starts): 400 invalid_form / missing_file /
+empty_file / file_too_large · 401 unauthenticated / mfa_required · 403 no_membership ·
+415 unsupported_type / magic_mismatch · 422 extraction_failed / empty_document · 429 tier_limit_reached.
+
 ## GET `/api/courses/:courseId/attainment/template`
 Course-specific XLSX template (Scores sheet: `Student (optional label — not stored)`, `CLO1…`; Instructions sheet).
 409 no_clos when the course has no CLOs.

@@ -1,5 +1,4 @@
 import "server-only";
-import { NextResponse } from "next/server";
 import { getCurrentUser, getActiveMembership, mfaPending } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantConfig, createTenantConfig } from "@/lib/tenant/config";
@@ -7,6 +6,103 @@ import { getMonthlyGenerationCount } from "@/lib/tenant/events";
 import { TIER_LIMITS } from "@/lib/tenant/types";
 import { runPipeline } from "@/lib/coursefile/pipeline";
 import { jsonError } from "@/lib/http/errors";
+
+// ---------------------------------------------------------------------------
+// SSE progress mapping
+// ---------------------------------------------------------------------------
+
+interface ProgressEvent {
+  stage:
+    | "extract"
+    | "validate"
+    | "refs"
+    | "triggers"
+    | "doc"
+    | "crosscheck"
+    | "build"
+    | "upload"
+    | "complete";
+  message: string;
+  percent: number;
+  docIndex?: number;
+  score?: number;
+  done?: boolean;
+}
+
+/**
+ * Map a free-text progress message from `runPipeline` to a typed SSE event
+ * with a stage identifier and approximate percentage.
+ */
+function mapProgress(message: string): ProgressEvent {
+  // Extraction phase: 0-10%
+  if (message.startsWith("Extracting")) {
+    return { stage: "extract", message, percent: 2 };
+  }
+  if (message.startsWith("Extracted:")) {
+    return { stage: "extract", message, percent: 10 };
+  }
+
+  // Validation: 10-12%
+  if (message.startsWith("Input validation")) {
+    return { stage: "validate", message, percent: 12 };
+  }
+
+  // References: 12-15%
+  if (message.startsWith("Searching academic")) {
+    return { stage: "refs", message, percent: 13 };
+  }
+  if (message.startsWith("Found") && message.includes("reference")) {
+    return { stage: "refs", message, percent: 15 };
+  }
+
+  // Triggers: 15-20%
+  if (message.includes("triggers")) {
+    return { stage: "triggers", message, percent: 18 };
+  }
+
+  // Document generation: 20-90% (7 docs, ~10% each)
+  const genMatch = message.match(/^Generating (\d+)\./);
+  if (genMatch?.[1]) {
+    const idx = parseInt(genMatch[1], 10);
+    const percent = 20 + (idx - 1) * 10;
+    return { stage: "doc", message, percent, docIndex: idx };
+  }
+  const scoreMatch = message.match(/^(\d+)\..+?score (\d+)\/100/);
+  if (scoreMatch?.[1] && scoreMatch[2]) {
+    const idx = parseInt(scoreMatch[1], 10);
+    const score = parseInt(scoreMatch[2], 10);
+    const percent = 20 + (idx - 1) * 10 + 9; // near end of that doc's slice
+    return { stage: "doc", message, percent, docIndex: idx, score };
+  }
+
+  // Cross-check: 90%
+  if (message.startsWith("Checking cross-document")) {
+    return { stage: "crosscheck", message, percent: 90 };
+  }
+
+  // Build: 92%
+  if (message.startsWith("Generating DOCX")) {
+    return { stage: "build", message, percent: 92 };
+  }
+
+  // Storage: 94%
+  if (message.startsWith("Storing documents")) {
+    return { stage: "build", message, percent: 94 };
+  }
+
+  // Drive upload: 95-98%
+  if (message.startsWith("Uploading to Google")) {
+    return { stage: "upload", message, percent: 96 };
+  }
+
+  // Final: 100%
+  if (message.startsWith("Generation complete")) {
+    return { stage: "complete", message, percent: 100, done: true };
+  }
+
+  // Fallback for unrecognised messages — keep current progress moving
+  return { stage: "extract", message, percent: 0 };
+}
 
 export const dynamic = "force-dynamic";
 // Generation can take 3-5 minutes — extend the timeout
@@ -145,40 +241,64 @@ export async function POST(request: Request) {
     return jsonError(422, "empty_document", "No readable text found in the file.");
   }
 
-  // Run pipeline
-  try {
-    const result = await runPipeline({
-      documentText,
-      tenantConfig: config,
-      userId: user.id,
-      channel: "web",
-      supabase,
-      onProgress: async (message) => {
-        console.log("[generate] progress:", message);
-      },
-    });
+  // Run pipeline — stream progress via SSE
+  const encoder = new TextEncoder();
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
 
-    return NextResponse.json(
-      {
-        eventId: result.eventId,
+  const send = async (event: string, data: object) => {
+    try {
+      await writer.write(
+        encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+      );
+    } catch {
+      /* client disconnected */
+    }
+  };
+
+  void (async () => {
+    try {
+      const result = await runPipeline({
+        documentText,
+        tenantConfig: config,
+        userId: user.id,
+        channel: "web",
+        supabase,
+        onProgress: async (message) => {
+          console.log("[generate] progress:", message);
+          const evt = mapProgress(message);
+          if (evt.percent > 0) await send("progress", evt);
+        },
+      });
+
+      await send("complete", {
+        generationId: result.eventId,
         courseCode: result.courseContext.course.code,
         courseName: result.courseContext.course.name,
         avgScore: result.avgScore,
         documentsGenerated: result.results.length,
         driveFolderUrl: result.driveFolderUrl,
-        totalTokens: result.totalTokens,
-        costMyr: result.costMyr,
-        durationMs: result.durationMs,
-        issues: result.issues,
-      },
-      { status: 200 },
-    );
-  } catch (err) {
-    console.error("[generate] pipeline error:", err);
-    return jsonError(
-      500,
-      "pipeline_failed",
-      `Generation failed: ${err instanceof Error ? err.message : "unknown error"}`,
-    );
-  }
+      });
+    } catch (err) {
+      console.error("[generate] pipeline error:", err);
+      await send("error", {
+        message: err instanceof Error ? err.message : "Generation failed",
+      });
+    } finally {
+      try {
+        await writer.close();
+      } catch {
+        /* ignore */
+      }
+    }
+  })();
+
+  return new Response(readable, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }
