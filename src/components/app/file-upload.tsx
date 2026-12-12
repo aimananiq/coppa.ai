@@ -3,6 +3,7 @@
 import { useRef, useState, type DragEvent, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Icon, IconButton, Button } from "@/components/m3";
+import { GenerationStatus } from "@/components/app/generation-status";
 
 interface FileUploadProps {
   canGenerate: boolean;
@@ -12,6 +13,7 @@ type UploadState =
   | { status: "idle" }
   | { status: "selected"; file: File }
   | { status: "uploading"; file: File }
+  | { status: "streaming"; file: File }
   | { status: "done"; eventId: string }
   | { status: "error"; message: string };
 
@@ -44,6 +46,7 @@ function validateFile(file: File): string | null {
 export function FileUpload({ canGenerate }: FileUploadProps) {
   const [state, setState] = useState<UploadState>({ status: "idle" });
   const [isDragOver, setIsDragOver] = useState(false);
+  const [sseResponse, setSseResponse] = useState<Response | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
@@ -90,12 +93,12 @@ export function FileUpload({ canGenerate }: FileUploadProps) {
 
     try {
       const res = await fetch("/api/generate", { method: "POST", body: formData });
-      const json = (await res.json()) as {
-        eventId?: string;
-        error?: { code: string; message: string };
-      };
 
-      if (!res.ok || json.error) {
+      if (!res.ok) {
+        // Non-OK responses are still JSON error payloads
+        const json = (await res.json()) as {
+          error?: { code: string; message: string };
+        };
         setState({
           status: "error",
           message: json.error?.message ?? `Server error (${res.status}).`,
@@ -103,14 +106,9 @@ export function FileUpload({ canGenerate }: FileUploadProps) {
         return;
       }
 
-      const eventId = json.eventId;
-      if (!eventId) {
-        setState({ status: "error", message: "No event ID returned from server." });
-        return;
-      }
-
-      setState({ status: "done", eventId });
-      router.push(`/workspace/coursefiles/${eventId}`);
+      // OK response is an SSE stream — hand it to GenerationStatus
+      setSseResponse(res);
+      setState({ status: "streaming", file });
     } catch (err) {
       setState({
         status: "error",
@@ -125,9 +123,12 @@ export function FileUpload({ canGenerate }: FileUploadProps) {
   }
 
   const isUploading = state.status === "uploading";
-  const hasFile = state.status === "selected" || state.status === "uploading";
+  const isStreaming = state.status === "streaming";
+  const hasFile = state.status === "selected" || state.status === "uploading" || state.status === "streaming";
   const selectedFile =
-    state.status === "selected" || state.status === "uploading" ? state.file : null;
+    state.status === "selected" || state.status === "uploading" || state.status === "streaming"
+      ? state.file
+      : null;
 
   return (
     <div className="grid gap-4">
@@ -139,7 +140,7 @@ export function FileUpload({ canGenerate }: FileUploadProps) {
         aria-hidden="true"
         tabIndex={-1}
         onChange={onInputChange}
-        disabled={!canGenerate || isUploading}
+        disabled={!canGenerate || isUploading || isStreaming}
       />
 
       {hasFile && selectedFile ? (
@@ -151,7 +152,7 @@ export function FileUpload({ canGenerate }: FileUploadProps) {
               <p className="text-[16px] leading-[24px] font-medium truncate">{selectedFile.name}</p>
               <p className="text-[12px] leading-[16px] text-[var(--md-sys-color-on-surface-variant)]">{formatBytes(selectedFile.size)}</p>
             </div>
-            {!isUploading && (
+            {!isUploading && !isStreaming && (
               <IconButton
                 icon="close"
                 label="Remove file"
@@ -163,8 +164,18 @@ export function FileUpload({ canGenerate }: FileUploadProps) {
             )}
           </div>
 
-          {/* Generate button */}
-          {(state.status === "selected" || state.status === "uploading") && (
+          {/* Generate button or SSE progress */}
+          {isStreaming && sseResponse ? (
+            <GenerationStatus
+              sseResponse={sseResponse}
+              onComplete={(result) => {
+                setState({ status: "done", eventId: result.generationId });
+                setTimeout(() => {
+                  router.push(`/workspace/coursefiles/${result.generationId}`);
+                }, 1500);
+              }}
+            />
+          ) : (state.status === "selected" || state.status === "uploading") ? (
             <div className="flex justify-end">
               <Button
                 variant="filled"
@@ -173,14 +184,14 @@ export function FileUpload({ canGenerate }: FileUploadProps) {
                 disabled={state.status !== "selected" || !canGenerate}
                 aria-label={
                   isUploading
-                    ? "Generating coursefiles, please wait"
+                    ? "Uploading file, please wait"
                     : "Generate coursefiles from uploaded file"
                 }
               >
-                {isUploading ? "Generating… this takes 3–5 minutes" : "Generate 7 coursefiles"}
+                {isUploading ? "Uploading…" : "Generate 7 coursefiles"}
               </Button>
             </div>
-          )}
+          ) : null}
         </>
       ) : (
         /* Drop zone — empty state */
