@@ -101,11 +101,22 @@ export interface AcademicReference {
 // StandardProfile
 // ---------------------------------------------------------------------------
 
+export interface OutputColumn {
+  key: string;    // exact JSON key the LLM must use
+  label: string;  // human-readable label for DOCX table header
+}
+
 export interface SectionSpec {
   id: string;
   required: boolean;
   type: "prose" | "table" | "matrix" | "list";
-  columns?: string[];
+  columns?: string[];  // keep existing field for backwards compat
+  /** For table/matrix: exact columns the LLM must output. Builder uses these for table headers. */
+  outputColumns?: OutputColumn[];
+  /** For prose: the JSON key name for the text content. */
+  outputKey?: string;
+  /** Example output (2-3 rows for tables, 1 paragraph for prose). Included in LLM prompt. */
+  outputExample?: unknown;
   minFields?: string[];
   prompt: string;
 }
