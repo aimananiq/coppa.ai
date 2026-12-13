@@ -100,7 +100,8 @@ export default async function CoursefileDetailPage({
 
   const { getTenantConfig } = await import("@/lib/tenant/config");
   const tenantConfig = await getTenantConfig(supabase, membership.institutionId);
-
+  const tier = tenantConfig?.tier ?? "free";
+  const isPaid = tier === "basic" || tier === "pro";
 
   // Tables not yet in generated types — use `as never` casts per project pattern.
   const { data: generation } = await (
@@ -323,13 +324,35 @@ export default async function CoursefileDetailPage({
                 {/* Actions */}
                 <div className="flex items-center gap-2 flex-wrap">
                   {doc.file_path && (
-                    <a
-                      href={`/api/coursefiles/download?path=${encodeURIComponent(doc.file_path)}&format=pdf`}
-                      className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-                    >
-                      <Icon name="picture_as_pdf" size={18} />
-                      PDF
-                    </a>
+                    <>
+                      <a
+                        href={`/api/coursefiles/download?path=${encodeURIComponent(doc.file_path)}&format=pdf`}
+                        className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      >
+                        <Icon name="picture_as_pdf" size={18} />
+                        PDF
+                      </a>
+                      {isPaid && (
+                        <a
+                          href={`/api/coursefiles/download?path=${encodeURIComponent(doc.file_path)}`}
+                          className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-variant)]"
+                        >
+                          <Icon name="download" size={18} />
+                          DOCX
+                        </a>
+                      )}
+                      {isPaid && (
+                        <form action={`/api/coursefiles/edit?path=${encodeURIComponent(doc.file_path)}`} method="POST" className="inline">
+                          <button
+                            type="submit"
+                            className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium text-[var(--md-sys-color-primary)] cursor-pointer hover:bg-[var(--md-sys-color-surface-variant)]"
+                          >
+                            <Icon name="edit" size={18} />
+                            Edit
+                          </button>
+                        </form>
+                      )}
+                    </>
                   )}
                   {event?.drive_folder_url && (
                     <a
