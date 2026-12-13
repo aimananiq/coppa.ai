@@ -19,15 +19,24 @@ export default async function CoursefilesPage() {
   const membership = await requireMembership();
   const supabase = await createClient();
 
-  // Table not yet in generated types — use `as never` casts per project pattern.
-  const { data: generations } = await (
+  // Query generation_events (the table the pipeline actually writes to).
+  const { data: rawGenerations } = await (
     supabase
-      .from("coursefile_generations" as never)
-      .select("id, course_code, course_name, status, quality_score, created_at")
+      .from("generation_events" as never)
+      .select("id, course_code, course_name, status, avg_quality_score, started_at")
       .eq("institution_id" as never, membership.institutionId)
-      .order("created_at" as never, { ascending: false })
-      .limit(50) as unknown as Promise<{ data: Generation[] | null; error: unknown }>
+      .in("status" as never, ["completed", "failed"])
+      .order("started_at" as never, { ascending: false })
+      .limit(50) as unknown as Promise<{ data: Array<{ id: string; course_code: string | null; course_name: string | null; status: string | null; avg_quality_score: number | null; started_at: string }> | null; error: unknown }>
   );
+  const generations: Generation[] | null = rawGenerations?.map((r) => ({
+    id: r.id,
+    course_code: r.course_code,
+    course_name: r.course_name,
+    status: r.status,
+    quality_score: r.avg_quality_score,
+    created_at: r.started_at,
+  })) ?? null;
 
   return (
     <div className="grid gap-4 p-4 sm:p-6">

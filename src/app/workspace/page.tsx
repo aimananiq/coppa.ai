@@ -26,6 +26,7 @@ type Generation = {
   status: string | null;
   quality_score: number | null;
   created_at: string;
+  drive_folder_url: string | null;
 };
 
 function getGreeting(hours: number): string {
@@ -63,11 +64,24 @@ export default async function DashboardPage() {
     getTenantConfig(supabase, membership.institutionId),
     getCreditBalance(supabase, membership.institutionId),
     supabase
-      .from("coursefile_generations" as never)
-      .select("id, course_code, course_name, status, quality_score, created_at")
+      .from("generation_events" as never)
+      .select("id, course_code, course_name, status, avg_quality_score, started_at, drive_folder_url")
       .eq("institution_id" as never, membership.institutionId)
-      .order("created_at" as never, { ascending: false })
-      .limit(6) as unknown as Promise<{ data: Generation[] | null; error: unknown }>,
+      .in("status" as never, ["completed", "failed"])
+      .order("started_at" as never, { ascending: false })
+      .limit(6)
+      .then(({ data, error }) => ({
+        data: ((data ?? []) as Array<{ id: string; course_code: string | null; course_name: string | null; status: string | null; avg_quality_score: number | null; started_at: string; drive_folder_url: string | null }>).map((r) => ({
+          id: r.id,
+          course_code: r.course_code,
+          course_name: r.course_name,
+          status: r.status,
+          quality_score: r.avg_quality_score,
+          created_at: r.started_at,
+          drive_folder_url: r.drive_folder_url,
+        })),
+        error,
+      })) as Promise<{ data: Generation[] | null; error: unknown }>,
   ]);
 
   // Fetch per-document scores so the dashboard card shows the same number as

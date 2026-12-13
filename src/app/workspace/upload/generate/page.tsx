@@ -16,7 +16,7 @@ type Generation = {
   course_code: string | null;
   course_name: string | null;
   status: string | null;
-  quality_score: number | null;
+  avg_quality_score: number | null;
 };
 
 export default async function UploadGeneratePage({ searchParams }: PageProps) {
@@ -29,8 +29,8 @@ export default async function UploadGeneratePage({ searchParams }: PageProps) {
   // Table not yet in generated types — use `as never` casts per project pattern.
   const { data: generation } = await (
     supabase
-      .from("coursefile_generations" as never)
-      .select("id, course_code, course_name, status, quality_score")
+      .from("generation_events" as never)
+      .select("id, course_code, course_name, status, avg_quality_score")
       .eq("id" as never, generationId)
       .eq("institution_id" as never, membership.institutionId)
       .single() as unknown as Promise<{ data: Generation | null; error: unknown }>

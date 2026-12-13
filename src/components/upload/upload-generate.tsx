@@ -28,7 +28,7 @@ interface Generation {
   course_code: string | null;
   course_name: string | null;
   status: string | null;
-  quality_score: number | null;
+  avg_quality_score: number | null;
 }
 
 interface UploadGenerateProps {
@@ -80,7 +80,7 @@ export function UploadGenerate({ generationId, initialGeneration }: UploadGenera
   );
   const [messages, setMessages] = useState<string[]>(["Generation started…"]);
   const [overallScore, setOverallScore] = useState<number | null>(
-    normalizeScore(initialGeneration.quality_score),
+    normalizeScore(initialGeneration.avg_quality_score),
   );
   const [isComplete, setIsComplete] = useState(
     initialGeneration.status === "completed",
@@ -131,17 +131,17 @@ export function UploadGenerate({ generationId, initialGeneration }: UploadGenera
         {
           event: "UPDATE",
           schema: "public",
-          table: "coursefile_generations",
+          table: "generation_events",
           filter: `id=eq.${generationId}`,
         },
         (payload) => {
           const record = payload.new as {
             status?: string;
-            quality_score?: number | null;
+            avg_quality_score?: number | null;
           };
           if (record.status === "completed") {
             setIsComplete(true);
-            setOverallScore(normalizeScore(record.quality_score ?? null));
+            setOverallScore(normalizeScore(record.avg_quality_score ?? null));
             setMessages((prev) => [...prev, "All documents generated successfully."]);
           }
         },

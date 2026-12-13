@@ -22,9 +22,10 @@ type Generation = {
   course_code: string | null;
   course_name: string | null;
   status: string | null;
-  quality_score: number | null;
+  avg_quality_score: number | null;
   channel: string | null;
-  created_at: string;
+  started_at: string;
+  drive_folder_url: string | null;
 };
 
 type CoursefileDocument = {
@@ -104,8 +105,8 @@ export default async function CoursefileDetailPage({
   // Tables not yet in generated types — use `as never` casts per project pattern.
   const { data: generation } = await (
     supabase
-      .from("coursefile_generations" as never)
-      .select("id, course_code, course_name, status, quality_score, channel, created_at")
+      .from("generation_events" as never)
+      .select("id, course_code, course_name, status, avg_quality_score, channel, started_at, drive_folder_url")
       .eq("institution_id" as never, membership.institutionId)
       .eq("id" as never, id)
       .single() as unknown as Promise<{ data: Generation | null; error: unknown }>
@@ -149,7 +150,7 @@ export default async function CoursefileDetailPage({
           docsWithScores.reduce((sum, d) => sum + (normalizeScore(d.quality_score) ?? 0), 0) /
             docsWithScores.length
         )
-      : normalizeScore(generation.quality_score);
+      : normalizeScore(generation.avg_quality_score);
 
   const normalizedScore = computedScore;
 
@@ -197,7 +198,7 @@ export default async function CoursefileDetailPage({
               <div className="flex items-center gap-1">
                 <Icon name="calendar_today" size={18} aria-hidden="true" />
                 <dt className="sr-only">Generated</dt>
-                <dd>{dateFmt.format(new Date(generation.created_at))}</dd>
+                <dd>{dateFmt.format(new Date(generation.started_at))}</dd>
               </div>
               {event?.total_tokens != null && (
                 <div className="flex items-center gap-1">

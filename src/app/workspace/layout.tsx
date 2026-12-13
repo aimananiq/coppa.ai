@@ -55,15 +55,15 @@ export default async function WorkspaceLayout({ children }: LayoutProps<"/worksp
   try {
     const supabase = await createClient();
     const { data } = await supabase
-      .from("coursefile_generations" as never)
-      .select("id, course_code, course_name, quality_score" as never)
+      .from("generation_events" as never)
+      .select("id, course_code, course_name, avg_quality_score" as never)
       .eq("institution_id" as never, active.institutionId)
       .eq("status" as never, "completed")
-      .order("created_at" as never, { ascending: false })
-      .limit(3) as unknown as { data: Array<{ id: string; course_code: string | null; course_name: string | null; quality_score: number | null }> | null };
+      .order("started_at" as never, { ascending: false })
+      .limit(3) as unknown as { data: Array<{ id: string; course_code: string | null; course_name: string | null; avg_quality_score: number | null }> | null };
     if (data) {
       recent = data.map((g) => {
-        const rawScore = g.quality_score;
+        const rawScore = g.avg_quality_score;
         const score = rawScore != null
           ? (rawScore > 1 ? Math.round(rawScore) : Math.round(rawScore * 100))
           : 0;
