@@ -2,9 +2,7 @@ import "server-only";
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireMembership } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
-import { getCreditBalance, totalCredits } from "@/lib/credits/balance";
+import { createServiceClient } from "@/lib/supabase/server";
 import { Card } from "@/components/m3/card";
 import { Icon } from "@/components/m3/icon";
 import { ScoreRing } from "@/components/m3/score-ring";
@@ -64,12 +62,11 @@ const DOC_PROFILES = [
 ];
 
 export default async function AdminPage() {
-  const membership = await requireMembership();
-  const supabase = await createClient();
-
-  // Section A: stats
+  // Service role client — bypasses RLS for platform-wide queries
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = supabase as any;
+  const db = createServiceClient() as any;
+
+  // Section A: platform-wide stats
   const [
     { count: totalCount },
     { count: completedCount },
@@ -77,13 +74,17 @@ export default async function AdminPage() {
     { data: scoreRow },
     { data: tokensRow },
     { data: costRow },
+    { count: institutionCount },
+    { count: userCount },
   ] = await Promise.all([
-    db.from("generation_events").select("*", { count: "exact", head: true }).eq("institution_id", membership.institutionId) as Promise<{ count: number | null }>,
-    db.from("generation_events").select("*", { count: "exact", head: true }).eq("institution_id", membership.institutionId).eq("status", "completed") as Promise<{ count: number | null }>,
-    db.from("generation_events").select("*", { count: "exact", head: true }).eq("institution_id", membership.institutionId).eq("status", "failed") as Promise<{ count: number | null }>,
-    db.from("generation_events").select("avg_quality_score").eq("institution_id", membership.institutionId).eq("status", "completed") as Promise<{ data: Array<{ avg_quality_score: number | null }> | null }>,
-    db.from("generation_events").select("total_tokens").eq("institution_id", membership.institutionId) as Promise<{ data: Array<{ total_tokens: number | null }> | null }>,
-    db.from("generation_events").select("cost_myr").eq("institution_id", membership.institutionId) as Promise<{ data: Array<{ cost_myr: number | null }> | null }>,
+    db.from("generation_events").select("*", { count: "exact", head: true }) as Promise<{ count: number | null }>,
+    db.from("generation_events").select("*", { count: "exact", head: true }).eq("status", "completed") as Promise<{ count: number | null }>,
+    db.from("generation_events").select("*", { count: "exact", head: true }).eq("status", "failed") as Promise<{ count: number | null }>,
+    db.from("generation_events").select("avg_quality_score").eq("status", "completed") as Promise<{ data: Array<{ avg_quality_score: number | null }> | null }>,
+    db.from("generation_events").select("total_tokens") as Promise<{ data: Array<{ total_tokens: number | null }> | null }>,
+    db.from("generation_events").select("cost_myr") as Promise<{ data: Array<{ cost_myr: number | null }> | null }>,
+    db.from("institutions").select("*", { count: "exact", head: true }) as Promise<{ count: number | null }>,
+    db.from("memberships").select("user_id", { count: "exact", head: true }) as Promise<{ count: number | null }>,
   ]);
 
   const avgScore = scoreRow && scoreRow.length > 0
@@ -92,17 +93,23 @@ export default async function AdminPage() {
   const sumTokens = tokensRow ? tokensRow.reduce((sum, r) => sum + (r.total_tokens ?? 0), 0) : 0;
   const sumCost = costRow ? costRow.reduce((sum, r) => sum + (r.cost_myr ?? 0), 0) : 0;
 
-  // Section B: credit balance
-  const balance = await getCreditBalance(supabase, membership.institutionId);
-  const remaining = totalCredits(balance);
+  // Section B: all credit balances
+  const { data: allBalances } = await db.from("credit_balances").select("institution_id, monthly_credits, purchased_credits") as { data: Array<{ institution_id: string; monthly_credits: number; purchased_credits: number }> | null };
+  const totalCreditsAll = (allBalances ?? []).reduce((sum, b) => sum + b.monthly_credits + b.purchased_credits, 0);
 
-  // Section C: recent generations
+  // Section C: recent generations (platform-wide)
   const { data: events } = await db
     .from("generation_events")
-    .select("id, course_code, course_name, status, documents_generated, avg_quality_score, total_tokens, cost_myr, duration_ms, channel, model, started_at, completed_at")
-    .eq("institution_id", membership.institutionId)
+    .select("id, course_code, course_name, status, documents_generated, avg_quality_score, total_tokens, cost_myr, duration_ms, channel, model, started_at, completed_at, institution_id")
     .order("started_at", { ascending: false })
-    .limit(20) as { data: GenerationEvent[] | null };
+    .limit(30) as { data: (GenerationEvent & { institution_id: string })[] | null };
+
+  // Get institution names for display
+  const instIds = [...new Set((events ?? []).map(e => e.institution_id))];
+  const { data: institutions } = instIds.length > 0
+    ? await db.from("institutions").select("id, name").in("id", instIds) as { data: Array<{ id: string; name: string }> | null }
+    : { data: [] as Array<{ id: string; name: string }> };
+  const instMap = new Map((institutions ?? []).map(i => [i.id, i.name]));
 
   return (
     <div className="grid gap-8 max-w-6xl">
@@ -111,7 +118,7 @@ export default async function AdminPage() {
           Admin Dashboard
         </h1>
         <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">
-          System overview for {membership.institutionName}.
+          Platform-wide overview — {institutionCount ?? 0} institutions, {userCount ?? 0} users.
         </p>
       </div>
 
@@ -198,35 +205,21 @@ export default async function AdminPage() {
         </div>
       </section>
 
-      {/* Section B: Credit Balance */}
+      {/* Section B: Platform Credits */}
       <section aria-labelledby="credits-heading">
         <h2 id="credits-heading" className="mb-4 text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">
-          Credit Balance
+          Platform Credits
         </h2>
         <Card variant="outlined" className="p-6 grid gap-3 max-w-sm">
           <div className="flex items-center gap-2">
             <Icon name="bolt" size={24} className="text-[var(--md-sys-color-primary)]" aria-hidden />
             <p className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">
-              {remaining} <span className="text-[16px] text-[var(--md-sys-color-on-surface-variant)]">credits remaining</span>
+              {totalCreditsAll} <span className="text-[16px] text-[var(--md-sys-color-on-surface-variant)]">total credits across all institutions</span>
             </p>
           </div>
-          <ul className="grid gap-1.5 pl-1">
-            <li className="flex items-center gap-2 text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
-              <Icon name="refresh" size={18} aria-hidden />
-              Monthly: {balance.monthly_credits}
-            </li>
-            <li className="flex items-center gap-2 text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
-              <Icon name="wallet" size={18} aria-hidden />
-              Purchased: {balance.purchased_credits}
-            </li>
-          </ul>
-          <Link
-            href="/workspace/settings/subscription"
-            className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--md-sys-color-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 w-fit"
-          >
-            Manage subscription
-            <Icon name="arrow_forward" size={18} aria-hidden />
-          </Link>
+          <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+            {(allBalances ?? []).length} institutions with credit balances
+          </p>
         </Card>
       </section>
 
