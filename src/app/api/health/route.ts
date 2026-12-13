@@ -37,6 +37,13 @@ export async function GET(request: Request) {
     service: "coursefile-ai",
     time: new Date().toISOString(),
   };
+  if (new URL(request.url).searchParams.get("env") === "google") {
+    return NextResponse.json({
+      GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ? "set" : "missing",
+      GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ? "set" : "missing",
+      GOOGLE_REDIRECT_URI: process.env.GOOGLE_REDIRECT_URI ?? "missing",
+    });
+  }
   if (new URL(request.url).searchParams.get("deep") !== "1") return NextResponse.json(base);
   if (!authorised(request)) return NextResponse.json({ error: { code: "forbidden", message: "Deep health checks need HEALTH_CHECK_TOKEN." } }, { status: 403 });
 
