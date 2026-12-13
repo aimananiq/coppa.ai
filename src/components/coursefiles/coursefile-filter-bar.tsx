@@ -61,9 +61,11 @@ export function CoursefileFilterBar({ generations }: Props) {
       ) : (
         <div className="flex flex-wrap gap-3">
           {filtered.map((g) => {
+            const isInProgress = g.status === "generating" || g.status === "extracting" || g.status === "queued";
             const rawScore = g.quality_score;
-            const score =
-              rawScore != null
+            const score = isInProgress
+              ? -1
+              : rawScore != null
                 ? rawScore > 1
                   ? Math.round(rawScore)
                   : Math.round(rawScore * 100)
