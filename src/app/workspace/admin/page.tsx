@@ -7,6 +7,7 @@ import { Card } from "@/components/m3/card";
 import { Icon } from "@/components/m3/icon";
 import { ScoreRing } from "@/components/m3/score-ring";
 import { StatusChip } from "@/components/m3/status-chip";
+import { formatTokens, formatDuration } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin Dashboard" };
@@ -27,22 +28,6 @@ interface GenerationEvent {
   model: string | null;
   started_at: string;
   completed_at: string | null;
-}
-
-function formatTokens(n: number | null): string {
-  if (n == null) return "—";
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return String(n);
-}
-
-function formatDuration(ms: number | null): string {
-  if (ms == null) return "—";
-  const totalSec = Math.round(ms / 1000);
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  if (m === 0) return `${s}s`;
-  return `${m}m ${s}s`;
 }
 
 function statusToVariant(status: GenerationStatus): "completed" | "processing" | "failed" | "needs-review" {

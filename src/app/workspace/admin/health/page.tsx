@@ -46,14 +46,18 @@ export default async function HealthPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = createServiceClient() as any;
 
-  // Section A: service health checks (parallel)
-  const [wahaHealth, ariasetaHealth, appHealth] = await Promise.all([
+  // Section A: service health checks (parallel) — WAHA fetch also returns sessions
+  const [wahaResult, ariasetaHealth, appHealth] = await Promise.all([
     fetch("https://waha.coursefile.ai/api/sessions", {
       headers: { "X-Api-Key": process.env.WAHA_API_KEY ?? "" },
       signal: AbortSignal.timeout(5000),
     })
-      .then((r) => (r.ok ? "healthy" : "error"))
-      .catch(() => "unreachable") as Promise<ServiceStatus>,
+      .then(async (r) => {
+        if (!r.ok) return { status: "error" as ServiceStatus, sessions: [] as WahaSession[] };
+        const data = await r.json().catch(() => []);
+        return { status: "healthy" as ServiceStatus, sessions: Array.isArray(data) ? (data as WahaSession[]) : [] };
+      })
+      .catch(() => ({ status: "unreachable" as ServiceStatus, sessions: [] as WahaSession[] })),
 
     fetch("https://router.ariaseta.com/api/v1/models", {
       headers: { Authorization: `Bearer ${process.env.ANTHROPIC_API_KEY ?? ""}` },
@@ -68,6 +72,9 @@ export default async function HealthPage() {
       .then((r) => (r.ok ? "healthy" : "error"))
       .catch(() => "unreachable") as Promise<ServiceStatus>,
   ]);
+
+  const wahaHealth = wahaResult.status;
+  const sessions: WahaSession[] = wahaResult.sessions;
 
   // Section B: active generations
   const { data: activeGens } = (await db
@@ -87,43 +94,20 @@ export default async function HealthPage() {
     }> | null;
   };
 
-  // Section C: stale generations (stuck > 1 hour)
-  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { data: stale } = (await db
-    .from("generation_events")
-    .select("id, institution_id, course_code, status, started_at")
-    .in("status", ["started", "extracting", "searching", "generating"])
-    .lt("started_at", oneHourAgo)) as {
-    data: Array<{
-      id: string;
-      institution_id: string;
-      course_code: string | null;
-      status: string;
-      started_at: string;
-    }> | null;
-  };
+  // Section C: stale generations (stuck > 1 hour) — derived from activeGens, no extra query
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const stale = (activeGens ?? []).filter((g) => new Date(g.started_at) < oneHourAgo);
 
   // Section D: storage usage
   const { count: totalDocs } = (await db
     .from("coursefile_documents")
     .select("*", { count: "exact", head: true })) as { count: number | null };
 
-  // Section E: WAHA sessions (only if healthy)
-  let sessions: WahaSession[] = [];
-  if (wahaHealth === "healthy") {
-    sessions = await fetch("https://waha.coursefile.ai/api/sessions", {
-      headers: { "X-Api-Key": process.env.WAHA_API_KEY ?? "" },
-    })
-      .then((r) => r.json())
-      .catch(() => []) as WahaSession[];
-    if (!Array.isArray(sessions)) sessions = [];
-  }
-
   // Institution names for active / stale gens
   const allInstIds = [
     ...new Set([
       ...(activeGens ?? []).map((g) => g.institution_id),
-      ...(stale ?? []).map((g) => g.institution_id),
+      ...stale.map((g) => g.institution_id),
     ]),
   ];
   const { data: institutions } =
@@ -286,7 +270,7 @@ export default async function HealthPage() {
       </section>
 
       {/* Section C: Stale Generations */}
-      {(stale ?? []).length > 0 && (
+      {stale.length > 0 && (
         <section aria-labelledby="stale-heading">
           <h2
             id="stale-heading"
@@ -300,7 +284,7 @@ export default async function HealthPage() {
                 color: "var(--md-sys-color-on-error-container)",
               }}
             >
-              {stale!.length}
+              {stale.length}
             </span>
           </h2>
           <div
@@ -331,7 +315,7 @@ export default async function HealthPage() {
                 </tr>
               </thead>
               <tbody>
-                {stale!.map((gen, idx) => (
+                {stale.map((gen, idx) => (
                   <tr
                     key={gen.id}
                     className="border-t"

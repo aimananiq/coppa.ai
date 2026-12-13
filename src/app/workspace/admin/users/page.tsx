@@ -5,20 +5,10 @@ import Link from "next/link";
 import { createServiceClient } from "@/lib/supabase/server";
 import { Card } from "@/components/m3/card";
 import { Icon } from "@/components/m3/icon";
+import { formatDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "User Management — Admin" };
-
-const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  try {
-    return fmt.format(new Date(iso));
-  } catch {
-    return "—";
-  }
-}
 
 interface Membership {
   user_id: string;

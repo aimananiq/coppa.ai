@@ -4,14 +4,10 @@ import type { Metadata } from "next";
 import { createServiceClient } from "@/lib/supabase/server";
 import { Card } from "@/components/m3/card";
 import { Icon } from "@/components/m3/icon";
+import { formatDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "WhatsApp Analytics — Admin" };
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
 
 function maskPhone(phone: string | null): string {
   if (!phone) return "—";
@@ -57,7 +53,8 @@ export default async function WhatsAppAnalyticsPage() {
     db
       .from("whatsapp_contacts")
       .select("id, institution_id, phone, display_name, created_at")
-      .order("created_at", { ascending: false }) as Promise<{
+      .order("created_at", { ascending: false })
+      .limit(100) as Promise<{
       data: Array<{ id: string; institution_id: string; phone: string | null; display_name: string | null; created_at: string }> | null;
     }>,
     db

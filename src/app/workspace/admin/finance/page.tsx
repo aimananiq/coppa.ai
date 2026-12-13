@@ -4,14 +4,10 @@ import type { Metadata } from "next";
 import { createServiceClient } from "@/lib/supabase/server";
 import { Card } from "@/components/m3/card";
 import { Icon } from "@/components/m3/icon";
+import { formatDate, formatTokens } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Finance — Admin" };
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
 
 function txTypeColor(type: string): string {
   if (type.startsWith("grant_")) return "var(--md-score-excellent)";
@@ -83,12 +79,6 @@ export default async function FinancePage() {
     .filter((p) => p.status === "completed" || p.status === "paid")
     .reduce((s, p) => s + (p.amount ?? 0), 0);
 
-  function fmtTokens(n: number): string {
-    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-    if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-    return String(n);
-  }
-
   return (
     <div className="grid gap-8 max-w-6xl">
       <div>
@@ -123,7 +113,7 @@ export default async function FinancePage() {
               Total Tokens Used
             </p>
             <p className="text-[32px] leading-[40px] tabular-nums font-normal text-[var(--md-sys-color-on-surface)]">
-              {fmtTokens(totalTokens)}
+              {formatTokens(totalTokens)}
             </p>
           </Card>
 
