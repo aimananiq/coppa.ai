@@ -28,11 +28,8 @@ const ACCEPTED_MIME = new Set([
 ]);
 const MAX_SIZE = 10 * 1024 * 1024;
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+// formatBytes imported from file-card — avoid duplication
+import { formatBytes } from "@/components/files/file-card";
 
 function validateFile(file: File): string | null {
   if (file.size === 0) return "The file is empty.";

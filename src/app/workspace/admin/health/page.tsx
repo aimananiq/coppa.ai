@@ -345,19 +345,8 @@ export default async function HealthPage() {
                         minute: "2-digit",
                       })}
                     </td>
-                    <td className="px-4 py-3">
-                      {/* Mark as Failed — wired in a future action */}
-                      <span
-                        className="inline-flex h-7 items-center rounded-full px-3 text-[12px] font-medium cursor-not-allowed opacity-50"
-                        style={{
-                          backgroundColor: "var(--md-sys-color-error-container)",
-                          color: "var(--md-sys-color-on-error-container)",
-                        }}
-                        title="Mark as failed — action not yet wired"
-                        aria-disabled="true"
-                      >
-                        Mark as failed
-                      </span>
+                    <td className="px-4 py-3 text-[12px] text-[var(--md-sys-color-on-surface-variant)]">
+                      Stale — may need manual cleanup
                     </td>
                   </tr>
                 ))}
