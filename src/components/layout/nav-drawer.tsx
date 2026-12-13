@@ -78,7 +78,7 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
               "focus-visible:outline-3 focus-visible:outline-offset-2",
               item.active
                 ? "text-[var(--md-sys-color-on-secondary-container)]"
-                : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]",
+                : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover-surface",
             )}
             style={
               item.active
@@ -144,7 +144,7 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
             "flex h-11 items-center gap-3 rounded-full px-4",
             "text-[14px] leading-[20px] tracking-[0.1px] font-medium",
             "transition-colors duration-150",
-            "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]",
+            "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover-surface",
             "focus-visible:outline-3 focus-visible:outline-offset-2",
           )}
         >
@@ -157,7 +157,7 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
             "flex h-11 items-center gap-3 rounded-full px-4",
             "text-[14px] leading-[20px] tracking-[0.1px] font-medium",
             "transition-colors duration-150",
-            "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]",
+            "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover-surface",
             "focus-visible:outline-3 focus-visible:outline-offset-2",
           )}
         >

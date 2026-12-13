@@ -11,11 +11,11 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
-  filled: "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-none",
-  tonal: "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-none",
-  outlined: "bg-transparent text-[var(--md-sys-color-primary)] border border-[var(--md-sys-color-outline)]",
-  text: "bg-transparent text-[var(--md-sys-color-primary)] border-none",
-  danger: "bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] border-none",
+  filled: "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-none hover:brightness-110",
+  tonal: "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-none hover-overlay",
+  outlined: "bg-transparent text-[var(--md-sys-color-primary)] border border-[var(--md-sys-color-outline)] hover-overlay",
+  text: "bg-transparent text-[var(--md-sys-color-primary)] border-none hover-overlay",
+  danger: "bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] border-none hover:brightness-110",
 };
 
 export function Button({ variant = "filled", size = "default", icon, children, className, href, ...props }: ButtonProps) {

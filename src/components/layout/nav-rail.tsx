@@ -59,7 +59,7 @@ export function NavRail({ items }: NavRailProps) {
                 "transition-colors duration-150",
                 item.active
                   ? "bg-[var(--md-sys-color-secondary-container)]"
-                  : "hover:bg-[var(--md-sys-color-surface-variant)]",
+                  : "hover-overlay",
               )}
             >
               <Icon name={item.icon} size={24} fill={item.active} />
@@ -80,7 +80,7 @@ export function NavRail({ items }: NavRailProps) {
             "focus-visible:outline-3 focus-visible:outline-offset-2",
           )}
         >
-          <div className="flex h-8 w-16 items-center justify-center rounded-full hover:bg-[var(--md-sys-color-surface-variant)]">
+          <div className="flex h-8 w-16 items-center justify-center rounded-full hover-overlay">
             <Icon name="settings" size={24} />
           </div>
           <span className="text-[12px] leading-4 font-medium">Settings</span>
@@ -95,7 +95,7 @@ export function NavRail({ items }: NavRailProps) {
               "focus-visible:outline-3 focus-visible:outline-offset-2",
             )}
           >
-            <div className="flex h-8 w-16 items-center justify-center rounded-full hover:bg-[var(--md-sys-color-surface-variant)]">
+            <div className="flex h-8 w-16 items-center justify-center rounded-full hover-overlay">
               <Icon name="logout" size={24} />
             </div>
             <span className="text-[12px] leading-4 font-medium">Sign out</span>

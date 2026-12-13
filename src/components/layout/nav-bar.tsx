@@ -40,7 +40,7 @@ export function NavBar({ items }: NavBarProps) {
               "transition-colors duration-150",
               item.active
                 ? "bg-[var(--md-sys-color-secondary-container)]"
-                : "",
+                : "hover-overlay",
             )}
           >
             <Icon name={item.icon} size={24} fill={item.active} />
