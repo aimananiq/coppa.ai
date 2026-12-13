@@ -666,21 +666,68 @@ function val(data: Record<string, string>, key: string, fallback = ""): string {
 }
 
 // ---------------------------------------------------------------------------
+// Dual-mode data access helpers (structured JSON first, flat fallback)
+// ---------------------------------------------------------------------------
+
+/** Get an array from data — tries structured access first, falls back to extractArray on flat data. */
+function getSection(data: Record<string, unknown>, sectionId: string): Array<Record<string, unknown>> {
+  // Try structured access first
+  const value = data[sectionId];
+  if (Array.isArray(value)) return value as Array<Record<string, unknown>>;
+
+  // Fall back to extractArray on flat data
+  const flat = data as unknown as Record<string, string>;
+  return extractArray(flat, sectionId);
+}
+
+/** Get a prose string from data — tries structured access, falls back to flat key lookup. */
+function getProse(data: Record<string, unknown>, sectionId: string): string {
+  const value = data[sectionId];
+  if (typeof value === "string") return value;
+  if (typeof value === "object" && value !== null) {
+    const obj = value as Record<string, unknown>;
+    for (const key of ["text", "content", "body", sectionId]) {
+      if (typeof obj[key] === "string") return obj[key] as string;
+    }
+  }
+  // Fall back to flat key
+  const flat = data as unknown as Record<string, string>;
+  return flat[sectionId] ?? "";
+}
+
+/** Safe cell accessor that tries multiple key variants and returns a string. */
+function cell(row: Record<string, unknown>, ...keys: string[]): string {
+  for (const key of keys) {
+    const v = row[key];
+    if (v !== undefined && v !== null) return String(v);
+  }
+  return "";
+}
+
+// ---------------------------------------------------------------------------
 // Document builders
 // ---------------------------------------------------------------------------
 
-async function buildTable4Content(data: Record<string, string>): Promise<Array<Paragraph | Table>> {
+async function buildTable4Content(data: Record<string, unknown>): Promise<Array<Paragraph | Table>> {
   const content: Array<Paragraph | Table> = [];
 
-  // Course Info
-  const infoFields = ["Course Name", "Course Code", "Classification", "Credits", "Prerequisite"];
-  const infoRows = infoFields.map((f) => [f, val(data, `course_info_${f}`, "—")]);
+  // Course Info — structured or flat fallback
   content.push(sectionHeading("Course Information"));
-  content.push(dataTable(["Field", "Value"], infoRows, [35, 65]));
+  const courseInfoRows = getSection(data, "course_info");
+  if (courseInfoRows.length > 0) {
+    const infoRows = courseInfoRows.map((r) => [cell(r, "field", "Field"), cell(r, "value", "Value")]);
+    content.push(dataTable(["Field", "Value"], infoRows, [35, 65]));
+  } else {
+    // Legacy fallback
+    const flat = data as unknown as Record<string, string>;
+    const infoFields = ["Course Name", "Course Code", "Classification", "Credits", "Prerequisite"];
+    const infoRows = infoFields.map((f) => [f, flat[`course_info_${f}`] ?? "—"]);
+    content.push(dataTable(["Field", "Value"], infoRows, [35, 65]));
+  }
   content.push(emptyPara(100));
 
   // Synopsis
-  const synopsis = val(data, "synopsis");
+  const synopsis = getProse(data, "synopsis");
   if (synopsis) {
     content.push(sectionHeading("Course Synopsis"));
     content.push(para(synopsis));
@@ -688,14 +735,14 @@ async function buildTable4Content(data: Record<string, string>): Promise<Array<P
   }
 
   // CLOs
-  const clos = extractArray(data, "clos");
+  const clos = getSection(data, "clos");
   if (clos.length > 0) {
     content.push(sectionHeading("Course Learning Outcomes and PLO Mapping"));
     const cloRows = clos.map((c) => [
-      c["CLO"] ?? c["id"] ?? "",
-      c["Outcome Statement"] ?? c["statement"] ?? "",
-      c["PLO"] ?? c["plo"] ?? "",
-      c["Bloom Taxonomy"] ?? c["bloomCode"] ?? "",
+      cell(c, "id", "CLO"),
+      cell(c, "statement", "Outcome Statement"),
+      cell(c, "plo", "PLO"),
+      cell(c, "bloomCode", "Bloom Taxonomy"),
     ]);
     content.push(dataTable(
       ["CLO", "Outcome Statement", "PLO", "Bloom Level"],
@@ -705,26 +752,29 @@ async function buildTable4Content(data: Record<string, string>): Promise<Array<P
     content.push(emptyPara(100));
   }
 
-  // SLT Distribution
-  const sltRows = extractArray(data, "slt_distribution_table_rows");
+  // SLT Distribution — try structured key first, then legacy prefix
+  let sltRows = getSection(data, "slt_distribution");
+  if (sltRows.length === 0) {
+    sltRows = getSection(data, "slt_distribution_table_rows");
+  }
   if (sltRows.length > 0) {
     content.push(sectionHeading("Student Learning Time (SLT) Distribution"));
     const sltData = sltRows.map((r) => [
-      r["Mode"] ?? "",
-      r["Hours per Session × Sessions = Subtotal"] ?? r["Hours"] ?? "",
-      r["A (F2F Physical)"] ?? "",
-      r["B (F2F Online + Independent)"] ?? "",
-      r["C (Practical)"] ?? "",
+      cell(r, "mode", "Mode"),
+      cell(r, "hours", "Hours per Session × Sessions = Subtotal", "Hours"),
+      cell(r, "f2f_physical", "A (F2F Physical)"),
+      cell(r, "f2f_online", "B (F2F Online + Independent)"),
+      cell(r, "practical", "C (Practical)"),
     ]);
     content.push(dataTable(
       ["Mode", "Hours", "F2F Physical", "F2F Online + Indep.", "Practical"],
       sltData,
     ));
 
-    // SLT analysis
-    const expected = val(data, "slt_distribution_expected_total");
-    const calculated = val(data, "slt_distribution_calculated_total");
-    const variance = val(data, "slt_distribution_variance");
+    // SLT analysis — structured or flat
+    const expected = getProse(data, "slt_distribution_expected_total");
+    const calculated = getProse(data, "slt_distribution_calculated_total");
+    const variance = getProse(data, "slt_distribution_variance");
     content.push(emptyPara(60));
     if (expected) content.push(richPara([run("Expected: ", { bold: true, size: SIZE.small }), run(expected, { size: SIZE.small })]));
     if (calculated) content.push(richPara([run("Calculated: ", { bold: true, size: SIZE.small }), run(calculated, { size: SIZE.small })]));
@@ -739,12 +789,12 @@ async function buildTable4Content(data: Record<string, string>): Promise<Array<P
 
     // SLT pie chart — labels from rows, sum column values
     try {
-      const sltLabels = sltRows.map((r) => r["Mode"] ?? "").filter(Boolean);
+      const sltLabels = sltRows.map((r) => cell(r, "mode", "Mode")).filter(Boolean);
       const sltHours = sltRows.map((r) => {
-        const cell = r["Hours per Session × Sessions = Subtotal"] ?? r["Hours"] ?? "0";
+        const cellVal = cell(r, "hours", "Hours per Session × Sessions = Subtotal", "Hours");
         // Extract the final number from "2 × 14 = 28" style strings
-        const match = cell.match(/=\s*(\d+)/);
-        return match ? Number(match[1]) : Number(cell) || 0;
+        const match = cellVal.match(/=\s*(\d+)/);
+        return match ? Number(match[1]) : Number(cellVal) || 0;
       });
       if (sltLabels.length > 0 && sltHours.some((h) => h > 0)) {
         const chartBuf = await tryRenderChart("renderSltDistributionChart", sltLabels, sltHours);
@@ -764,7 +814,7 @@ async function buildTable4Content(data: Record<string, string>): Promise<Array<P
   }
 
   // Compliance Findings
-  const findings = extractArray(data, "compliance_findings");
+  const findings = getSection(data, "compliance_findings");
   if (findings.length > 0) {
     content.push(sectionHeading("MQA Compliance Findings"));
     content.push(para(
@@ -773,16 +823,16 @@ async function buildTable4Content(data: Record<string, string>): Promise<Array<P
     ));
 
     for (const f of findings) {
-      const severity = f["Severity"] ?? "Minor";
+      const severity = cell(f, "severity", "Severity") || "Minor";
       const colors = severityColors(severity);
       content.push(calloutBox({
         badge: severity.toUpperCase(),
         badgeColor: colors.text,
         bgColor: colors.bg,
         borderColor: colors.border,
-        title: f["Section"] ?? "",
-        body: f["Issue"] ?? "",
-        recommendation: f["Recommended Fix"],
+        title: cell(f, "section", "Section"),
+        body: cell(f, "issue", "Issue"),
+        recommendation: cell(f, "fix", "Recommended Fix") || undefined,
       }));
       content.push(emptyPara(80));
     }
@@ -791,14 +841,13 @@ async function buildTable4Content(data: Record<string, string>): Promise<Array<P
   return content;
 }
 
-async function buildCQIContent(data: Record<string, string>, triggers?: TriggerData[]): Promise<Array<Paragraph | Table>> {
+async function buildCQIContent(data: Record<string, unknown>, triggers?: TriggerData[]): Promise<Array<Paragraph | Table>> {
   const content: Array<Paragraph | Table> = [];
 
   // Executive Summary with KPI cards
   content.push(sectionHeading("Executive Summary"));
-  const execSummary = val(data, "executive_summary");
+  const execSummary = getProse(data, "executive_summary");
   if (execSummary && !execSummary.includes("DATA REQUIRED")) {
-    // Try to extract KPI values for dashboard
     content.push(para(execSummary));
   } else {
     content.push(para(execSummary || "[DATA REQUIRED] Student assessment marks needed.", { color: COLOR.muted, italic: true }));
@@ -806,14 +855,14 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
   content.push(emptyPara(100));
 
   // CLO-PLO Mapping
-  const cloPloRows = extractArray(data, "clo_plo_mapping");
+  const cloPloRows = getSection(data, "clo_plo_mapping");
   if (cloPloRows.length > 0) {
     content.push(sectionHeading("Course Learning Outcomes and PLO Mapping"));
     content.push(dataTable(
       ["CLO", "Outcome Statement", "PLO", "Coverage", "Interpretation"],
       cloPloRows.map((r) => [
-        r["clo"] ?? "", r["description"] ?? "", r["plo"] ?? "",
-        r["coverage_percentage"] ?? "", r["interpretation"] ?? "",
+        cell(r, "clo"), cell(r, "description", "statement"), cell(r, "plo"),
+        cell(r, "coverage_percentage"), cell(r, "interpretation"),
       ]),
       [8, 42, 8, 12, 30],
     ));
@@ -844,8 +893,11 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
     }
   }
 
-  // CLO Attainment
-  const attainment = extractArray(data, "clo_attainment_table");
+  // CLO Attainment — try structured key first, then legacy
+  let attainment = getSection(data, "clo_attainment");
+  if (attainment.length === 0) {
+    attainment = getSection(data, "clo_attainment_table");
+  }
   if (attainment.length > 0) {
     content.push(sectionHeading("CLO Attainment Results"));
     content.push(richPara([
@@ -856,20 +908,20 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
     content.push(dataTable(
       ["CLO", "Description", "Attainment Rate", "PLO", "Status"],
       attainment.map((r) => [
-        r["clo"] ?? r["CLO"] ?? "",
-        (r["description"] ?? "").slice(0, 100),
-        r["attainment_rate"] ?? r["Attainment Rate (%)"] ?? "[DATA REQUIRED]",
-        r["plo"] ?? "",
-        r["status"] ?? r["Status"] ?? "[DATA REQUIRED]",
+        cell(r, "clo", "CLO"),
+        cell(r, "description").slice(0, 100),
+        cell(r, "attainment_rate", "Attainment Rate (%)") || "[DATA REQUIRED]",
+        cell(r, "plo"),
+        cell(r, "status", "Status") || "[DATA REQUIRED]",
       ]),
       [8, 42, 15, 10, 25],
     ));
 
     // Attainment chart — only if we have real numeric data
     try {
-      const chartLabels = attainment.map((r) => r["clo"] ?? r["CLO"] ?? "");
+      const chartLabels = attainment.map((r) => cell(r, "clo", "CLO"));
       const chartPcts = attainment.map((r) => {
-        const v = r["attainment_rate"] ?? r["Attainment Rate (%)"] ?? "";
+        const v = cell(r, "attainment_rate", "Attainment Rate (%)");
         const n = parseFloat(v.replace(/[^0-9.]/g, ""));
         return isNaN(n) ? -1 : n;
       });
@@ -894,12 +946,15 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
     content.push(emptyPara(100));
   }
 
-  // Action Plan
-  const actions = extractArray(data, "action_plan_table");
+  // Action Plan — try structured key first, then legacy
+  let actions = getSection(data, "action_plan");
+  if (actions.length === 0) {
+    actions = getSection(data, "action_plan_table");
+  }
   if (actions.length > 0) {
     content.push(sectionHeading("CQI Action Plan"));
 
-    const actionNote = val(data, "action_plan_note");
+    const actionNote = getProse(data, "action_plan_note");
     if (actionNote) {
       content.push(para(actionNote, { size: SIZE.small, italic: true, color: COLOR.muted, spacingAfter: 200 }));
     }
@@ -907,11 +962,11 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
     content.push(dataTable(
       ["ID", "Issue", "Action", "Target", "Timeline"],
       actions.map((a) => [
-        a["issue_id"] ?? "",
-        (a["issue_description"] ?? "").slice(0, 120),
-        (a["planned_action"] ?? "").slice(0, 150),
-        (a["measurable_target"] ?? "").slice(0, 100),
-        a["timeline"] ?? "",
+        cell(a, "issue_id"),
+        cell(a, "issue_description").slice(0, 120),
+        cell(a, "planned_action").slice(0, 150),
+        cell(a, "measurable_target").slice(0, 100),
+        cell(a, "timeline"),
       ]),
       [6, 25, 30, 22, 17],
     ));
@@ -919,7 +974,7 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
   }
 
   // CQI Statement
-  const cqiStatement = val(data, "cqi_statement");
+  const cqiStatement = getProse(data, "cqi_statement");
   if (cqiStatement) {
     content.push(sectionHeading("CQI Statement"));
     content.push(para(cqiStatement));
@@ -927,7 +982,7 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
   }
 
   // Measurement Notes
-  const measurementNotes = val(data, "measurement_notes");
+  const measurementNotes = getProse(data, "measurement_notes");
   if (measurementNotes) {
     content.push(sectionHeading("Measurement Methodology & Notes"));
     content.push(para(measurementNotes, { size: SIZE.small }));
@@ -940,18 +995,25 @@ async function buildCQIContent(data: Record<string, string>, triggers?: TriggerD
 // Lesson Plan builder
 // ---------------------------------------------------------------------------
 
-function buildLessonPlanContent(data: Record<string, string>): Array<Paragraph | Table> {
+function buildLessonPlanContent(data: Record<string, unknown>): Array<Paragraph | Table> {
   const content: Array<Paragraph | Table> = [];
 
-  // Course Info
+  // Course Info — structured or flat fallback
   content.push(sectionHeading("Course Information"));
-  const infoRows = ["Course Name", "Course Code", "Classification", "Credits", "Prerequisite"]
-    .map((f) => [f, val(data, `course_info_${f}`, val(data, `course_info_${f.toLowerCase()}`, "—"))]);
-  content.push(dataTable(["Field", "Value"], infoRows, [30, 70]));
+  const courseInfoRows = getSection(data, "course_info");
+  if (courseInfoRows.length > 0) {
+    const infoRows = courseInfoRows.map((r) => [cell(r, "field", "Field"), cell(r, "value", "Value")]);
+    content.push(dataTable(["Field", "Value"], infoRows, [30, 70]));
+  } else {
+    const flat = data as unknown as Record<string, string>;
+    const infoRows = ["Course Name", "Course Code", "Classification", "Credits", "Prerequisite"]
+      .map((f) => [f, flat[`course_info_${f}`] ?? flat[`course_info_${f.toLowerCase()}`] ?? "—"]);
+    content.push(dataTable(["Field", "Value"], infoRows, [30, 70]));
+  }
   content.push(emptyPara(100));
 
   // Synopsis
-  const synopsis = val(data, "synopsis");
+  const synopsis = getProse(data, "synopsis");
   if (synopsis) {
     content.push(sectionHeading("Course Synopsis"));
     content.push(para(synopsis));
@@ -959,27 +1021,27 @@ function buildLessonPlanContent(data: Record<string, string>): Array<Paragraph |
   }
 
   // CLO Mapping
-  const cloMapping = extractArray(data, "clo_mapping");
+  const cloMapping = getSection(data, "clo_mapping");
   if (cloMapping.length > 0) {
     content.push(sectionHeading("CLO-Assessment Mapping"));
     const headers = Object.keys(cloMapping[0]!).map((h) => h.replace(/_/g, " "));
-    content.push(dataTable(headers, cloMapping.map((r) => Object.values(r))));
+    content.push(dataTable(headers, cloMapping.map((r) => Object.values(r).map(String))));
     content.push(emptyPara(100));
   }
 
   // Weekly Plan — the main table
-  const weeks = extractArray(data, "weekly_plan");
+  const weeks = getSection(data, "weekly_plan");
   if (weeks.length > 0) {
     content.push(sectionHeading("14-Week Teaching Plan"));
     content.push(dataTable(
       ["Week", "Topic", "CLO", "Teaching Activity", "Student Preparation", "Milestone"],
       weeks.map((w) => [
-        w["Week"] ?? "",
-        w["Topic"] ?? "",
-        w["CLO"] ?? "",
-        (w["Teaching Activity"] ?? "").slice(0, 200),
-        (w["Student Preparation"] ?? "").slice(0, 150),
-        w["Assessment Milestone"] ?? "",
+        cell(w, "week", "Week"),
+        cell(w, "topic", "Topic"),
+        cell(w, "clo", "CLO"),
+        cell(w, "teaching_activity", "Teaching Activity").slice(0, 200),
+        cell(w, "student_preparation", "Student Preparation").slice(0, 150),
+        cell(w, "assessment_milestone", "Assessment Milestone"),
       ]),
       [5, 18, 7, 30, 25, 15],
     ));
@@ -987,61 +1049,35 @@ function buildLessonPlanContent(data: Record<string, string>): Array<Paragraph |
   }
 
   // Assessment Summary
-  const assessments = extractArray(data, "assessment_summary");
+  const assessments = getSection(data, "assessment_summary");
   if (assessments.length > 0) {
     content.push(sectionHeading("Assessment Summary"));
     const aHeaders = Object.keys(assessments[0]!).map((h) => h.replace(/_/g, " "));
-    content.push(dataTable(aHeaders, assessments.map((a) => Object.values(a))));
+    content.push(dataTable(aHeaders, assessments.map((a) => Object.values(a).map(String))));
     content.push(emptyPara(100));
   }
 
-  // Assessment Briefs with Rubrics
-  // Keys follow pattern: assessment_briefs_<N>_<field>, with nested:
-  //   _submission_requirements_<field>  → 2-col table
-  //   _required_evidence_<N>            → numbered bullet points
-  //   _rubric_<N>_criterion / _rubric_<N>_levels_<Level> / _rubric_<N>_weight → rubric table
-  const briefIndices = new Set<string>();
-  for (const key of Object.keys(data)) {
-    const m = key.match(/^assessment_briefs_(\d+)_/);
-    if (m) briefIndices.add(m[1]!);
-  }
-  const sortedBriefIndices = [...briefIndices].sort((a, b) => Number(a) - Number(b));
-
-  if (sortedBriefIndices.length > 0) {
+  // Assessment Briefs — try structured access first
+  const briefs = getSection(data, "assessment_briefs");
+  if (briefs.length > 0) {
     content.push(sectionHeading("Assessment Briefs"));
 
-    for (const idx of sortedBriefIndices) {
-      const prefix = `assessment_briefs_${idx}`;
-
-      // Top-level brief metadata
-      const title = val(data, `${prefix}_title`, val(data, `${prefix}_assessment_name`, `Assessment ${Number(idx) + 1}`));
-      const briefId = val(data, `${prefix}_assessment_id`);
-      const weight = val(data, `${prefix}_weight`);
-      const type = val(data, `${prefix}_type`);
-      const timing = val(data, `${prefix}_timing`);
-      const purpose = val(data, `${prefix}_purpose`);
-
-      content.push(subHeading(briefId ? `${briefId}: ${title}` : title));
+    for (const brief of briefs) {
+      const title = cell(brief, "title", "assessment_name", "name");
+      const briefId = cell(brief, "assessment_id");
+      content.push(subHeading(briefId ? `${briefId}: ${title}` : title || "Assessment"));
 
       // Brief metadata table
       const metaRows: Array<[string, string]> = [];
+      const weight = cell(brief, "weight");
       if (weight) metaRows.push(["Weight", weight]);
+      const type = cell(brief, "type");
       if (type) metaRows.push(["Type", type]);
+      const timing = cell(brief, "timing");
       if (timing) metaRows.push(["Timing", timing]);
-
-      // CLOs and PLOs assessed (array keys)
-      const closAssessed = Object.keys(data)
-        .filter((k) => k.startsWith(`${prefix}_clos_assessed_`))
-        .sort()
-        .map((k) => data[k]!)
-        .join(", ");
+      const closAssessed = cell(brief, "clos_assessed", "clos");
       if (closAssessed) metaRows.push(["CLOs Assessed", closAssessed]);
-
-      const plosAssessed = Object.keys(data)
-        .filter((k) => k.startsWith(`${prefix}_plos_assessed_`))
-        .sort()
-        .map((k) => data[k]!)
-        .join(", ");
+      const plosAssessed = cell(brief, "plos_assessed");
       if (plosAssessed) metaRows.push(["PLOs Assessed", plosAssessed]);
 
       if (metaRows.length > 0) {
@@ -1049,63 +1085,42 @@ function buildLessonPlanContent(data: Record<string, string>): Array<Paragraph |
         content.push(emptyPara(60));
       }
 
+      const purpose = cell(brief, "purpose");
       if (purpose) {
         content.push(richPara([run("Purpose: ", { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
         content.push(para(purpose, { size: SIZE.small }));
       }
 
-      // Submission Requirements — 2-column table
-      const subReqKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_submission_requirements_`));
-      if (subReqKeys.length > 0) {
+      // Submission requirements
+      const subReq = cell(brief, "submission_requirements");
+      if (subReq) {
         content.push(emptyPara(60));
         content.push(subSubHeading("Submission Requirements"));
-        const subRows = subReqKeys
-          .sort()
-          .map((k) => {
-            const field = k.replace(`${prefix}_submission_requirements_`, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-            return [field, data[k]!] as [string, string];
-          });
-        content.push(dataTable(["Requirement", "Detail"], subRows, [30, 70]) as unknown as Paragraph);
+        content.push(para(subReq, { size: SIZE.small }));
         content.push(emptyPara(60));
       }
 
-      // Required Evidence — numbered bullet points
-      const evidenceKeys = Object.keys(data)
-        .filter((k) => k.startsWith(`${prefix}_required_evidence_`))
-        .sort((a, b) => {
-          const ia = Number(a.replace(`${prefix}_required_evidence_`, ""));
-          const ib = Number(b.replace(`${prefix}_required_evidence_`, ""));
-          return ia - ib;
-        });
-      if (evidenceKeys.length > 0) {
+      // Required evidence
+      const evidence = brief["required_evidence"];
+      if (Array.isArray(evidence) && evidence.length > 0) {
         content.push(subSubHeading("Required Evidence"));
-        evidenceKeys.forEach((k, i) => {
-          content.push(bulletPara(data[k]!, i + 1));
+        (evidence as string[]).forEach((e, i) => {
+          content.push(bulletPara(String(e), i + 1));
         });
         content.push(emptyPara(60));
       }
 
-      // Rubric — build table with Criterion | Excellent | Good | Satisfactory | Weak
-      // Keys: _rubric_<N>_criterion, _rubric_<N>_levels_Excellent, etc.
-      const rubricIndices = new Set<string>();
-      for (const key of Object.keys(data)) {
-        const rm = key.match(new RegExp(`^${prefix}_rubric_(\\d+)_`));
-        if (rm) rubricIndices.add(rm[1]!);
-      }
-      const sortedRubricIndices = [...rubricIndices].sort((a, b) => Number(a) - Number(b));
-
-      if (sortedRubricIndices.length > 0) {
+      // Rubric
+      const rubric = brief["rubric"];
+      if (Array.isArray(rubric) && rubric.length > 0) {
         content.push(subSubHeading("Marking Rubric"));
-        const rubricRows = sortedRubricIndices.map((ri) => {
-          const rp = `${prefix}_rubric_${ri}`;
-          return [
-            val(data, `${rp}_criterion`),
-            val(data, `${rp}_levels_Excellent`),
-            val(data, `${rp}_levels_Good`),
-            val(data, `${rp}_levels_Satisfactory`),
-            val(data, `${rp}_levels_Weak`),
-          ];
-        });
+        const rubricRows = (rubric as Array<Record<string, unknown>>).map((r) => [
+          cell(r, "criterion"),
+          cell(r, "excellent"),
+          cell(r, "good"),
+          cell(r, "satisfactory"),
+          cell(r, "weak"),
+        ]);
         content.push(dataTable(
           ["Criterion", "Excellent", "Good", "Satisfactory", "Weak"],
           rubricRows,
@@ -1114,6 +1129,117 @@ function buildLessonPlanContent(data: Record<string, string>): Array<Paragraph |
       }
 
       content.push(emptyPara(120));
+    }
+  } else {
+    // Legacy flat data fallback for assessment briefs
+    const flat = data as unknown as Record<string, string>;
+    const briefIndices = new Set<string>();
+    for (const key of Object.keys(flat)) {
+      const m = key.match(/^assessment_briefs_(\d+)_/);
+      if (m) briefIndices.add(m[1]!);
+    }
+    const sortedBriefIndices = [...briefIndices].sort((a, b) => Number(a) - Number(b));
+
+    if (sortedBriefIndices.length > 0) {
+      content.push(sectionHeading("Assessment Briefs"));
+
+      for (const idx of sortedBriefIndices) {
+        const prefix = `assessment_briefs_${idx}`;
+        const title = val(flat, `${prefix}_title`, val(flat, `${prefix}_assessment_name`, `Assessment ${Number(idx) + 1}`));
+        const briefId = val(flat, `${prefix}_assessment_id`);
+        const weight = val(flat, `${prefix}_weight`);
+        const type = val(flat, `${prefix}_type`);
+        const timing = val(flat, `${prefix}_timing`);
+        const purpose = val(flat, `${prefix}_purpose`);
+
+        content.push(subHeading(briefId ? `${briefId}: ${title}` : title));
+
+        const metaRows: Array<[string, string]> = [];
+        if (weight) metaRows.push(["Weight", weight]);
+        if (type) metaRows.push(["Type", type]);
+        if (timing) metaRows.push(["Timing", timing]);
+
+        const closAssessed = Object.keys(flat)
+          .filter((k) => k.startsWith(`${prefix}_clos_assessed_`))
+          .sort()
+          .map((k) => flat[k]!)
+          .join(", ");
+        if (closAssessed) metaRows.push(["CLOs Assessed", closAssessed]);
+
+        const plosAssessed = Object.keys(flat)
+          .filter((k) => k.startsWith(`${prefix}_plos_assessed_`))
+          .sort()
+          .map((k) => flat[k]!)
+          .join(", ");
+        if (plosAssessed) metaRows.push(["PLOs Assessed", plosAssessed]);
+
+        if (metaRows.length > 0) {
+          content.push(metadataTable(metaRows) as unknown as Paragraph);
+          content.push(emptyPara(60));
+        }
+
+        if (purpose) {
+          content.push(richPara([run("Purpose: ", { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
+          content.push(para(purpose, { size: SIZE.small }));
+        }
+
+        const subReqKeys = Object.keys(flat).filter((k) => k.startsWith(`${prefix}_submission_requirements_`));
+        if (subReqKeys.length > 0) {
+          content.push(emptyPara(60));
+          content.push(subSubHeading("Submission Requirements"));
+          const subRows = subReqKeys
+            .sort()
+            .map((k) => {
+              const field = k.replace(`${prefix}_submission_requirements_`, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+              return [field, flat[k]!] as [string, string];
+            });
+          content.push(dataTable(["Requirement", "Detail"], subRows, [30, 70]) as unknown as Paragraph);
+          content.push(emptyPara(60));
+        }
+
+        const evidenceKeys = Object.keys(flat)
+          .filter((k) => k.startsWith(`${prefix}_required_evidence_`))
+          .sort((a, b) => {
+            const ia = Number(a.replace(`${prefix}_required_evidence_`, ""));
+            const ib = Number(b.replace(`${prefix}_required_evidence_`, ""));
+            return ia - ib;
+          });
+        if (evidenceKeys.length > 0) {
+          content.push(subSubHeading("Required Evidence"));
+          evidenceKeys.forEach((k, i) => {
+            content.push(bulletPara(flat[k]!, i + 1));
+          });
+          content.push(emptyPara(60));
+        }
+
+        const rubricIndices = new Set<string>();
+        for (const key of Object.keys(flat)) {
+          const rm = key.match(new RegExp(`^${prefix}_rubric_(\\d+)_`));
+          if (rm) rubricIndices.add(rm[1]!);
+        }
+        const sortedRubricIndices = [...rubricIndices].sort((a, b) => Number(a) - Number(b));
+
+        if (sortedRubricIndices.length > 0) {
+          content.push(subSubHeading("Marking Rubric"));
+          const rubricRows = sortedRubricIndices.map((ri) => {
+            const rp = `${prefix}_rubric_${ri}`;
+            return [
+              val(flat, `${rp}_criterion`),
+              val(flat, `${rp}_levels_Excellent`),
+              val(flat, `${rp}_levels_Good`),
+              val(flat, `${rp}_levels_Satisfactory`),
+              val(flat, `${rp}_levels_Weak`),
+            ];
+          });
+          content.push(dataTable(
+            ["Criterion", "Excellent", "Good", "Satisfactory", "Weak"],
+            rubricRows,
+            [18, 22, 20, 20, 20],
+          ) as unknown as Paragraph);
+        }
+
+        content.push(emptyPara(120));
+      }
     }
   }
 
@@ -1124,11 +1250,11 @@ function buildLessonPlanContent(data: Record<string, string>): Array<Paragraph |
 // CAP (Course Assessment Plan) builder
 // ---------------------------------------------------------------------------
 
-function buildCAPContent(data: Record<string, string>): Array<Paragraph | Table> {
+function buildCAPContent(data: Record<string, unknown>): Array<Paragraph | Table> {
   const content: Array<Paragraph | Table> = [];
 
   // Assessment Strategy
-  const strategy = val(data, "assessment_strategy");
+  const strategy = getProse(data, "assessment_strategy");
   if (strategy) {
     content.push(sectionHeading("Assessment Strategy"));
     content.push(para(strategy));
@@ -1136,54 +1262,84 @@ function buildCAPContent(data: Record<string, string>): Array<Paragraph | Table>
   }
 
   // CLO-Assessment Mapping
-  const cloMapping = extractArray(data, "clo_assessment_mapping");
+  const cloMapping = getSection(data, "clo_assessment_mapping");
   if (cloMapping.length > 0) {
     content.push(sectionHeading("CLO-Assessment Mapping"));
     const headers = Object.keys(cloMapping[0]!).map((h) => h.replace(/_/g, " "));
-    content.push(dataTable(headers, cloMapping.map((r) => Object.values(r))));
+    content.push(dataTable(headers, cloMapping.map((r) => Object.values(r).map(String))));
     content.push(emptyPara(100));
   }
 
-  // Assessment Details with Rubrics — grouped by assessment
-  const detailKeys = Object.keys(data).filter((k) => k.startsWith("assessment_details_"));
-  if (detailKeys.length > 0) {
+  // Assessment Details — try structured access first
+  const details = getSection(data, "assessment_details");
+  if (details.length > 0) {
     content.push(sectionHeading("Assessment Rubrics"));
 
     // Group by assessment name
-    const assessmentGroups = new Map<string, Array<Record<string, string>>>();
-    for (const key of detailKeys) {
-      const match = key.match(/^assessment_details_(.+?)_criteria_(\d+)_(.+)$/);
-      if (!match) continue;
-      const [, assessName, idx, field] = match;
-      const groupKey = assessName!;
-      if (!assessmentGroups.has(groupKey)) assessmentGroups.set(groupKey, []);
-      const items = assessmentGroups.get(groupKey)!;
-      const i = Number(idx);
-      while (items.length <= i) items.push({});
-      items[i]![field!] = data[key]!;
+    const assessMap = new Map<string, Array<Record<string, unknown>>>();
+    for (const d of details) {
+      const assess = cell(d, "assessment");
+      if (!assessMap.has(assess)) assessMap.set(assess, []);
+      assessMap.get(assess)!.push(d);
     }
-
-    for (const [assessName, criteria] of assessmentGroups) {
-      content.push(subHeading(assessName.replace(/_/g, " ")));
-      if (criteria.length > 0 && criteria[0]!["excellent"]) {
-        content.push(dataTable(
-          ["Criterion", "Excellent (4)", "Good (3)", "Satisfactory (2)", "Unsatisfactory (1)"],
-          criteria.map((c) => [
-            c["criterion"] ?? "",
-            (c["excellent"] ?? "").slice(0, 150),
-            (c["good"] ?? "").slice(0, 150),
-            (c["satisfactory"] ?? "").slice(0, 150),
-            (c["weak"] ?? c["unsatisfactory"] ?? "").slice(0, 150),
-          ]),
-          [15, 22, 22, 22, 19],
-        ));
-      }
+    for (const [assess, criteria] of assessMap) {
+      content.push(subHeading(assess));
+      content.push(dataTable(
+        ["Criterion", "Excellent (4)", "Good (3)", "Satisfactory (2)", "Weak (1)", "Weight"],
+        criteria.map((c) => [
+          cell(c, "criterion"),
+          cell(c, "excellent").slice(0, 150),
+          cell(c, "good").slice(0, 150),
+          cell(c, "satisfactory").slice(0, 150),
+          cell(c, "weak", "unsatisfactory").slice(0, 150),
+          cell(c, "weight"),
+        ]),
+        [15, 20, 20, 20, 20, 5],
+      ));
       content.push(emptyPara(100));
+    }
+  } else {
+    // Legacy flat data fallback for assessment details
+    const flat = data as unknown as Record<string, string>;
+    const detailKeys = Object.keys(flat).filter((k) => k.startsWith("assessment_details_"));
+    if (detailKeys.length > 0) {
+      content.push(sectionHeading("Assessment Rubrics"));
+
+      const assessmentGroups = new Map<string, Array<Record<string, string>>>();
+      for (const key of detailKeys) {
+        const match = key.match(/^assessment_details_(.+?)_criteria_(\d+)_(.+)$/);
+        if (!match) continue;
+        const [, assessName, idx, field] = match;
+        const groupKey = assessName!;
+        if (!assessmentGroups.has(groupKey)) assessmentGroups.set(groupKey, []);
+        const items = assessmentGroups.get(groupKey)!;
+        const i = Number(idx);
+        while (items.length <= i) items.push({});
+        items[i]![field!] = flat[key]!;
+      }
+
+      for (const [assessName, criteria] of assessmentGroups) {
+        content.push(subHeading(assessName.replace(/_/g, " ")));
+        if (criteria.length > 0 && criteria[0]!["excellent"]) {
+          content.push(dataTable(
+            ["Criterion", "Excellent (4)", "Good (3)", "Satisfactory (2)", "Unsatisfactory (1)"],
+            criteria.map((c) => [
+              c["criterion"] ?? "",
+              (c["excellent"] ?? "").slice(0, 150),
+              (c["good"] ?? "").slice(0, 150),
+              (c["satisfactory"] ?? "").slice(0, 150),
+              (c["weak"] ?? c["unsatisfactory"] ?? "").slice(0, 150),
+            ]),
+            [15, 22, 22, 22, 19],
+          ));
+        }
+        content.push(emptyPara(100));
+      }
     }
   }
 
   // Moderation Notes
-  const moderation = val(data, "moderation_notes");
+  const moderation = getProse(data, "moderation_notes");
   if (moderation) {
     content.push(sectionHeading("Moderation & Feedback"));
     content.push(para(moderation));
@@ -1196,11 +1352,11 @@ function buildCAPContent(data: Record<string, string>): Array<Paragraph | Table>
 // Teaching Activities builder
 // ---------------------------------------------------------------------------
 
-function buildTeachingActivitiesContent(data: Record<string, string>): Array<Paragraph | Table> {
+function buildTeachingActivitiesContent(data: Record<string, unknown>): Array<Paragraph | Table> {
   const content: Array<Paragraph | Table> = [];
 
   // Proposal Overview
-  const overview = val(data, "proposal_overview");
+  const overview = getProse(data, "proposal_overview");
   if (overview) {
     content.push(sectionHeading("Proposal Overview"));
     content.push(...renderTextWithTables(overview));
@@ -1208,7 +1364,7 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Array<Par
   }
 
   // Rationale (often contains embedded markdown tables)
-  const rationale = val(data, "rationale");
+  const rationale = getProse(data, "rationale");
   if (rationale) {
     content.push(sectionHeading("Rationale"));
     content.push(...renderTextWithTables(rationale));
@@ -1216,7 +1372,7 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Array<Par
   }
 
   // Activity Framework
-  const framework = val(data, "activity_framework");
+  const framework = getProse(data, "activity_framework");
   if (framework) {
     content.push(sectionHeading("Activity Framework"));
     content.push(...renderTextWithTables(framework));
@@ -1224,16 +1380,16 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Array<Par
   }
 
   // Weekly Activities Table — the main section
-  const activities = extractArray(data, "weekly_activities");
+  const activities = getSection(data, "weekly_activities");
   if (activities.length > 0) {
     content.push(sectionHeading("Weekly Teaching Activities"));
     content.push(dataTable(
       ["Week / Topic / CLO", "Activity & Method", "Expected Evidence", "Tool"],
       activities.map((a) => [
-        a["week_topic_clo"] ?? "",
-        (a["activity_and_method"] ?? "").slice(0, 250),
-        (a["expected_evidence"] ?? "").slice(0, 150),
-        a["suggested_tool"] ?? "",
+        cell(a, "week_topic_clo"),
+        cell(a, "activity_and_method").slice(0, 250),
+        cell(a, "expected_evidence").slice(0, 150),
+        cell(a, "suggested_tool"),
       ]),
       [22, 38, 25, 15],
     ));
@@ -1241,7 +1397,7 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Array<Par
   }
 
   // Assessment Alignment (often a markdown table or prose + table mix)
-  const alignment = val(data, "assessment_alignment");
+  const alignment = getProse(data, "assessment_alignment");
   if (alignment) {
     content.push(sectionHeading("Assessment Alignment"));
     content.push(...renderTextWithTables(alignment));
@@ -1249,7 +1405,7 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Array<Par
   }
 
   // Implementation Plan
-  const implementation = val(data, "implementation_plan");
+  const implementation = getProse(data, "implementation_plan");
   if (implementation) {
     content.push(sectionHeading("Implementation Plan"));
     content.push(para(implementation));
@@ -1262,30 +1418,30 @@ function buildTeachingActivitiesContent(data: Record<string, string>): Array<Par
 // JSU (CLO-PLO Analysis) builder
 // ---------------------------------------------------------------------------
 
-async function buildJSUContent(data: Record<string, string>): Promise<Array<Paragraph | Table>> {
+async function buildJSUContent(data: Record<string, unknown>): Promise<Array<Paragraph | Table>> {
   const content: Array<Paragraph | Table> = [];
 
   // Executive Summary
-  const execSummary = val(data, "executive_summary");
+  const execSummary = getProse(data, "executive_summary");
   if (execSummary) {
     content.push(sectionHeading("Executive Summary"));
     content.push(para(execSummary));
     content.push(emptyPara(100));
   }
 
-  // CLO-PLO Mapping — keys: clo_id, clo_statement, bloom_code, mapped_plo, mqf_domain, interpretation
-  const cloPlo = extractArray(data, "clo_plo_mapping");
+  // CLO-PLO Mapping
+  const cloPlo = getSection(data, "clo_plo_mapping");
   if (cloPlo.length > 0) {
     content.push(sectionHeading("CLO-PLO Mapping"));
     content.push(dataTable(
       ["CLO", "Outcome Statement", "Bloom", "MQF Domain", "PLO", "Lesson Plan Weeks"],
       cloPlo.map((c) => [
-        c["clo_id"] ?? c["clo"] ?? c["CLO"] ?? "",
-        c["clo_statement"] ?? c["outcome_statement"] ?? c["statement"] ?? "",
-        c["bloom_code"] ?? c["bloom"] ?? "",
-        c["mqf_domain"] ?? "",
-        c["mapped_plo"] ?? c["plo"] ?? c["PLO"] ?? "",
-        c["lesson_plan_weeks"] ?? "",
+        cell(c, "clo_id", "clo", "CLO"),
+        cell(c, "clo_statement", "outcome_statement", "statement"),
+        cell(c, "bloom_code", "bloom"),
+        cell(c, "mqf_domain"),
+        cell(c, "mapped_plo", "plo", "PLO"),
+        cell(c, "lesson_plan_weeks"),
       ]),
       [8, 36, 8, 12, 10, 26],
     ));
@@ -1293,16 +1449,19 @@ async function buildJSUContent(data: Record<string, string>): Promise<Array<Para
   }
 
   // Assessment Framework
-  const framework = extractArray(data, "assessment_framework");
+  const framework = getSection(data, "assessment_framework");
   if (framework.length > 0) {
     content.push(sectionHeading("Assessment Framework"));
     const fHeaders = Object.keys(framework[0]!).map((h) => h.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
-    content.push(dataTable(fHeaders, framework.map((f) => Object.values(f))));
+    content.push(dataTable(fHeaders, framework.map((f) => Object.values(f).map(String))));
     content.push(emptyPara(100));
   }
 
-  // Weighted Mark Matrix
-  const wmComponents = extractArray(data, "weighted_mark_matrix_components");
+  // Weighted Mark Matrix — try structured key first, then legacy prefix
+  let wmComponents = getSection(data, "weighted_mark_matrix");
+  if (wmComponents.length === 0) {
+    wmComponents = getSection(data, "weighted_mark_matrix_components");
+  }
   if (wmComponents.length > 0) {
     content.push(sectionHeading("Weighted Mark Matrix"));
 
@@ -1319,19 +1478,34 @@ async function buildJSUContent(data: Record<string, string>): Promise<Array<Para
     content.push(dataTable(
       ["Component", "Weight (%)", "Raw Basis", ...clos.map((c) => `${c} Marks`), "Total"],
       wmComponents.map((c) => [
-        `${c["code"] ?? ""} ${c["name"] ?? ""}`,
-        c["weight"] ?? "",
-        c["raw_basis"] ?? "",
-        ...clos.map((clo) => c[`weighted_marks_${clo}`] ?? c[`clo_marks_${clo}`] ?? ""),
-        c["total_weighted"] ?? "",
+        `${cell(c, "code")} ${cell(c, "name")}`,
+        cell(c, "weight"),
+        cell(c, "raw_basis"),
+        ...clos.map((clo) => cell(c, `weighted_marks_${clo}`, `clo_marks_${clo}`)),
+        cell(c, "total_weighted"),
       ]),
     ));
 
-    // Column totals
+    // Column totals — try structured access via column_totals object, then flat keys
+    const columnTotals = data["weighted_mark_matrix_column_totals"];
     const totals: Record<string, string> = {};
-    for (const clo of clos) {
-      totals[clo] = val(data, `weighted_mark_matrix_column_totals_${clo}_weighted_marks`,
-        val(data, `weighted_mark_matrix_column_totals_${clo}_percentage`, ""));
+    if (typeof columnTotals === "object" && columnTotals !== null) {
+      const ct = columnTotals as Record<string, unknown>;
+      for (const clo of clos) {
+        const cloData = ct[clo];
+        if (typeof cloData === "object" && cloData !== null) {
+          const cd = cloData as Record<string, unknown>;
+          totals[clo] = String(cd["weighted_marks"] ?? cd["percentage"] ?? "");
+        } else if (typeof cloData === "string" || typeof cloData === "number") {
+          totals[clo] = String(cloData);
+        }
+      }
+    } else {
+      const flat = data as unknown as Record<string, string>;
+      for (const clo of clos) {
+        totals[clo] = val(flat, `weighted_mark_matrix_column_totals_${clo}_weighted_marks`,
+          val(flat, `weighted_mark_matrix_column_totals_${clo}_percentage`, ""));
+      }
     }
     content.push(emptyPara(40));
     content.push(richPara([
@@ -1364,7 +1538,7 @@ async function buildJSUContent(data: Record<string, string>): Promise<Array<Para
   }
 
   // Coverage Analysis
-  const coverage = val(data, "coverage_analysis");
+  const coverage = getProse(data, "coverage_analysis");
   if (coverage) {
     content.push(sectionHeading("Coverage Analysis"));
     content.push(para(coverage));
@@ -1372,7 +1546,7 @@ async function buildJSUContent(data: Record<string, string>): Promise<Array<Para
   }
 
   // Item-Level Mapping
-  const items = extractArray(data, "item_level_mapping");
+  const items = getSection(data, "item_level_mapping");
   if (items.length > 0) {
     content.push(sectionHeading("Item-Level Mapping"));
     content.push(para(
@@ -1382,13 +1556,13 @@ async function buildJSUContent(data: Record<string, string>): Promise<Array<Para
     content.push(dataTable(
       ["Item Code", "Description", "Topic", "CLO", "PLO", "Raw Marks", "Weighted"],
       items.map((item) => [
-        item["item_code"] ?? "",
-        (item["description"] ?? "").slice(0, 120),
-        (item["topic_coverage"] ?? "").slice(0, 80),
-        item["primary_clo"] ?? "",
-        item["plo"] ?? "",
-        item["raw_marks"] ?? "",
-        item["weighted_marks"] ?? "",
+        cell(item, "item_code"),
+        cell(item, "description").slice(0, 120),
+        cell(item, "topic_coverage").slice(0, 80),
+        cell(item, "primary_clo"),
+        cell(item, "plo"),
+        cell(item, "raw_marks"),
+        cell(item, "weighted_marks"),
       ]),
       [9, 25, 20, 8, 8, 10, 10],
     ));
@@ -1396,7 +1570,7 @@ async function buildJSUContent(data: Record<string, string>): Promise<Array<Para
   }
 
   // Conclusion
-  const conclusion = val(data, "conclusion");
+  const conclusion = getProse(data, "conclusion");
   if (conclusion) {
     content.push(sectionHeading("Conclusion"));
     content.push(para(conclusion));
@@ -1409,64 +1583,57 @@ async function buildJSUContent(data: Record<string, string>): Promise<Array<Para
 // Textbook builder
 // ---------------------------------------------------------------------------
 
-function buildTextbookContent(data: Record<string, string>): Array<Paragraph | Table> {
+function buildTextbookContent(data: Record<string, unknown>): Array<Paragraph | Table> {
   const content: Array<Paragraph | Table> = [];
 
   // Overview
-  const overview = val(data, "overview");
+  const overview = getProse(data, "overview");
   if (overview) {
     content.push(sectionHeading("Textbook Overview"));
     content.push(para(overview));
     content.push(emptyPara(100));
   }
 
-  // Chapters — render each as a structured section
-  const chapterPrefixes = new Set<string>();
-  for (const key of Object.keys(data)) {
-    const match = key.match(/^chapters_(\d+)_/);
-    if (match) chapterPrefixes.add(match[1]!);
-  }
-  const sortedChapters = [...chapterPrefixes].sort((a, b) => Number(a) - Number(b));
-
-  if (sortedChapters.length > 0) {
+  // Chapters — try structured access first
+  const chapters = getSection(data, "chapters");
+  if (chapters.length > 0) {
     content.push(sectionHeading("Chapter Outline"));
 
-    for (const idx of sortedChapters) {
-      const prefix = `chapters_${idx}`;
-      const title = val(data, `${prefix}_title`, `Chapter ${Number(idx) + 1}`);
-      const summary = val(data, `${prefix}_chapter_summary`);
-
-      content.push(subHeading(`Chapter ${Number(idx) + 1}: ${title}`));
+    chapters.forEach((ch, i) => {
+      const title = cell(ch, "title") || `Chapter ${i + 1}`;
+      content.push(subHeading(`Chapter ${i + 1}: ${title}`));
 
       // CLOs addressed
-      const cloKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_clos_addressed_`));
-      if (cloKeys.length > 0) {
-        const clos = cloKeys.map((k) => data[k]!).join(", ");
-        content.push(richPara([run("CLOs Addressed: ", { bold: true, size: SIZE.small }), run(clos, { size: SIZE.small, color: COLOR.secondary })]));
+      const closVal = ch["clos_addressed"];
+      if (Array.isArray(closVal) && closVal.length > 0) {
+        content.push(richPara([run("CLOs Addressed: ", { bold: true, size: SIZE.small }), run(closVal.map(String).join(", "), { size: SIZE.small, color: COLOR.secondary })]));
+      } else if (typeof closVal === "string" && closVal) {
+        content.push(richPara([run("CLOs Addressed: ", { bold: true, size: SIZE.small }), run(closVal, { size: SIZE.small, color: COLOR.secondary })]));
       }
 
       // Learning Objectives
-      const objKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_learning_objectives_`)).sort();
-      if (objKeys.length > 0) {
+      const objectives = ch["learning_objectives"];
+      if (Array.isArray(objectives) && objectives.length > 0) {
         content.push(richPara([run("Learning Objectives:", { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
         content.push(dataTable(
           ["#", "Objective"],
-          objKeys.map((k, i) => [`LO${i + 1}`, data[k]!]),
+          objectives.map((o, j) => [`LO${j + 1}`, String(o)]),
           [8, 92],
         ));
       }
 
       // Key Topics
-      const topicKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_key_topics_`)).sort();
-      if (topicKeys.length > 0) {
+      const topics = ch["key_topics"];
+      if (Array.isArray(topics) && topics.length > 0) {
         content.push(emptyPara(40));
         content.push(richPara([
           run("Key Topics: ", { bold: true, size: SIZE.small }),
-          run(topicKeys.map((k) => data[k]).join("  •  "), { size: SIZE.small }),
+          run(topics.map(String).join("  \u2022  "), { size: SIZE.small }),
         ]));
       }
 
       // Chapter Summary
+      const summary = cell(ch, "chapter_summary", "summary");
       if (summary) {
         content.push(emptyPara(40));
         content.push(richPara([run("Summary: ", { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
@@ -1474,16 +1641,79 @@ function buildTextbookContent(data: Record<string, string>): Array<Paragraph | T
       }
 
       // References
-      const refKeys = Object.keys(data).filter((k) => k.startsWith(`${prefix}_recommended_references_`)).sort();
-      if (refKeys.length > 0) {
+      const refs = ch["recommended_references"];
+      if (Array.isArray(refs) && refs.length > 0) {
         content.push(emptyPara(40));
         content.push(richPara([run("Recommended References:", { bold: true, size: SIZE.small, color: COLOR.secondary })], { spacingAfter: 40 }));
-        for (const k of refKeys) {
-          content.push(para(`• ${data[k]}`, { size: SIZE.caption, color: COLOR.muted }));
+        for (const r of refs) {
+          content.push(para(`\u2022 ${String(r)}`, { size: SIZE.caption, color: COLOR.muted }));
         }
       }
 
       content.push(emptyPara(120));
+    });
+  } else {
+    // Legacy flat data fallback for chapters
+    const flat = data as unknown as Record<string, string>;
+    const chapterPrefixes = new Set<string>();
+    for (const key of Object.keys(flat)) {
+      const match = key.match(/^chapters_(\d+)_/);
+      if (match) chapterPrefixes.add(match[1]!);
+    }
+    const sortedChapters = [...chapterPrefixes].sort((a, b) => Number(a) - Number(b));
+
+    if (sortedChapters.length > 0) {
+      content.push(sectionHeading("Chapter Outline"));
+
+      for (const idx of sortedChapters) {
+        const prefix = `chapters_${idx}`;
+        const title = val(flat, `${prefix}_title`, `Chapter ${Number(idx) + 1}`);
+        const summary = val(flat, `${prefix}_chapter_summary`);
+
+        content.push(subHeading(`Chapter ${Number(idx) + 1}: ${title}`));
+
+        const cloKeys = Object.keys(flat).filter((k) => k.startsWith(`${prefix}_clos_addressed_`));
+        if (cloKeys.length > 0) {
+          const clos = cloKeys.map((k) => flat[k]!).join(", ");
+          content.push(richPara([run("CLOs Addressed: ", { bold: true, size: SIZE.small }), run(clos, { size: SIZE.small, color: COLOR.secondary })]));
+        }
+
+        const objKeys = Object.keys(flat).filter((k) => k.startsWith(`${prefix}_learning_objectives_`)).sort();
+        if (objKeys.length > 0) {
+          content.push(richPara([run("Learning Objectives:", { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
+          content.push(dataTable(
+            ["#", "Objective"],
+            objKeys.map((k, i) => [`LO${i + 1}`, flat[k]!]),
+            [8, 92],
+          ));
+        }
+
+        const topicKeys = Object.keys(flat).filter((k) => k.startsWith(`${prefix}_key_topics_`)).sort();
+        if (topicKeys.length > 0) {
+          content.push(emptyPara(40));
+          content.push(richPara([
+            run("Key Topics: ", { bold: true, size: SIZE.small }),
+            run(topicKeys.map((k) => flat[k]).join("  \u2022  "), { size: SIZE.small }),
+          ]));
+        }
+
+        if (summary) {
+          content.push(emptyPara(40));
+          content.push(richPara([run("Summary: ", { bold: true, size: SIZE.small })], { spacingAfter: 40 }));
+          content.push(para(summary, { size: SIZE.small }));
+        }
+
+        const refKeys = Object.keys(flat).filter((k) => k.startsWith(`${prefix}_recommended_references_`)).sort();
+        if (refKeys.length > 0) {
+          content.push(emptyPara(40));
+          content.push(richPara([run("Recommended References:", { bold: true, size: SIZE.small, color: COLOR.secondary })], { spacingAfter: 40 }));
+          for (const k of refKeys) {
+            content.push(para(`\u2022 ${flat[k]}`, { size: SIZE.caption, color: COLOR.muted }));
+          }
+        }
+
+        content.push(emptyPara(120));
+      }
     }
   }
 
@@ -1494,10 +1724,12 @@ function buildTextbookContent(data: Record<string, string>): Array<Paragraph | T
 // Fallback generic builder (for any unrecognized doc type)
 // ---------------------------------------------------------------------------
 
-function buildGenericContent(data: Record<string, string>): Array<Paragraph | Table> {
+function buildGenericContent(data: Record<string, unknown>): Array<Paragraph | Table> {
   const content: Array<Paragraph | Table> = [];
+  const flat = data as unknown as Record<string, string>;
   const groups = new Map<string, Array<[string, string]>>();
-  for (const [key, value] of Object.entries(data)) {
+  for (const [key, value] of Object.entries(flat)) {
+    if (typeof value !== "string") continue;
     const parts = key.split("_");
     let prefix = parts[0]!;
     if (parts.length > 1 && !/^\d+$/.test(parts[1]!)) prefix = `${parts[0]}_${parts[1]}`;
@@ -1508,10 +1740,10 @@ function buildGenericContent(data: Record<string, string>): Array<Paragraph | Ta
   for (const [prefix, entries] of groups) {
     const title = prefix.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     content.push(sectionHeading(title));
-    const arrayItems = extractArray(data, prefix);
+    const arrayItems = getSection(data, prefix);
     if (arrayItems.length > 2) {
       const headers = [...new Set(arrayItems.flatMap((item) => Object.keys(item)))].slice(0, 8);
-      content.push(dataTable(headers.map((h) => h.replace(/_/g, " ")), arrayItems.map((item) => headers.map((h) => (item[h] ?? "").slice(0, 150)))));
+      content.push(dataTable(headers.map((h) => h.replace(/_/g, " ")), arrayItems.map((item) => headers.map((h) => String(item[h] ?? "").slice(0, 150)))));
     } else {
       for (const [key, value] of entries) {
         const label = key.replace(`${prefix}_`, "").replace(/_/g, " ");
@@ -1560,7 +1792,7 @@ export interface BuildDocxOptions {
   programme?: string;
   docType: string;
   docTitle: string;
-  data: Record<string, string>;
+  data: Record<string, unknown>;
   triggers?: TriggerData[];
   crossDocResults?: CrossDocData[];
   scores?: ScoreData[];

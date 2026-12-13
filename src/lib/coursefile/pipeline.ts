@@ -351,6 +351,7 @@ export async function runPipeline(
 
         const botResult: BotResult = {
           docType,
+          sections: scoringResult.sections,
           assembled: scoringResult.assembled,
           score: scoringResult.validation.score,
           passed: scoringResult.validation.passed,
@@ -507,7 +508,7 @@ export async function runPipeline(
           programme: courseContext.course.programme || undefined,
           docType,
           docTitle: docTitles[docType] ?? label,
-          data: result.assembled as unknown as Record<string, string>,
+          data: result.sections ?? result.assembled,
           triggers: docType === "cqi" ? triggerResults : undefined,
         });
 

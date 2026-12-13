@@ -8,6 +8,9 @@ export interface HermesConfig {
 
 export interface BotResult {
   docType: DocType;
+  /** Structured JSON sections from the LLM (arrays, nested objects). */
+  sections?: Record<string, unknown>;
+  /** Flattened key-value pairs (legacy format). */
   assembled: Record<string, string>;
   score: number;
   passed: boolean;
