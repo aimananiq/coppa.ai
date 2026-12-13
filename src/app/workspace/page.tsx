@@ -67,7 +67,6 @@ export default async function DashboardPage() {
       .from("generation_events" as never)
       .select("id, course_code, course_name, status, avg_quality_score, started_at, drive_folder_url")
       .eq("institution_id" as never, membership.institutionId)
-      .in("status" as never, ["completed", "failed"])
       .order("started_at" as never, { ascending: false })
       .limit(6)
       .then(({ data, error }) => ({

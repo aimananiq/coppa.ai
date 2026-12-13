@@ -20,15 +20,15 @@ export default async function CoursefilesPage() {
   const supabase = await createClient();
 
   // Query generation_events (the table the pipeline actually writes to).
-  const { data: rawGenerations } = await (
+  const { data: rawGenerations, error: genError } = await (
     supabase
       .from("generation_events" as never)
       .select("id, course_code, course_name, status, avg_quality_score, started_at")
       .eq("institution_id" as never, membership.institutionId)
-      .in("status" as never, ["completed", "failed"])
       .order("started_at" as never, { ascending: false })
       .limit(50) as unknown as Promise<{ data: Array<{ id: string; course_code: string | null; course_name: string | null; status: string | null; avg_quality_score: number | null; started_at: string }> | null; error: unknown }>
   );
+  if (genError) console.error("[coursefiles] query error:", genError);
   const generations: Generation[] | null = rawGenerations?.map((r) => ({
     id: r.id,
     course_code: r.course_code,
