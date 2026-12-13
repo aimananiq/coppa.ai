@@ -18,6 +18,7 @@ import { UpgradeButton } from "./upgrade-button";
 import { AutoRenewToggle } from "./auto-renew-toggle";
 import { PaymentHistory } from "./payment-history";
 import { BuyPackButton } from "./buy-pack-button";
+import { RedeemVoucher } from "./redeem-voucher";
 
 export const metadata: Metadata = { title: "Subscription" };
 
@@ -284,6 +285,8 @@ export default async function SubscriptionPage() {
       )}
 
       <PaymentHistory payments={payments} invoices={invoices} />
+
+      <RedeemVoucher />
     </div>
   );
 }
