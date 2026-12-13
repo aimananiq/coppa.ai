@@ -360,6 +360,7 @@ export default async function AdminPage() {
             { href: "/workspace/admin/profiles", icon: "tune", title: "Doc Profiles", desc: "Generation config" },
             { href: "/workspace/admin/finance", icon: "payments", title: "Finance", desc: "Revenue, costs & credits" },
             { href: "/workspace/admin/whatsapp", icon: "chat", title: "WhatsApp", desc: "Contacts & conversations" },
+            { href: "/workspace/admin/vouchers", icon: "confirmation_number", title: "Vouchers", desc: "Manage voucher codes" },
           ].map((item) => (
             <Link
               key={item.href}
