@@ -115,6 +115,8 @@ export function GenerationStatus({ sseResponse, onComplete }: GenerationStatusPr
   const [completedSteps, setCompletedSteps] = useState<CompletedStep[]>([]);
   const [sseComplete, setSseComplete] = useState<SseCompleteData | null>(null);
   const [sseError, setSseError] = useState<string | null>(null);
+  /** When SSE drops mid-generation, fall back to polling instead of showing error */
+  const [sseFallback, setSseFallback] = useState(false);
   const stepsRef = useRef<HTMLDivElement>(null);
 
   // Stable ref for onComplete so we don't re-run the effect when it changes
@@ -191,8 +193,11 @@ export function GenerationStatus({ sseResponse, onComplete }: GenerationStatusPr
           }
         }
       } catch (err) {
-        if (!cancelled) {
-          setSseError(err instanceof Error ? err.message : "Stream read failed");
+        if (!cancelled && !sseComplete) {
+          // SSE stream dropped (timeout, network error) but generation continues server-side.
+          // Fall back to polling mode instead of showing an error.
+          console.warn("[GenerationStatus] SSE stream dropped, falling back to polling:", err);
+          setSseFallback(true);
         }
       }
     }
@@ -212,9 +217,9 @@ export function GenerationStatus({ sseResponse, onComplete }: GenerationStatusPr
     }
   }, [completedSteps]);
 
-  /* ----- Polling effect (existing, skipped when SSE is active) ----- */
+  /* ----- Polling effect (existing, skipped when SSE is active unless fallback) ----- */
   useEffect(() => {
-    if (sseResponse) return;
+    if (sseResponse && !sseFallback) return;
 
     let mounted = true;
     async function poll() {
@@ -230,12 +235,12 @@ export function GenerationStatus({ sseResponse, onComplete }: GenerationStatusPr
     const interval = setInterval(poll, data?.active ? 5000 : 30000);
     return () => { mounted = false; clearInterval(interval); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sseResponse, data?.active]);
+  }, [sseResponse, sseFallback, data?.active]);
 
   /* ========== SSE-mode rendering ========== */
 
-  if (sseResponse) {
-    // Error state
+  if (sseResponse && !sseFallback) {
+    // Real API error (not a network drop — those fall back to polling)
     if (sseError) {
       return (
         <div
