@@ -192,6 +192,9 @@ export async function runPipeline(
     input;
   const progress = onProgress ?? (() => Promise.resolve());
   const tierLimits = TIER_LIMITS[tenantConfig.tier];
+  // Service client for DB writes that happen after the response is sent —
+  // the user-scoped JWT may expire during the multi-minute pipeline.
+  const serviceClient = createServiceClient();
 
   // 1. Resolve API key and model
   const apiKey = resolveApiKey(tenantConfig);
@@ -209,7 +212,7 @@ export async function runPipeline(
     throw new Error(`Pipeline: tenantConfig.institutionId is falsy (${tenantConfig.institutionId}). Config keys: ${Object.keys(tenantConfig).join(",")}`);
   }
   log.info("pipeline: starting generation event", { institutionId: tenantConfig.institutionId, userId, channel });
-  const eventId = await startGenerationEvent(supabase, {
+  const eventId = await startGenerationEvent(serviceClient, {
     institutionId: tenantConfig.institutionId,
     userId,
     courseCode: courseContext.course.code,
@@ -225,7 +228,7 @@ export async function runPipeline(
 
   // Auto-create/update course record so JARVIS find_courses can discover it
   try {
-    const { data: existingCourse } = await supabase
+    const { data: existingCourse } = await serviceClient
       .from("courses")
       .select("id")
       .eq("institution_id", tenantConfig.institutionId)
@@ -233,14 +236,14 @@ export async function runPipeline(
       .maybeSingle();
 
     if (existingCourse) {
-      await supabase.from("courses").update({
+      await serviceClient.from("courses").update({
         name: courseContext.course.name,
         credits: courseContext.course.credits || null,
         updated_at: new Date().toISOString(),
       }).eq("id", existingCourse.id);
       log.info("pipeline: updated existing course record", { courseId: existingCourse.id, code: courseContext.course.code });
     } else {
-      const { data: newCourse } = await supabase.from("courses").insert({
+      const { data: newCourse } = await serviceClient.from("courses").insert({
         institution_id: tenantConfig.institutionId,
         code: courseContext.course.code,
         name: courseContext.course.name,
@@ -319,7 +322,7 @@ export async function runPipeline(
     const cqiTriggerContext = formatTriggersForPrompt(triggerResults);
 
     // 9. Update event status to "generating"
-    await updateGenerationEvent(supabase, eventId, { status: "generating" });
+    await updateGenerationEvent(serviceClient, eventId, { status: "generating" });
 
     // 10. Generate documents with scoring loop
     const results: BotResult[] = [];
@@ -537,9 +540,6 @@ export async function runPipeline(
     }
 
     // 11a. Store in Supabase Storage as fallback (users can download even without Drive)
-    // Use the service client for storage + document records — the user-scoped client's
-    // JWT may have expired during the multi-minute generation pipeline.
-    const serviceClient = createServiceClient();
     const storedPaths: Array<{ docType: DocType; storagePath: string; format: string }> = [];
     if (pdfBuffers.length > 0) {
       await progress("Storing documents in Supabase Storage...");
@@ -643,7 +643,7 @@ export async function runPipeline(
         : 0;
 
     // 13. Complete generation event
-    await updateGenerationEvent(supabase, eventId, {
+    await updateGenerationEvent(serviceClient, eventId, {
       status: "completed",
       documentsGenerated: results.length,
       avgQualityScore: avgScore,
@@ -686,7 +686,7 @@ export async function runPipeline(
     // Mark the event as failed
     const durationMs = Date.now() - startTime;
     try {
-      await updateGenerationEvent(supabase, eventId, {
+      await updateGenerationEvent(serviceClient, eventId, {
         status: "failed",
         durationMs,
         completedAt: new Date().toISOString(),
