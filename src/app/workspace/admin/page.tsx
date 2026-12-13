@@ -373,6 +373,8 @@ export default async function AdminPage() {
             { href: "/workspace/admin/health", icon: "monitor_heart", title: "System Health", desc: "Services & active jobs" },
             { href: "/workspace/admin/generations", icon: "history", title: "Generations", desc: "Full generation history" },
             { href: "/workspace/admin/profiles", icon: "tune", title: "Doc Profiles", desc: "Generation config" },
+            { href: "/workspace/admin/finance", icon: "payments", title: "Finance", desc: "Revenue, costs & credits" },
+            { href: "/workspace/admin/whatsapp", icon: "chat", title: "WhatsApp", desc: "Contacts & conversations" },
           ].map((item) => (
             <Link
               key={item.href}
