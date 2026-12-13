@@ -126,7 +126,12 @@ function resolveModel(): string {
 }
 
 function resolveApiUrl(): string {
-  return process.env.AI_API_URL ?? "https://router.ariaseta.com/api/v1";
+  if (process.env.AI_API_URL) return process.env.AI_API_URL;
+  // Auto-detect from API key prefix
+  const key = process.env.ANTHROPIC_API_KEY ?? "";
+  if (key.startsWith("sk-or-")) return "https://openrouter.ai/api/v1";
+  if (key.startsWith("sk-ant-")) return "https://api.anthropic.com/v1";
+  return "https://openrouter.ai/api/v1"; // default to OpenRouter
 }
 
 function createLlmCall(
