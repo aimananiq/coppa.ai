@@ -2,8 +2,8 @@ import "server-only";
 import { getCurrentUser, getActiveMembership, mfaPending } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantConfig, createTenantConfig } from "@/lib/tenant/config";
-import { getMonthlyGenerationCount } from "@/lib/tenant/events";
 import { TIER_LIMITS } from "@/lib/tenant/types";
+import { getCreditBalance, totalCredits } from "@/lib/credits/balance";
 import { runPipeline } from "@/lib/coursefile/pipeline";
 import { jsonError } from "@/lib/http/errors";
 
@@ -168,19 +168,15 @@ export async function POST(request: Request) {
     config = await createTenantConfig(supabase, membership.institutionId);
   }
 
-  // Tier limit check
-  // TODO: replace with credit check (Task 3+)
-  const limits = TIER_LIMITS[config.tier];
-  const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
-  if (creditCap > 0) {
-    const monthlyCount = await getMonthlyGenerationCount(supabase, membership.institutionId);
-    if (monthlyCount >= creditCap) {
-      return jsonError(
-        429,
-        "tier_limit_reached",
-        `Your ${config.tier} plan allows ${creditCap} generation(s) per month. You have used all ${monthlyCount} this month.`,
-      );
-    }
+  // Credit check
+  const balance = await getCreditBalance(supabase, membership.institutionId);
+  const remaining = totalCredits(balance);
+  if (remaining < 1) {
+    return jsonError(
+      429,
+      "no_credits",
+      "You have no credits remaining. Purchase more credits or upgrade your plan to continue generating.",
+    );
   }
 
   // Parse multipart form
