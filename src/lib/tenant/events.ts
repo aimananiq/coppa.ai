@@ -114,6 +114,7 @@ export async function getMonthlyGenerationCount(
     .from("generation_events")
     .select("id", { count: "exact", head: true })
     .eq("institution_id", institutionId)
+    .eq("status", "completed")
     .gte("started_at", startOfMonth.toISOString());
 
   if (error) {
