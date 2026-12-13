@@ -218,6 +218,7 @@ export default async function DashboardPage() {
           ) : (
             <div className="flex flex-wrap gap-3">
               {generations.map((g) => {
+                const isInProgress = g.status === "generating" || g.status === "extracting" || g.status === "queued";
                 // Prefer the score computed from actual documents (matches detail page).
                 // Fall back to the stored aggregate only when no documents exist yet.
                 const docAvg = docScoreMap.get(g.id);
@@ -225,7 +226,7 @@ export default async function DashboardPage() {
                 const storedScore = rawScore != null
                   ? (rawScore > 1 ? Math.round(rawScore) : Math.round(rawScore * 100))
                   : 0;
-                const score = docAvg ?? storedScore;
+                const score = isInProgress ? -1 : (docAvg ?? storedScore);
                 return (
                   <div key={g.id} className="basis-[400px] flex-1 min-w-[280px]">
                     <CoursefileCard

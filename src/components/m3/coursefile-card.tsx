@@ -30,8 +30,10 @@ export function CoursefileCard({
   updatedAt,
   className,
 }: CoursefileCardProps) {
+  const isGenerating = score < 0;
+  const displayScore = isGenerating ? 0 : score;
   const progressPct = totalDocs > 0 ? Math.round((docsAt90 / totalDocs) * 100) : 0;
-  const lowScore = score < 70;
+  const lowScore = !isGenerating && displayScore < 70;
 
   return (
     <Link
@@ -42,9 +44,11 @@ export function CoursefileCard({
         "hover:bg-[var(--md-sys-color-surface-container-high)]",
         "transition-colors duration-150",
         "hover-lift",
-        lowScore
-          ? "ring-1 ring-[var(--md-sys-color-error)]"
-          : "",
+        isGenerating
+          ? "ring-1 ring-[var(--md-sys-color-primary)]"
+          : lowScore
+            ? "ring-1 ring-[var(--md-sys-color-error)]"
+            : "",
         className,
       )}
     >
@@ -58,15 +62,29 @@ export function CoursefileCard({
             {name}
           </span>
         </div>
-        <ScoreRing score={score} size={72} className="shrink-0" />
+        {isGenerating ? (
+          <div className="size-[72px] shrink-0 flex items-center justify-center">
+            <Icon name="progress_activity" size={40} className="text-[var(--md-sys-color-primary)] animate-spin" />
+          </div>
+        ) : (
+          <ScoreRing score={displayScore} size={72} className="shrink-0" />
+        )}
       </div>
 
       {/* Score band */}
       <div className="flex flex-col gap-1">
         <span className="text-[11px] leading-[16px] font-medium tracking-[0.5px] uppercase text-[var(--md-sys-color-on-surface-variant)]">
-          MQA compliance
+          {isGenerating ? "Status" : "MQA compliance"}
         </span>
-        <ScoreBand score={score} />
+        {isGenerating ? (
+          <div className="rounded-[8px] bg-[var(--md-sys-color-primary-container)] px-3 py-1">
+            <span className="text-[13px] leading-[18px] font-medium text-[var(--md-sys-color-on-primary-container)]">
+              Generating…
+            </span>
+          </div>
+        ) : (
+          <ScoreBand score={displayScore} />
+        )}
       </div>
 
       {/* Progress bar — hidden when no document data yet */}
