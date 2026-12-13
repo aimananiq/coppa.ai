@@ -16,6 +16,7 @@ export function OnboardingForm({ labels: l }: { labels: { name: string; slug: st
   const hydrated = useHydrated();
   const [slug, setSlug] = useState("");
   const [touched, setTouched] = useState(false);
+  const [showVoucher, setShowVoucher] = useState(false);
   return (
     <form action={action} className="grid gap-4">
       <div className="grid gap-2">
@@ -44,6 +45,28 @@ export function OnboardingForm({ labels: l }: { labels: { name: string; slug: st
           }}
         />
         <p className="text-xs text-muted-foreground">{l.slugHint}</p>
+      </div>
+      <div className="grid gap-2">
+        {!showVoucher ? (
+          <button
+            type="button"
+            onClick={() => setShowVoucher(true)}
+            className="text-sm text-primary hover:underline text-left"
+          >
+            Have a voucher code?
+          </button>
+        ) : (
+          <>
+            <Label htmlFor="voucher">Voucher code (optional)</Label>
+            <Input
+              id="voucher"
+              name="voucher"
+              placeholder="e.g. DEMO2026"
+              maxLength={30}
+              style={{ textTransform: "uppercase" }}
+            />
+          </>
+        )}
       </div>
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
