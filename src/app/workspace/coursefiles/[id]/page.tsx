@@ -207,13 +207,6 @@ export default async function CoursefileDetailPage({
                   <dd className="tabular-nums">{event.total_tokens.toLocaleString()}</dd>
                 </div>
               )}
-              {event?.cost_myr != null && (
-                <div className="flex items-center gap-1">
-                  <Icon name="payments" size={18} aria-hidden="true" />
-                  <dt className="sr-only">Cost</dt>
-                  <dd className="tabular-nums">MYR {event.cost_myr.toFixed(4)}</dd>
-                </div>
-              )}
               {event?.duration_ms != null && (
                 <div className="flex items-center gap-1">
                   <Icon name="timer" size={18} aria-hidden="true" />
