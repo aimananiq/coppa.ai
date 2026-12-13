@@ -89,7 +89,7 @@ export default async function WorkspaceLayout({ children }: LayoutProps<"/worksp
   }
 
   return (
-    <AppShell user={navUser} recent={recent}>
+    <AppShell user={navUser} recent={recent} isAdmin={active.role === "owner" || active.role === "admin"}>
       {children}
     </AppShell>
   );
