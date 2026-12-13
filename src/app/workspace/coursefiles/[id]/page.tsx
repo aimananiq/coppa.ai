@@ -284,7 +284,7 @@ export default async function CoursefileDetailPage({
             return (
               <div
                 key={doc.id}
-                className="basis-[400px] flex-1 min-w-[280px] flex flex-col gap-4 rounded-[12px] bg-[var(--md-sys-color-surface-container)] p-4 border-l-4"
+                className="basis-[400px] flex-1 min-w-[280px] flex flex-col gap-4 rounded-[12px] bg-[var(--md-sys-color-surface-container)] p-4 border-l-4 hover-lift"
                 style={{ borderLeftColor: accent }}
               >
                 {/* Top row */}

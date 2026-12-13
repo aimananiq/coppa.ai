@@ -104,7 +104,7 @@ export default async function ProgrammesPage() {
               </thead>
               <tbody className="divide-y divide-[var(--md-sys-color-outline-variant)]">
                 {courses.map((c) => (
-                  <tr key={c.id} className="hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors">
+                  <tr key={c.id} className="hover-row transition-colors">
                     <td className="px-4 py-3">
                       <a
                         href={`/workspace/courses/${c.id}`}

@@ -33,7 +33,7 @@ export function ListRow({
     baseClasses,
     selected
       ? "bg-[var(--md-sys-color-secondary-container)]"
-      : "hover:bg-[var(--md-sys-color-surface-container-high)]",
+      : "hover-surface",
     className,
   );
 

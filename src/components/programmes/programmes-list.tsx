@@ -59,7 +59,7 @@ export function ProgrammesList({ programmes }: ProgrammesListProps) {
           >
             <button
               type="button"
-              className="flex items-center gap-4 w-full px-4 py-4 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors text-left"
+              className="flex items-center gap-4 w-full px-4 py-4 hover-surface transition-colors text-left"
               onClick={() => toggleExpand(p.id)}
               aria-expanded={isExpanded}
             >
