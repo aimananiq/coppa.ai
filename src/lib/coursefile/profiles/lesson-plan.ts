@@ -13,6 +13,15 @@ export const lessonPlanProfile: StandardProfile = {
       minFields: ["courseCode", "courseTitle", "credits", "prerequisite"],
       prompt:
         "Extract course code, title, credits, and prerequisite into a key-value table.",
+      outputColumns: [
+        { key: "field", label: "Field" },
+        { key: "value", label: "Value" },
+      ],
+      outputExample: [
+        { field: "Course Code", value: "MBA1113" },
+        { field: "Course Title", value: "Organisational Behaviour" },
+        { field: "Credits", value: "3" },
+      ],
     },
     {
       id: "synopsis",
@@ -21,6 +30,8 @@ export const lessonPlanProfile: StandardProfile = {
       minFields: ["synopsis"],
       prompt:
         "Write the course synopsis describing what the course covers, its purpose, and relevance to the programme.",
+      outputKey: "synopsis",
+      outputExample: "This course provides a comprehensive examination of human behaviour within organisational settings...",
     },
     {
       id: "clo_mapping",
@@ -30,6 +41,16 @@ export const lessonPlanProfile: StandardProfile = {
       minFields: ["clo1_id", "clo1_statement", "clo1_plo"],
       prompt:
         "List all CLOs with full outcome statements, mapped PLO, teaching methods, and assessment methods used to measure each CLO.",
+      outputColumns: [
+        { key: "id", label: "CLO" },
+        { key: "statement", label: "Outcome Statement" },
+        { key: "plo", label: "PLO" },
+        { key: "teaching", label: "Teaching Methods" },
+        { key: "assessment", label: "Assessment Methods" },
+      ],
+      outputExample: [
+        { id: "CLO1", statement: "Apply organisational behaviour theories to workplace challenges", plo: "PLO1", teaching: "Lecture, Case discussion", assessment: "Assignment" },
+      ],
     },
     {
       id: "weekly_plan",
@@ -39,6 +60,18 @@ export const lessonPlanProfile: StandardProfile = {
       minFields: ["week1_topic", "week14_topic"],
       prompt:
         "Create a 14-week plan. For each week provide: topic, CLO covered, a SPECIFIC named teaching activity, student preparation task, and assessment milestone.\n\nThe activity name MUST be unique and descriptive — NEVER write 'Lecture', 'Tutorial', 'Class activity', or 'Group discussion' alone. Each activity entry must follow this format: '[Descriptive Name]: [Pedagogical method]. Students [specific action] using [specific resource/framework]. Expected deliverable: [concrete output].'\n\nExamples of acceptable activities:\n- 'Financial Statement Autopsy (Week 3): Case-based analysis. Students receive anonymised annual reports and diagnose financial health using five ratio categories. Expected deliverable: one-page diagnostic report.'\n- 'Time Value Calculator Lab (Week 6): Problem-based learning. Students solve three escalating TVM scenarios using spreadsheet models built from scratch. Expected deliverable: annotated spreadsheet with formula explanations.'\n- 'Capital Budget War Room (Week 7): Simulation. Teams compete to allocate a fixed budget across four projects using NPV and IRR calculations. Expected deliverable: investment brief defending the chosen portfolio.'\n\nPedagogical methods to use (match Bloom level): C1-C2 → structured exercises, guided reading, Socratic questioning; C3-C4 → case-based analysis, problem-based learning, flipped classroom; C5-C6 / A3+ → simulation, design sprint, structured debate, peer teaching.\n\nUse the academic references provided to ground activity design in published frameworks. Each activity must explicitly state the CLO it addresses.",
+      outputColumns: [
+        { key: "week", label: "Week" },
+        { key: "topic", label: "Topic" },
+        { key: "subtopics", label: "Subtopics" },
+        { key: "clo", label: "CLO" },
+        { key: "teaching_activity", label: "Teaching & Learning Activity" },
+        { key: "student_preparation", label: "Student Preparation" },
+        { key: "assessment_milestone", label: "Assessment Milestone" },
+      ],
+      outputExample: [
+        { week: 1, topic: "Introduction to OB", subtopics: "History, scope, relevance", clo: "CLO1", teaching_activity: "Interactive lecture and guided discussion", student_preparation: "Read Chapter 1", assessment_milestone: "Assessment briefing" },
+      ],
     },
     {
       id: "assessment_summary",
@@ -48,6 +81,17 @@ export const lessonPlanProfile: StandardProfile = {
       minFields: ["assess1_name", "assess1_weight"],
       prompt:
         "List 4-5 assessments with weights (summing to 100%), timing (week number or exam period), CLOs measured, and delivery mode (individual/group/online/invigilated).",
+      outputColumns: [
+        { key: "name", label: "Assessment" },
+        { key: "weight", label: "Weight (%)" },
+        { key: "timing", label: "Timing" },
+        { key: "clos", label: "CLOs Measured" },
+        { key: "mode", label: "Mode" },
+      ],
+      outputExample: [
+        { name: "Assignment", weight: 20, timing: "Week 5", clos: "CLO1, CLO2", mode: "Individual" },
+        { name: "Final Exam", weight: 40, timing: "Week 15", clos: "CLO1, CLO2, CLO3, CLO4", mode: "Invigilated" },
+      ],
     },
     {
       id: "assessment_briefs",
@@ -57,6 +101,29 @@ export const lessonPlanProfile: StandardProfile = {
       minFields: ["brief1_assessment", "brief1_purpose"],
       prompt:
         "Write complete briefs for each assessment listed in the assessment summary (4-5 briefs). Each brief must contain:\n\n1. PURPOSE (2-3 sentences): Connect the assessment explicitly to the CLOs it measures and explain the authentic learning context.\n2. SUBMISSION REQUIREMENTS: word count or page limit, file format, referencing style (APA 7th / Harvard / IEEE as appropriate), submission platform.\n3. REQUIRED EVIDENCE: describe what the student MUST demonstrate — specific skills, analyses, arguments, or artefacts.\n4. ANALYTIC RUBRIC with 4-6 criteria. For each criterion, write 4 performance level descriptors (Excellent / Good / Satisfactory / Weak). Rules for descriptors:\n   - Each descriptor MUST be a full sentence describing OBSERVABLE student performance differences.\n   - Descriptors must escalate meaningfully: quantity, quality, independence, and sophistication must all differ across levels.\n   - NEVER use one-word labels (e.g., 'Excellent application') or copy the same sentence across levels.\n   - NEVER copy the same descriptor text across different criteria.\n\nExample for criterion 'Theory Application':\n  Excellent: 'Selects and integrates three or more relevant frameworks accurately, building a coherent argument with explicit, well-evidenced connections to course concepts and current literature.'\n  Good: 'Applies at least two relevant frameworks accurately; connections between frameworks and argument are present but occasionally underdeveloped.'\n  Satisfactory: 'Identifies an appropriate framework but application is surface-level, inconsistent, or relies on description rather than analysis.'\n  Weak: 'Applies frameworks inaccurately, selects an inappropriate framework, or offers only unsupported assertions without theoretical grounding.'\n\nEvery assessment in the summary must have a corresponding complete brief.",
+      outputColumns: [
+        { key: "name", label: "Assessment" },
+        { key: "weight", label: "Weight (%)" },
+        { key: "week", label: "Submission Week" },
+        { key: "clos", label: "CLOs" },
+        { key: "type", label: "Type" },
+        { key: "purpose", label: "Purpose & Task" },
+        { key: "submission_requirements", label: "Submission Requirements" },
+        { key: "rubric", label: "Rubric Criteria" },
+      ],
+      outputExample: [{
+        name: "Assignment",
+        weight: 20,
+        week: 5,
+        clos: "CLO1, CLO2",
+        type: "Individual analytical report",
+        purpose: "Students analyse a real organisational issue using OB theories.",
+        submission_requirements: "2000-word report, APA format, Turnitin submission",
+        rubric: [
+          { criterion: "Problem identification", weight: 15, excellent: "Complex issue precisely defined and contextualised", good: "Clear issue and relevant context", satisfactory: "Issue identified with limited depth", weak: "Unclear or inaccurate problem" },
+          { criterion: "Theory application", weight: 25, excellent: "Critical integration of multiple relevant theories", good: "Accurate application of appropriate theories", satisfactory: "Basic application with limited integration", weak: "Minimal or incorrect theory use" },
+        ],
+      }],
     },
   ],
   dataDependencies: {

@@ -12,6 +12,8 @@ export const jsuProfile: StandardProfile = {
       minFields: ["totalMarks", "cloCount", "mappedItems", "weeksReviewed"],
       prompt:
         "Write an executive summary with specific metrics: total course marks, CLO count, number of mapped assessment items, weeks reviewed, CLO mark distribution, and 3-5 specific key findings. Include the per-CLO mark allocation showing which CLO has strongest and weakest emphasis.",
+      outputKey: "executive_summary",
+      outputExample: "This JSU analysis examines the assessment alignment for MBA1113 Organisational Behaviour. The course carries 100 total marks distributed across 4 assessment components measuring 4 CLOs...",
     },
     {
       id: "clo_plo_mapping",
@@ -20,6 +22,16 @@ export const jsuProfile: StandardProfile = {
       columns: ["CLO", "Outcome Statement", "Bloom/MQF", "PLO", "Lesson-Plan Coverage"],
       prompt:
         "List CLOs with Bloom taxonomy code and MQF domain, mapped PLO, and specific lesson-plan week coverage. Include an interpretation paragraph explaining the mapping progression.",
+      outputColumns: [
+        { key: "clo", label: "CLO" },
+        { key: "statement", label: "Outcome Statement" },
+        { key: "bloomMqf", label: "Bloom/MQF" },
+        { key: "plo", label: "PLO" },
+        { key: "coverage", label: "Lesson-Plan Coverage" },
+      ],
+      outputExample: [
+        { clo: "CLO1", statement: "Apply organisational behaviour theories", bloomMqf: "C3/MQF6", plo: "PLO1", coverage: "Weeks 1-4, 7-8" },
+      ],
     },
     {
       id: "assessment_framework",
@@ -28,6 +40,17 @@ export const jsuProfile: StandardProfile = {
       columns: ["Code", "Component", "Course Weight", "Raw Basis", "Items", "Allocation"],
       prompt:
         "List each assessment component with its code (A1, A2, etc.), name, weight, raw mark basis, number of items, and mark allocation per item (stated or formulated).",
+      outputColumns: [
+        { key: "code", label: "Code" },
+        { key: "component", label: "Component" },
+        { key: "weight", label: "Course Weight (%)" },
+        { key: "rawBasis", label: "Raw Basis" },
+        { key: "items", label: "Items" },
+        { key: "allocation", label: "Allocation" },
+      ],
+      outputExample: [
+        { code: "A1", component: "Assignment", weight: 20, rawBasis: 50, items: 5, allocation: "5 criteria × 10 marks" },
+      ],
     },
     {
       id: "weighted_mark_matrix",
@@ -36,6 +59,17 @@ export const jsuProfile: StandardProfile = {
       columns: ["Assessment", "CLO1 Marks", "CLO2 Marks", "CLO3 Marks", "CLO4 Marks", "Total"],
       prompt:
         "Create a numerical weighted-mark matrix. Each cell shows the EXACT marks from that assessment component that are allocated to that CLO.\n\nCalculation method: for each assessment component (A1, A2, …), use the item-level mapping to determine how many raw marks are assigned to each CLO, then scale by that component's course weight to yield weighted marks.\n\nExample: A1 carries 30% of the course (raw basis 50 marks). Items 1-3 worth 4 marks each map to CLO1 (12 raw marks); items 4-5 worth 4 marks each map to CLO2 (8 raw marks). After scaling, A1 contributes 30×12/50 = 7.2 weighted marks to CLO1 and 30×8/50 = 4.8 weighted marks to CLO2.\n\nAll cells must contain numbers. ROW totals must match the component's course weight (tolerance ±0.1). COLUMN totals show the total weighted emphasis on each CLO across all assessments; include the per-CLO percentage share. If the Table 4 does not specify item marks, formulate reasonable allocations from the total marks and CLO mapping — standard JSU practice.",
+      outputColumns: [
+        { key: "assessment", label: "Assessment" },
+        { key: "clo1", label: "CLO1" },
+        { key: "clo2", label: "CLO2" },
+        { key: "clo3", label: "CLO3" },
+        { key: "clo4", label: "CLO4" },
+        { key: "total", label: "Total" },
+      ],
+      outputExample: [
+        { assessment: "A1 Assignment", clo1: 7.2, clo2: 4.8, clo3: 4.0, clo4: 4.0, total: 20 },
+      ],
     },
     {
       id: "coverage_analysis",
@@ -43,6 +77,8 @@ export const jsuProfile: StandardProfile = {
       type: "prose",
       prompt:
         "Analyse CLO coverage: per-CLO raw marks mapped, weighted marks, percentage share, and interpretation (Strong/Adequate/Light emphasis). Include a CQI implication paragraph recommending mark redistribution if any CLO is below the equal-share reference line.",
+      outputKey: "coverage_analysis",
+      outputExample: "CLO1 carries the highest weighted emphasis at 32.5% of total course marks, exceeding the equal-share reference line of 25%...",
     },
     {
       id: "item_level_mapping",
@@ -51,6 +87,18 @@ export const jsuProfile: StandardProfile = {
       columns: ["Item", "Question/Criterion", "Topic", "Primary CLO", "PLO", "Raw Marks", "Weighted Marks"],
       prompt:
         "Map EVERY individual assessment item to its CLO. This must be item-level — a single row per question or criterion — NEVER a single row per assessment component.\n\nItem code format:\n- Assignments / coursework: A1-C1, A1-C2 … (C = rubric criterion)\n- Exams / tests: A3-Q1, A3-Q2 … (Q = question)\n- Quizzes: A2-Q1, A2-Q2 …\n\nFor each item provide:\n- Item code (e.g., A1-C1)\n- Description: a noun phrase naming the criterion or question (e.g., 'Problem identification and scoping', 'Compare leadership styles using contingency theory')\n- Topic coverage: the week topic or subtopic this item addresses\n- Primary CLO (e.g., CLO2)\n- PLO (e.g., PLO3)\n- Raw marks: the marks for this item on its native scale\n- Weighted marks: raw marks scaled to the component's course weight\n\nIf the Table 4 / assessment brief does NOT list individual items, FORMULATE them from the assessment description and CLO mapping — this is standard JSU practice. When formulating, distribute marks proportionally across CLOs covered. Mark formulated items with an asterisk (*) in the Item column.\n\nRow count must match or exceed the number of rubric criteria plus exam questions declared in the assessment framework section.",
+      outputColumns: [
+        { key: "item", label: "Item" },
+        { key: "description", label: "Question/Criterion" },
+        { key: "topic", label: "Topic" },
+        { key: "clo", label: "Primary CLO" },
+        { key: "plo", label: "PLO" },
+        { key: "rawMarks", label: "Raw Marks" },
+        { key: "weightedMarks", label: "Weighted Marks" },
+      ],
+      outputExample: [
+        { item: "A1-C1", description: "Problem identification and scoping", topic: "Week 3: Personality", clo: "CLO1", plo: "PLO1", rawMarks: 10, weightedMarks: 4.0 },
+      ],
     },
     {
       id: "conclusion",
@@ -59,6 +107,8 @@ export const jsuProfile: StandardProfile = {
       minFields: ["conclusionText", "sourceDocuments"],
       prompt:
         "Summarise specific findings and recommendations. List source documents. Include a formal judgement on assessment suitability.",
+      outputKey: "conclusion",
+      outputExample: "The assessment structure for MBA1113 demonstrates adequate CLO coverage with all 4 CLOs measured by multiple components...",
     },
   ],
   dataDependencies: {
