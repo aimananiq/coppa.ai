@@ -145,12 +145,12 @@
     transform: translateY(0);
   }
 
-  /* Surface elevation: background shifts to container-high (nav items, list rows, table rows) */
+  /* Surface elevation: 12% on-surface overlay (nav items, list rows, table rows) */
   .hover-surface {
     @apply transition-colors duration-150;
   }
   .hover-surface:hover {
-    background-color: var(--md-sys-color-surface-container-high);
+    background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
   }
 
   /* 8% overlay: M3 state layer (icon buttons, chips, compact items) */
