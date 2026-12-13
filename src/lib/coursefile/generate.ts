@@ -1,5 +1,6 @@
 import type {
   StandardProfile,
+  SectionSpec,
   CourseContext,
   AcademicReference,
   GenerationResult,
@@ -115,6 +116,27 @@ function formatRefsForPrompt(refs: AcademicReference[]): string {
   return lines.join("\n");
 }
 
+/** Build section prompt with explicit output schema and example. */
+function buildSectionPromptWithSchema(section: SectionSpec): string {
+  const parts: string[] = [`Section "${section.id}" (${section.type}): ${section.prompt}`];
+
+  if ((section.type === "table" || section.type === "matrix") && section.outputColumns && section.outputColumns.length > 0) {
+    const keys = section.outputColumns.map((c) => `"${c.key}"`).join(", ");
+    parts.push(`\nOutput as JSON key "${section.id}" containing an array of objects with these exact keys: [${keys}]`);
+  } else if (section.type === "prose") {
+    const key = section.outputKey ?? section.id;
+    parts.push(`\nOutput as JSON key "${key}" containing a string with the full text.`);
+  } else if (section.type === "list") {
+    parts.push(`\nOutput as JSON key "${section.id}" containing an array of strings.`);
+  }
+
+  if (section.outputExample) {
+    parts.push(`\nExample output:\n${JSON.stringify({ [section.id]: section.outputExample }, null, 2)}`);
+  }
+
+  return parts.join("");
+}
+
 /** Converts accumulated sections object to a flat Record<string, string>. */
 function flattenSections(sections: Record<string, unknown>): Record<string, string> {
   const flat: Record<string, string> = {};
@@ -149,7 +171,10 @@ function flattenSections(sections: Record<string, unknown>): Record<string, stri
 // ---------------------------------------------------------------------------
 
 const GENERATION_SYSTEM =
-  "You are an academic document generator producing MQA-quality coursefile documents. Generate ONLY valid JSON. Every field must contain real data.";
+  "You are an academic document generator producing MQA-quality coursefile documents for Malaysian higher education institutions. " +
+  "Generate ONLY valid JSON. Use the EXACT key names specified in the section instructions — do not rename, abbreviate, or restructure them. " +
+  "Every table section must contain ALL rows with real data — never return empty arrays or placeholder rows. " +
+  "Every prose section must contain substantive paragraphs — never return empty strings.";
 
 const ASSEMBLY_SYSTEM =
   "Fix contradictions between sections. Return corrected JSON only.";
@@ -181,7 +206,7 @@ export async function generateDocument(
     // Build section prompts for this pass
     const passeSections = profile.sections.filter((s) => pass.sections.includes(s.id));
     const sectionPrompts = passeSections
-      .map((s) => `Section "${s.id}" (${s.type}): ${s.prompt}`)
+      .map((s) => buildSectionPromptWithSchema(s))
       .join("\n\n");
 
     const userParts: string[] = [
