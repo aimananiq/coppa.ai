@@ -31,7 +31,12 @@ export async function GET(request: Request) {
   // Clear the nonce cookie regardless of outcome
   jar.delete("google_oauth_state");
 
-  if (!storedNonce || storedNonce !== nonce) {
+  if (!storedNonce) {
+    console.error("Google Drive callback: CSRF cookie missing (google_oauth_state not found in request)");
+    redirect("/workspace/settings/drive?error=csrf_cookie_missing");
+  }
+  if (storedNonce !== nonce) {
+    console.error("Google Drive callback: CSRF nonce mismatch", { storedNonce: storedNonce.slice(0, 8), expectedNonce: nonce.slice(0, 8) });
     redirect("/workspace/settings/drive?error=csrf_mismatch");
   }
 
@@ -60,8 +65,10 @@ export async function GET(request: Request) {
       googleDriveFolderId: folder.id,
       googleDriveConnected: true,
     });
-  } catch {
-    redirect("/workspace/settings/drive?error=connection_failed");
+  } catch (err) {
+    console.error("Google Drive callback failed:", err instanceof Error ? err.message : err);
+    const msg = err instanceof Error ? encodeURIComponent(err.message) : "connection_failed";
+    redirect(`/workspace/settings/drive?error=${msg}`);
   }
 
   redirect("/workspace/settings/drive?success=1");
