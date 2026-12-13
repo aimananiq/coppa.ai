@@ -357,6 +357,37 @@ export default async function AdminPage() {
           ))}
         </div>
       </section>
+
+      {/* Quick Nav */}
+      <section aria-labelledby="admin-tools-heading">
+        <h2
+          id="admin-tools-heading"
+          className="mb-4 text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]"
+        >
+          Admin Tools
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { href: "/workspace/admin/tenants", icon: "apartment", title: "Tenants", desc: "Manage institutions" },
+            { href: "/workspace/admin/users", icon: "group", title: "Users", desc: "All registered users" },
+            { href: "/workspace/admin/health", icon: "monitor_heart", title: "System Health", desc: "Services & active jobs" },
+            { href: "/workspace/admin/generations", icon: "history", title: "Generations", desc: "Full generation history" },
+            { href: "/workspace/admin/profiles", icon: "tune", title: "Doc Profiles", desc: "Generation config" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="rounded-[16px] border border-[var(--md-sys-color-outline-variant)] p-4 hover:bg-[var(--md-sys-color-surface-variant)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <div className="flex items-center gap-3 mb-2">
+                <Icon name={item.icon} size={24} className="text-[var(--md-sys-color-primary)]" aria-hidden />
+                <p className="text-[16px] font-medium text-[var(--md-sys-color-on-surface)]">{item.title}</p>
+              </div>
+              <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">{item.desc}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
