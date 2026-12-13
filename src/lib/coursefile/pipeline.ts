@@ -300,6 +300,13 @@ export async function runPipeline(
 
     // 8. Run programmatic CQI triggers (before generation so results feed into CQI doc)
     await progress("Running MQA compliance triggers...");
+    log.info("pipeline: trigger input data", {
+      assessmentCount: courseContext.assessments.length,
+      topicCount: courseContext.topics.length,
+      credits: courseContext.course.credits,
+      cloCount: courseContext.clos.length,
+      assessmentWeights: courseContext.assessments.map((a) => `${a.name}:${a.weight}%`),
+    });
     const triggerResults = runProgrammaticTriggers(courseContext, refs);
     const triggerFlags = triggerResults.filter((t) => t.status === "flag");
     if (triggerFlags.length > 0) {
