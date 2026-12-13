@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { createTenantConfig, getTenantConfig } from "@/lib/tenant/config";
@@ -14,25 +13,12 @@ import { DriveDisconnect } from "@/components/app/drive-disconnect";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Google Drive settings" };
 
-async function getOAuthUrl(institutionId: string): Promise<string | null> {
-  try {
-    const { getAuthUrl, generateOAuthNonce, encodeOAuthState } = await import("@/lib/google/oauth");
-    const nonce = generateOAuthNonce();
-    const state = encodeOAuthState(institutionId, nonce);
-    // Store nonce in an httpOnly cookie for CSRF verification in the callback.
-    const jar = await cookies();
-    jar.set("google_oauth_state", nonce, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 600, // 10 minutes
-      path: "/api/google/callback",
-    });
-    return getAuthUrl(state);
-  } catch (err) {
-    console.error("Drive OAuth URL failed:", err instanceof Error ? err.message : err);
-    return null;
-  }
+function isGoogleOAuthConfigured(): boolean {
+  return Boolean(
+    process.env.GOOGLE_CLIENT_ID &&
+    process.env.GOOGLE_CLIENT_SECRET &&
+    process.env.GOOGLE_REDIRECT_URI,
+  );
 }
 
 export default async function DriveSettingsPage({
@@ -49,7 +35,7 @@ export default async function DriveSettingsPage({
     config = await createTenantConfig(supabase, membership.institutionId);
   }
 
-  const authUrl = await getOAuthUrl(membership.institutionId);
+  const oauthConfigured = isGoogleOAuthConfigured();
   const isConnected = config.googleDriveConnected;
 
   return (
@@ -120,21 +106,21 @@ export default async function DriveSettingsPage({
           </>
         )}
 
-        {!isConnected && authUrl && (
+        {!isConnected && oauthConfigured && (
           <div className="grid gap-2">
             <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
               Authorise coursefile.ai to create and write files in your Google Drive. A
               &ldquo;Coursefile.ai&rdquo; folder will be created automatically.
             </p>
             <div>
-              <Button variant="filled" href={authUrl}>
+              <Button variant="filled" href="/api/google/connect">
                 Connect Google Drive
               </Button>
             </div>
           </div>
         )}
 
-        {!isConnected && !authUrl && (
+        {!isConnected && !oauthConfigured && (
           <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
             Google OAuth is not configured on this server. Set{" "}
             <code className="text-[12px]">GOOGLE_CLIENT_ID</code>,{" "}
