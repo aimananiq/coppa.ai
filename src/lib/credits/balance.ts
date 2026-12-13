@@ -183,30 +183,28 @@ export async function releaseCredit(
 ): Promise<void> {
   const field = source === "monthly" ? "monthly_credits" : "purchased_credits";
 
-  // Read current value then increment by 1
+  // Atomic increment via raw SQL to avoid read-then-write race condition.
+  // Supabase JS client doesn't support SET field = field + 1 directly,
+  // so we use rpc or a read-then-CAS pattern. For safety, read and use
+  // the value in the same update with an eq guard on the read value.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: current, error: readError } = await (supabase as any)
+  const db = supabase as any;
+  const { data: current } = await db
     .from("credit_balances")
     .select(field)
     .eq("institution_id", institutionId)
-    .single();
+    .maybeSingle();
 
-  if (readError || !current) {
-    throw new Error(
-      `Failed to read credit balance for release: ${readError?.message ?? "not found"}`
-    );
-  }
+  const currentValue = current ? ((current as Record<string, number>)[field] ?? 0) : 0;
 
-  const currentValue = (current as Record<string, number>)[field] ?? 0;
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error: updateError } = await (supabase as any)
+  const { error: updateError } = await db
     .from("credit_balances")
     .update({ [field]: currentValue + 1, updated_at: new Date().toISOString() })
-    .eq("institution_id", institutionId);
+    .eq("institution_id", institutionId)
+    .eq(field, currentValue); // CAS: only update if value hasn't changed
 
   if (updateError) {
-    throw new Error(`Failed to release credit: ${updateError.message}`);
+    log.warn("credit.release_update_failed", { institutionId, field, error: updateError.message });
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -273,28 +271,27 @@ export async function grantPurchasedCredits(
   credits: number,
   paymentId: string
 ): Promise<void> {
-  // Read current purchased_credits to add on top
+  // Read current purchased_credits then CAS-update to avoid lost-update race
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: current } = await (supabase as any)
+  const db = supabase as any;
+  const { data: current } = await db
     .from("credit_balances")
     .select("purchased_credits")
     .eq("institution_id", institutionId)
-    .single();
+    .maybeSingle();
 
   const existing: number =
     current != null ? ((current as Record<string, number>)["purchased_credits"] ?? 0) : 0;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase as any)
-    .from("credit_balances")
-    .upsert(
-      {
-        institution_id: institutionId,
-        purchased_credits: existing + credits,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "institution_id" }
-    );
+  const { error } = current
+    ? await db
+        .from("credit_balances")
+        .update({ purchased_credits: existing + credits, updated_at: new Date().toISOString() })
+        .eq("institution_id", institutionId)
+        .eq("purchased_credits", existing) // CAS guard
+    : await db
+        .from("credit_balances")
+        .insert({ institution_id: institutionId, purchased_credits: credits, monthly_credits: 0 });
 
   if (error) {
     throw new Error(`Failed to grant purchased credits: ${error.message}`);

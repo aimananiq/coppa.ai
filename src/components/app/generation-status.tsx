@@ -227,12 +227,10 @@ export function GenerationStatus({ sseResponse, onComplete }: GenerationStatusPr
     }
     poll();
     // Poll every 5s while active, every 30s otherwise
-    const interval = setInterval(() => {
-      poll();
-      setTick((t) => t + 1);
-    }, data?.active ? 5000 : 30000);
+    const interval = setInterval(poll, data?.active ? 5000 : 30000);
     return () => { mounted = false; clearInterval(interval); };
-  }, [sseResponse, data?.active, tick]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sseResponse, data?.active]);
 
   /* ========== SSE-mode rendering ========== */
 
