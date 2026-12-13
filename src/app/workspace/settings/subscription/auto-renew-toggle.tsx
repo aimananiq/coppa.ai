@@ -54,7 +54,7 @@ export function AutoRenewToggle({ enabled, activeUntil }: AutoRenewToggleProps) 
 
   return (
     <div
-      className="rounded-[12px] border border-[var(--md-sys-color-outline-variant)] p-5 grid gap-3"
+      className="rounded-[12px] border border-[var(--md-sys-color-outline-variant)] p-5 grid gap-3 hover-lift"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-0.5">

@@ -112,8 +112,8 @@ export function PaymentHistory({ payments, invoices }: PaymentHistoryProps) {
                   key={payment.id}
                   className={
                     idx < payments.length - 1
-                      ? "border-b border-[var(--md-sys-color-outline-variant)]"
-                      : undefined
+                      ? "hover-row border-b border-[var(--md-sys-color-outline-variant)]"
+                      : "hover-row"
                   }
                 >
                   <td className="px-4 py-3 tabular-nums whitespace-nowrap">

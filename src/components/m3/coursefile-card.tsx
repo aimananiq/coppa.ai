@@ -41,6 +41,7 @@ export function CoursefileCard({
         "bg-[var(--md-sys-color-surface-container)]",
         "hover:bg-[var(--md-sys-color-surface-container-high)]",
         "transition-colors duration-150",
+        "hover-lift",
         lowScore
           ? "ring-1 ring-[var(--md-sys-color-error)]"
           : "",
