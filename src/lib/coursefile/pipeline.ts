@@ -5,6 +5,7 @@ import type { CourseContext, AcademicReference, DocType } from "./types";
 import type { BotResult } from "@/lib/hermes/types";
 import type { TenantConfig } from "@/lib/tenant/types";
 import { TIER_LIMITS } from "@/lib/tenant/types";
+import { createServiceClient } from "@/lib/supabase/server";
 import {
   extractCourseContext,
   validateInputCompleteness,
@@ -536,13 +537,16 @@ export async function runPipeline(
     }
 
     // 11a. Store in Supabase Storage as fallback (users can download even without Drive)
+    // Use the service client for storage + document records — the user-scoped client's
+    // JWT may have expired during the multi-minute generation pipeline.
+    const serviceClient = createServiceClient();
     const storedPaths: Array<{ docType: DocType; storagePath: string; format: string }> = [];
     if (pdfBuffers.length > 0) {
       await progress("Storing documents in Supabase Storage...");
       for (const { docType, docxBuffer } of pdfBuffers) {
         try {
           const storagePath = `coursefiles/${eventId}/${courseContext.course.code}_${docType}.docx`;
-          const { error: upErr } = await supabase.storage
+          const { error: upErr } = await serviceClient.storage
             .from("generated-files")
             .upload(storagePath, docxBuffer, {
               contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -575,7 +579,7 @@ export async function runPipeline(
     for (const stored of storedPaths) {
       const result = results.find((r) => r.docType === stored.docType);
       try {
-        await supabase.from("coursefile_documents").insert({
+        await (serviceClient as unknown as SupabaseClient).from("coursefile_documents").insert({
           generation_id: eventId,
           institution_id: tenantConfig.institutionId,
           doc_type: stored.docType,
