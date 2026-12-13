@@ -69,6 +69,17 @@ async function tryRenderChart(fn: string, ...args: unknown[]): Promise<Buffer | 
           plugins: { annotation: { annotations: { line1: { type: "line", mode: "horizontal", scaleID: "y-axis-0", value: equalShare, borderColor: "#19B5E8", borderWidth: 2, borderDash: [6, 4], label: { enabled: true, content: `${equalShare}% equal` } } } } },
         },
       };
+    } else if (fn === "renderAssessmentWeightChart") {
+      const [labels, weights] = args as [string[], number[]];
+      config = {
+        type: "bar",
+        data: { labels, datasets: [{ label: "Weight (%)", data: weights, backgroundColor: "#014181" }] },
+        options: {
+          title: { display: true, text: "Assessment Weight Distribution", fontSize: 14 },
+          legend: { display: false },
+          scales: { yAxes: [{ ticks: { beginAtZero: true, max: Math.max(...weights, 50) } }] },
+        },
+      };
     }
 
     if (!config) return null;
@@ -1455,6 +1466,24 @@ async function buildJSUContent(data: Record<string, unknown>): Promise<Array<Par
     const fHeaders = Object.keys(framework[0]!).map((h) => h.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
     content.push(dataTable(fHeaders, framework.map((f) => Object.values(f).map(String))));
     content.push(emptyPara(100));
+
+    // Assessment weight distribution chart
+    try {
+      const fwLabels = framework.map((f) => cell(f, "component", "Component", "name"));
+      const fwWeights = framework.map((f) => Number(cell(f, "weight", "Course Weight (%)", "Course Weight")) || 0);
+      if (fwLabels.length > 0 && fwWeights.some((w) => w > 0)) {
+        const chartBuf = await tryRenderChart("renderAssessmentWeightChart", fwLabels, fwWeights);
+        if (chartBuf) {
+          content.push(new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 100 },
+            children: [new ImageRun({ data: chartBuf, transformation: { width: 550, height: 320 }, type: "png" })],
+          }));
+        }
+      }
+    } catch {
+      // Chart generation is non-critical
+    }
   }
 
   // Weighted Mark Matrix — try structured key first, then legacy prefix
