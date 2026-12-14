@@ -154,8 +154,9 @@ function createLlmCall(
           { role: "user", content: user },
         ],
         temperature: 0.3,
-        max_tokens: 65536,
+        max_tokens: 16000,
       }),
+      signal: AbortSignal.timeout(120_000), // 2 min timeout per LLM call
     });
 
     if (!res.ok) {
