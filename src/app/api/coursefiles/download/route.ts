@@ -45,8 +45,10 @@ export async function GET(request: Request) {
 
   if (!doc) return jsonError(404, "not_found", "Document not found.");
 
-  // Download from Supabase Storage
-  const { data: fileData, error: dlErr } = await supabase.storage
+  // Download from Supabase Storage using service client (user client may lack storage RLS)
+  const { createServiceClient } = await import("@/lib/supabase/server");
+  const serviceClient = createServiceClient();
+  const { data: fileData, error: dlErr } = await serviceClient.storage
     .from("generated-files")
     .download(storagePath);
 
