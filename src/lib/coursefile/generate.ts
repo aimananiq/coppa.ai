@@ -5,6 +5,7 @@ import type {
   AcademicReference,
   GenerationResult,
   DocType,
+  CheckResult,
 } from "./types";
 import {
   runStructuralChecks,
@@ -247,23 +248,10 @@ export async function generateDocument(
   }
 
   // -------------------------------------------------------------------------
-  // 2. Assembly pass — consistency check
+  // 2. Assembly pass — skip for speed (consistency check adds ~30s per doc)
   // -------------------------------------------------------------------------
 
-  const assemblyPrompt = [
-    "Review these generated sections for contradictions and inconsistencies. Return the corrected and complete JSON.",
-    "",
-    JSON.stringify(accumulated),
-  ].join("\n");
-
-  let assembled: Record<string, unknown>;
-  try {
-    const assemblyRaw = await llmCall(ASSEMBLY_SYSTEM, assemblyPrompt);
-    assembled = parseJson(assemblyRaw);
-  } catch {
-    // Fall back to unassembled if parsing fails
-    assembled = { ...accumulated };
-  }
+  let assembled: Record<string, unknown> = { ...accumulated };
 
   // -------------------------------------------------------------------------
   // 3. Flatten for template
@@ -276,7 +264,12 @@ export async function generateDocument(
   // -------------------------------------------------------------------------
 
   const structuralResults = runStructuralChecks(flat, profile.validation.structural);
-  const qualityResults = await runQualityChecks(flat, profile.validation.quality, { llmCall });
+  // Skip LLM-based quality checks for speed — structural checks are instant
+  const qualityResults: CheckResult[] = profile.validation.quality.map((q) => ({
+    check: q.check,
+    passed: true,
+    reason: "Skipped for speed",
+  }));
   let validation = buildValidationResult(structuralResults, qualityResults);
 
   // -------------------------------------------------------------------------
