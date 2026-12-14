@@ -173,12 +173,16 @@ async function environmentModels(apiKey: string): Promise<{ models: ModelOption[
 
 const UNDECRYPTABLE = "The saved API key cannot be decrypted (the server encryption key changed). An owner or admin must enter it again.";
 
+/** In-memory cache for resolved AI configurations (60s TTL). */
+const aiConfigCache = new Map<string, { config: AiConfig; expiresAt: number }>();
+const AI_CONFIG_TTL_MS = 60_000;
+
 /**
  * Resolve the AI configuration for an institution: every connected provider (institution keys decrypted
  * server-side) plus, where allowed, the operator's Anthropic environment key. Callers must have verified the
  * caller's membership of `institutionId`.
  */
-export async function loadAiConfig(supabase: SupabaseClient<Database>, institutionId: string): Promise<AiConfig> {
+async function _loadAiConfigUncached(supabase: SupabaseClient<Database>, institutionId: string): Promise<AiConfig> {
   // Non-secret settings and model lists through the caller's RLS (members may read them).
   const [{ data: settings }, { data: providerRows }] = await Promise.all([
     supabase.from("institution_ai_settings").select("*").eq("institution_id", institutionId).maybeSingle(),
@@ -247,4 +251,21 @@ export async function loadAiConfig(supabase: SupabaseClient<Database>, instituti
     memberModelChoice: settings?.member_model_choice ?? true,
     problem: models.length === 0 ? (connections.find((c) => c.problem)?.problem ?? null) : null,
   };
+}
+
+export async function loadAiConfig(supabase: SupabaseClient<Database>, institutionId: string): Promise<AiConfig> {
+  const cached = aiConfigCache.get(institutionId);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.config;
+  }
+  const config = await _loadAiConfigUncached(supabase, institutionId);
+  aiConfigCache.set(institutionId, { config, expiresAt: Date.now() + AI_CONFIG_TTL_MS });
+  // Prune stale entries periodically (keep map bounded)
+  if (aiConfigCache.size > 100) {
+    const now = Date.now();
+    for (const [key, entry] of aiConfigCache) {
+      if (now >= entry.expiresAt) aiConfigCache.delete(key);
+    }
+  }
+  return config;
 }
