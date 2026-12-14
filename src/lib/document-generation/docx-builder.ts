@@ -158,11 +158,12 @@ const NO_BORDERS = {
 // Low-level helpers
 // ---------------------------------------------------------------------------
 
-function run(text: string, opts?: {
+function run(text: string | unknown, opts?: {
   bold?: boolean; italic?: boolean; color?: string; size?: number; font?: string;
 }): TextRun {
+  const safeText = typeof text === "string" ? text : String(text ?? "");
   return new TextRun({
-    text,
+    text: safeText,
     font: opts?.font ?? FONT,
     size: opts?.size ?? SIZE.body,
     bold: opts?.bold,
@@ -212,9 +213,10 @@ function bulletPara(text: string, num?: number): Paragraph {
  * Renders a text value that may contain embedded markdown tables.
  * Splits into alternating prose paragraphs and DOCX tables.
  */
-function renderTextWithTables(text: string, opts?: { size?: number }): Array<Paragraph | Table> {
+function renderTextWithTables(text: string | unknown, opts?: { size?: number }): Array<Paragraph | Table> {
+  const safeText = typeof text === "string" ? text : String(text ?? "");
   const result: Array<Paragraph | Table> = [];
-  const lines = text.split("\n");
+  const lines = safeText.split("\n");
   let proseBuffer: string[] = [];
   let tableLines: string[] = [];
   let inTable = false;
