@@ -144,38 +144,52 @@ function createLlmCall(
   const baseUrl = resolveApiUrl();
   log.info("pipeline: llm config", { baseUrl, model, keyPrefix: apiKey.slice(0, 8) });
   return async (system: string, user: string, mode: "extract" | "generate" = "extract"): Promise<string> => {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-        temperature: 0.3,
-        max_tokens: 16000,
-      }),
-      signal: AbortSignal.timeout(120_000), // 2 min timeout per LLM call
-    });
+    const maxAttempts = 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const res = await fetch(`${baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: user },
+            ],
+            temperature: 0.3,
+            max_tokens: 16000,
+          }),
+          signal: AbortSignal.timeout(180_000), // 3 min timeout per LLM call
+        });
 
-    if (!res.ok) {
-      const text = await res.text();
-      log.error("pipeline: LLM API error", { status: res.status, body: text.slice(0, 200), model, baseUrl });
-      throw new Error(`LLM API error (${res.status}): ${text.slice(0, 100)}`);
-    }
+        if (!res.ok) {
+          const text = await res.text();
+          log.error("pipeline: LLM API error", { status: res.status, body: text.slice(0, 200), model, baseUrl, attempt });
+          if (attempt < maxAttempts) { log.info("pipeline: retrying LLM call", { attempt }); continue; }
+          throw new Error(`LLM API error (${res.status}): ${text.slice(0, 100)}`);
+        }
 
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) {
-      throw new Error("Empty response from OpenRouter API");
+        const data = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const content = data.choices?.[0]?.message?.content;
+        if (!content) {
+          if (attempt < maxAttempts) { log.warn("pipeline: empty LLM response, retrying", { attempt }); continue; }
+          throw new Error("Empty response from OpenRouter API");
+        }
+        return content;
+      } catch (err) {
+        if (attempt < maxAttempts && !(err instanceof Error && err.message.includes("LLM API error"))) {
+          log.warn("pipeline: LLM call failed, retrying", { attempt, err: err instanceof Error ? err.message : String(err) });
+          continue;
+        }
+        throw err;
+      }
     }
-    return content;
+    throw new Error("LLM call failed after retries");
   };
 }
 
