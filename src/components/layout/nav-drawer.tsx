@@ -30,10 +30,10 @@ interface NavDrawerProps {
   items: NavItem[];
   recent?: RecentCoursefile[];
   user?: NavUser;
-  isAdmin?: boolean;
+  isSystemAdmin?: boolean;
 }
 
-export function NavDrawer({ items, recent, user, isAdmin }: NavDrawerProps) {
+export function NavDrawer({ items, recent, user, isSystemAdmin }: NavDrawerProps) {
   return (
     <nav
       className="flex h-full w-[280px] shrink-0 flex-col"
@@ -139,7 +139,7 @@ export function NavDrawer({ items, recent, user, isAdmin }: NavDrawerProps) {
         style={{ background: "var(--md-sys-color-outline-variant)" }}
       />
       <div className="p-3 grid gap-1">
-        {isAdmin && (
+        {isSystemAdmin && (
           <Link
             href="/workspace/admin"
             className={cn(

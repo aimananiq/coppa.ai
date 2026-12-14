@@ -42,10 +42,10 @@ interface AppShellProps {
   children: React.ReactNode;
   user?: NavUser;
   recent?: RecentCoursefile[];
-  isAdmin?: boolean;
+  isSystemAdmin?: boolean;
 }
 
-export function AppShell({ children, user, recent, isAdmin }: AppShellProps) {
+export function AppShell({ children, user, recent, isSystemAdmin }: AppShellProps) {
   const pathname = usePathname();
   const [navMode, setNavMode] = useState<NavMode | null>(null);
 
@@ -84,7 +84,7 @@ export function AppShell({ children, user, recent, isAdmin }: AppShellProps) {
   if (navMode === "drawer") {
     return (
       <div className="flex h-full flex-row">
-        <NavDrawer items={withActive(NAV_ITEMS)} recent={recent} user={user} isAdmin={isAdmin} />
+        <NavDrawer items={withActive(NAV_ITEMS)} recent={recent} user={user} isSystemAdmin={isSystemAdmin} />
         <main className="min-w-0 flex-1 overflow-auto">{children}</main>
         {!isJarvisPage && <JarvisFab />}
       </div>

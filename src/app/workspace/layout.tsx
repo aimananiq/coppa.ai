@@ -8,6 +8,13 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import type { RecentCoursefile, NavUser } from "@/components/layout/app-shell";
 
+/** Platform admin emails — must match admin/layout.tsx */
+const PLATFORM_ADMINS = new Set([
+  "emanbukhori@gmail.com",
+  "em4nbukhori@gmail.com",
+  "aimanhazazun@innovative.edu.my",
+]);
+
 function getInitials(fullName: string | null | undefined, email: string): string {
   if (fullName) {
     const words = fullName.trim().split(/\s+/);
@@ -89,7 +96,7 @@ export default async function WorkspaceLayout({ children }: LayoutProps<"/worksp
   }
 
   return (
-    <AppShell user={navUser} recent={recent} isAdmin={active.role === "owner" || active.role === "admin"}>
+    <AppShell user={navUser} recent={recent} isSystemAdmin={PLATFORM_ADMINS.has(email)}>
       {children}
     </AppShell>
   );
