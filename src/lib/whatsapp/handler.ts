@@ -313,6 +313,7 @@ export async function handleWhatsAppMessage(
   // =========================================================================
   if (documentText && input.document) {
     let reservation: { transactionId: string; source: "monthly" | "purchased" } | null = null;
+    let eventId: string | null = null;
     try {
       // 1. Get tenant config
       const { getTenantConfig: getTc, createTenantConfig } = await import("@/lib/tenant/config");
@@ -346,8 +347,21 @@ export async function handleWhatsAppMessage(
         return;
       }
 
-      // Reserve 1 credit
-      reservation = await reserveCredit(supabase, institutionId, "pending");
+      // Create generation event FIRST so we have a real ID for credit tracking
+      const { startGenerationEvent } = await import("@/lib/tenant/events");
+      const { createServiceClient } = await import("@/lib/supabase/server");
+      const whatsappServiceClient = createServiceClient();
+      eventId = await startGenerationEvent(whatsappServiceClient, {
+        institutionId,
+        userId: contact!.id,
+        courseCode: "pending",
+        courseName: "pending",
+        channel: "whatsapp",
+        model: null,
+      });
+
+      // Reserve 1 credit with real event ID
+      reservation = await reserveCredit(supabase, institutionId, eventId);
       if (!reservation) {
         await sendText(config, replyTo, "No credits remaining. Buy credits or upgrade your plan.");
         return;
@@ -371,6 +385,7 @@ export async function handleWhatsAppMessage(
           source: reservation.source,
           institutionId,
         },
+        eventId,
       });
 
       // 4. Build download links from Supabase Storage (signed URLs, 7 days)
@@ -461,14 +476,26 @@ export async function handleWhatsAppMessage(
 
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      log.error("whatsapp.pipeline_failed", { err: errMsg, institutionId, stack: err instanceof Error ? err.stack?.slice(0, 500) : undefined });
+      log.error("whatsapp.pipeline_failed", { err: errMsg, institutionId, eventId, stack: err instanceof Error ? err.stack?.slice(0, 500) : undefined });
 
       // Release credit on pipeline error
-      if (reservation) {
+      if (reservation && eventId) {
         try {
           const { releaseCredit: relCredit } = await import("@/lib/credits/balance");
-          await relCredit(supabase, institutionId, "pending", reservation.source);
+          await relCredit(supabase, institutionId, eventId, reservation.source);
         } catch { /* ignore release errors */ }
+      }
+
+      // Mark event as failed if it was created
+      if (eventId) {
+        try {
+          const { updateGenerationEvent } = await import("@/lib/tenant/events");
+          const { createServiceClient: createSC } = await import("@/lib/supabase/server");
+          await updateGenerationEvent(createSC(), eventId, {
+            status: "failed",
+            completedAt: new Date().toISOString(),
+          });
+        } catch { /* ignore */ }
       }
 
       try {
