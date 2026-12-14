@@ -85,16 +85,23 @@ export default async function AdminPage() {
   // Section C: recent generations (platform-wide)
   const { data: events } = await db
     .from("generation_events")
-    .select("id, course_code, course_name, status, documents_generated, avg_quality_score, total_tokens, cost_myr, duration_ms, channel, model, started_at, completed_at, institution_id")
+    .select("id, course_code, course_name, status, documents_generated, avg_quality_score, total_tokens, cost_myr, duration_ms, channel, model, started_at, completed_at, institution_id, user_id")
     .order("started_at", { ascending: false })
-    .limit(30) as { data: (GenerationEvent & { institution_id: string })[] | null };
+    .limit(30) as { data: (GenerationEvent & { institution_id: string; user_id: string | null })[] | null };
 
-  // Get institution names for display
+  // Get institution names and user emails for display
   const instIds = [...new Set((events ?? []).map(e => e.institution_id))];
-  const { data: institutions } = instIds.length > 0
-    ? await db.from("institutions").select("id, name").in("id", instIds) as { data: Array<{ id: string; name: string }> | null }
-    : { data: [] as Array<{ id: string; name: string }> };
+  const userIds = [...new Set((events ?? []).map(e => e.user_id).filter(Boolean))] as string[];
+  const [{ data: institutions }, { data: authData }] = await Promise.all([
+    instIds.length > 0
+      ? db.from("institutions").select("id, name").in("id", instIds) as Promise<{ data: Array<{ id: string; name: string }> | null }>
+      : Promise.resolve({ data: [] as Array<{ id: string; name: string }> }),
+    userIds.length > 0
+      ? db.auth.admin.listUsers({ page: 1, perPage: 100 }) as Promise<{ data: { users: Array<{ id: string; email?: string; user_metadata?: { full_name?: string } }> } }>
+      : Promise.resolve({ data: { users: [] } }),
+  ]);
   const instMap = new Map((institutions ?? []).map(i => [i.id, i.name]));
+  const userMap = new Map((authData?.users ?? []).map(u => [u.id, u.user_metadata?.full_name || u.email || u.id.slice(0, 8)]));
 
   return (
     <div className="grid gap-8 max-w-6xl">
@@ -227,7 +234,7 @@ export default async function AdminPage() {
             <table className="w-full text-[13px] leading-[20px]" aria-label="Recent generation events">
               <thead>
                 <tr style={{ backgroundColor: "var(--md-sys-color-surface-container)" }}>
-                  {["Course", "Status", "Docs", "Score", "Tokens", "Cost", "Duration", "Channel", "Started"].map((h) => (
+                  {["Course", "User", "Status", "Docs", "Score", "Tokens", "Cost", "Duration", "Channel", "Started"].map((h) => (
                     <th
                       key={h}
                       scope="col"
@@ -256,6 +263,9 @@ export default async function AdminPage() {
                             {ev.course_name}
                           </div>
                         )}
+                      </td>
+                      <td className="px-4 py-3 text-[var(--md-sys-color-on-surface)] whitespace-nowrap truncate max-w-[150px]">
+                        {ev.user_id ? userMap.get(ev.user_id) ?? ev.user_id.slice(0, 8) : "—"}
                       </td>
                       <td className="px-4 py-3">
                         <StatusChip variant={statusToVariant(ev.status)} />
