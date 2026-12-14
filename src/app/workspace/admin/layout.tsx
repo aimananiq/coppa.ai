@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth/dal";
 const PLATFORM_ADMINS = new Set([
   "emanbukhori@gmail.com",
   "em4nbukhori@gmail.com",
+  "aimanhazazun@innovative.edu.my",
 ]);
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
