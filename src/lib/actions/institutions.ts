@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ACTIVE_INSTITUTION_COOKIE, listMemberships, requireUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import type { FormState } from "./auth";
 
 const institutionSchema = z.object({
@@ -18,7 +19,7 @@ const institutionSchema = z.object({
 });
 
 export async function createInstitution(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireUser();
+  const user = await requireUser();
   const parsed = institutionSchema.safeParse({ name: formData.get("name"), slug: formData.get("slug") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const supabase = await createClient();
@@ -26,7 +27,41 @@ export async function createInstitution(_prev: FormState, formData: FormData): P
   if (error) {
     return { error: error.code === "23505" ? "That identifier is already taken." : "Could not create institution." };
   }
-  (await cookies()).set(ACTIVE_INSTITUTION_COOKIE, data, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" });
+  const institutionId = data as string;
+  (await cookies()).set(ACTIVE_INSTITUTION_COOKIE, institutionId, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" });
+
+  // Redeem voucher code if provided during onboarding
+  const voucherCode = (formData.get("voucher") as string | null)?.trim().toUpperCase();
+  if (voucherCode) {
+    try {
+      const { findVoucherByCode, hasRedeemed, validateVoucher, recordRedemption, voucherPeriodEnd } = await import("@/lib/payment/vouchers");
+      const { activateSubscription } = await import("@/lib/payment/subscriptions");
+      const serviceClient = createServiceClient();
+      const voucher = await findVoucherByCode(serviceClient, voucherCode);
+      if (voucher) {
+        const alreadyRedeemed = await hasRedeemed(serviceClient, voucher.id, institutionId);
+        const validation = validateVoucher(voucher, alreadyRedeemed);
+        if (validation.valid) {
+          const sub = await activateSubscription(serviceClient, institutionId, voucher.tier);
+          const periodEnd = voucherPeriodEnd(voucher.durationDays);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          await (serviceClient as any)
+            .from("subscriptions")
+            .update({ current_period_end: periodEnd.toISOString() })
+            .eq("id", sub.id);
+          await recordRedemption(serviceClient, {
+            voucherId: voucher.id,
+            institutionId,
+            userId: user.id,
+            subscriptionId: sub.id,
+          });
+        }
+      }
+    } catch {
+      // Non-critical — institution is created, voucher can be redeemed later on subscription page
+    }
+  }
+
   redirect("/workspace");
 }
 
