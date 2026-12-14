@@ -367,19 +367,30 @@ export async function handleWhatsAppMessage(
         return;
       }
 
-      // 3. Run pipeline — only send one "generating" message, suppress all progress
+      // 3. Run pipeline with progress updates
       await sendText(config, replyTo,
-        `Generating 7 coursefiles for your Table 4. This takes about 20-30 minutes. I'll send you the documents when ready.`);
+        `Generating 7 coursefiles for your Table 4. I'll update you as each document completes.`);
 
       const { runPipeline } = await import("@/lib/coursefile/pipeline");
+      let lastProgressSent = 0;
       const result = await runPipeline({
         documentText: documentText.slice(0, 25000),
         tenantConfig: tc,
         userId: contact!.id,
         channel: "whatsapp",
         supabase,
-        // Suppress all progress messages — we only send start + final output
-        onProgress: async () => {},
+        onProgress: async (message: string) => {
+          // Send score updates (e.g. "1. Table 4 Improvement: score 87/100")
+          const scoreMatch = message.match(/^(\d+)\.\s+(.+?):\s+score\s+(\d+)\/100$/);
+          if (scoreMatch) {
+            const now = Date.now();
+            // Rate limit: at most one message per 3 seconds
+            if (now - lastProgressSent > 3000) {
+              lastProgressSent = now;
+              await sendText(config, replyTo, `✅ ${scoreMatch[2]} — ${scoreMatch[3]}/100`);
+            }
+          }
+        },
         creditReservation: {
           transactionId: reservation.transactionId,
           source: reservation.source,
