@@ -228,6 +228,8 @@ export async function runPipeline(
     // Update event with real course info now that extraction is done
     await updateGenerationEvent(serviceClient, eventId, {
       status: "extracting" as GenerationStatus,
+      courseCode: courseContext.course.code,
+      courseName: courseContext.course.name,
     });
   } else {
     // Legacy path — caller did not pre-create the event

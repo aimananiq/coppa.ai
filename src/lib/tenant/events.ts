@@ -55,6 +55,8 @@ export async function startGenerationEvent(
 
 export interface UpdateGenerationEventInput {
   status?: GenerationStatus;
+  courseCode?: string;
+  courseName?: string;
   documentsGenerated?: number;
   avgQualityScore?: number | null;
   retriesUsed?: number;
@@ -76,6 +78,8 @@ export async function updateGenerationEvent(
   const dbUpdates: Record<string, unknown> = {};
 
   if (updates.status !== undefined) dbUpdates["status"] = updates.status;
+  if (updates.courseCode !== undefined) dbUpdates["course_code"] = updates.courseCode;
+  if (updates.courseName !== undefined) dbUpdates["course_name"] = updates.courseName;
   if (updates.documentsGenerated !== undefined) dbUpdates["documents_generated"] = updates.documentsGenerated;
   if (updates.avgQualityScore !== undefined) dbUpdates["avg_quality_score"] = updates.avgQualityScore;
   if (updates.retriesUsed !== undefined) dbUpdates["retries_used"] = updates.retriesUsed;
