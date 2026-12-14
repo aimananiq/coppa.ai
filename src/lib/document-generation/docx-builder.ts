@@ -889,8 +889,8 @@ async function buildCQIContent(data: Record<string, unknown>, triggers?: Trigger
     content.push(dataTable(
       ["CLO", "Outcome Statement", "PLO", "Coverage", "Interpretation"],
       cloPloRows.map((r) => [
-        cell(r, "clo"), cell(r, "description", "statement"), cell(r, "plo"),
-        cell(r, "coverage_percentage"), cell(r, "interpretation"),
+        cell(r, "clo", "CLO"), cell(r, "statement", "description", "Outcome Statement"), cell(r, "plo", "PLO"),
+        cell(r, "coverage", "coverage_percentage", "Coverage (%)"), cell(r, "interpretation", "Interpretation"),
       ]),
       [8, 42, 8, 12, 30],
     ));
@@ -937,9 +937,9 @@ async function buildCQIContent(data: Record<string, unknown>, triggers?: Trigger
       ["CLO", "Description", "Attainment Rate", "PLO", "Status"],
       attainment.map((r) => [
         cell(r, "clo", "CLO"),
-        cell(r, "description").slice(0, 100),
-        cell(r, "attainment_rate", "Attainment Rate (%)") || "[DATA REQUIRED]",
-        cell(r, "plo"),
+        cell(r, "statement", "description", "Outcome Statement").slice(0, 100),
+        cell(r, "attainmentRate", "attainment_rate", "Attainment Rate (%)") || "[DATA REQUIRED]",
+        cell(r, "benchmark", "Benchmark (%)"),
         cell(r, "status", "Status") || "[DATA REQUIRED]",
       ]),
       [8, 42, 15, 10, 25],
@@ -949,7 +949,7 @@ async function buildCQIContent(data: Record<string, unknown>, triggers?: Trigger
     try {
       const chartLabels = attainment.map((r) => cell(r, "clo", "CLO"));
       const chartPcts = attainment.map((r) => {
-        const v = cell(r, "attainment_rate", "Attainment Rate (%)");
+        const v = cell(r, "attainmentRate", "attainment_rate", "Attainment Rate (%)");
         const n = parseFloat(v.replace(/[^0-9.]/g, ""));
         return isNaN(n) ? -1 : n;
       });
@@ -974,6 +974,43 @@ async function buildCQIContent(data: Record<string, unknown>, triggers?: Trigger
     content.push(emptyPara(100));
   }
 
+  // Student Performance
+  const studentPerf = getSection(data, "student_performance");
+  if (studentPerf.length > 0) {
+    content.push(sectionHeading("Student Performance"));
+    content.push(dataTable(
+      ["Student ID", "A1", "A2", "A3", "A4", "Total", "Grade"],
+      studentPerf.map((r) => [
+        cell(r, "studentId", "Student ID"),
+        cell(r, "a1", "Assessment 1"),
+        cell(r, "a2", "Assessment 2"),
+        cell(r, "a3", "Assessment 3"),
+        cell(r, "a4", "Assessment 4"),
+        cell(r, "total", "Total"),
+        cell(r, "grade", "Grade"),
+      ]),
+    ));
+    content.push(emptyPara(100));
+  }
+
+  // Rubric Findings
+  const rubricFindings = getSection(data, "rubric_findings");
+  if (rubricFindings.length > 0) {
+    content.push(sectionHeading("Rubric-Level Findings"));
+    content.push(dataTable(
+      ["Assessment", "Criterion", "Mean Score", "Attainment Rate", "Interpretation"],
+      rubricFindings.map((r) => [
+        cell(r, "assessment", "Assessment"),
+        cell(r, "criterion", "Criterion"),
+        cell(r, "meanScore", "Mean Score"),
+        cell(r, "attainmentRate", "Attainment Rate (%)"),
+        cell(r, "interpretation", "CQI Interpretation"),
+      ]),
+      [15, 20, 15, 15, 35],
+    ));
+    content.push(emptyPara(100));
+  }
+
   // Action Plan — try structured key first, then legacy
   let actions = getSection(data, "action_plan");
   if (actions.length === 0) {
@@ -988,15 +1025,15 @@ async function buildCQIContent(data: Record<string, unknown>, triggers?: Trigger
     }
 
     content.push(dataTable(
-      ["ID", "Issue", "Action", "Target", "Timeline"],
+      ["Issue", "Evidence", "Planned Action", "Target", "Timeline"],
       actions.map((a) => [
-        cell(a, "issue_id"),
-        cell(a, "issue_description").slice(0, 120),
-        cell(a, "planned_action").slice(0, 150),
-        cell(a, "measurable_target").slice(0, 100),
-        cell(a, "timeline"),
+        cell(a, "issue", "issue_id", "issue_description").slice(0, 120),
+        cell(a, "evidence", "Evidence").slice(0, 120),
+        cell(a, "action", "planned_action", "Planned Action").slice(0, 150),
+        cell(a, "target", "measurable_target", "Target").slice(0, 100),
+        cell(a, "timeline", "Timeline"),
       ]),
-      [6, 25, 30, 22, 17],
+      [20, 20, 25, 20, 15],
     ));
     content.push(emptyPara(100));
   }
