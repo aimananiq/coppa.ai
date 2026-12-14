@@ -116,7 +116,7 @@ export async function reserveCredit(
     .from("credit_balances")
     .update({ [field]: currentValue - 1, updated_at: new Date().toISOString() }, { count: "exact" })
     .eq("institution_id", institutionId)
-    .gte(field, 1);
+    .eq(field, currentValue);
 
   if (updateError) {
     throw new Error(`Failed to reserve credit: ${updateError.message}`);
