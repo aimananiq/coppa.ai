@@ -3,9 +3,11 @@ import { getCurrentUser, getActiveMembership, mfaPending } from "@/lib/auth/dal"
 import { createClient } from "@/lib/supabase/server";
 import { getTenantConfig, createTenantConfig } from "@/lib/tenant/config";
 import { TIER_LIMITS } from "@/lib/tenant/types";
-import { getCreditBalance, totalCredits } from "@/lib/credits/balance";
+import { getCreditBalance, totalCredits, reserveCredit } from "@/lib/credits/balance";
 import { runPipeline } from "@/lib/coursefile/pipeline";
 import { jsonError } from "@/lib/http/errors";
+import { startGenerationEvent } from "@/lib/tenant/events";
+import { createServiceClient } from "@/lib/supabase/server";
 
 // ---------------------------------------------------------------------------
 // SSE progress mapping
@@ -252,6 +254,22 @@ export async function POST(request: Request) {
     }
   };
 
+  // Create generation event and reserve credit before starting pipeline
+  const serviceClient = createServiceClient();
+  const eventId = await startGenerationEvent(serviceClient, {
+    institutionId: membership.institutionId,
+    userId: user.id,
+    courseCode: "pending",
+    courseName: "pending",
+    channel: "web",
+    model: null,
+  });
+
+  const reservation = await reserveCredit(supabase, membership.institutionId, eventId);
+  if (!reservation) {
+    return jsonError(429, "no_credits", "No credits remaining after reservation attempt.");
+  }
+
   void (async () => {
     try {
       const result = await runPipeline({
@@ -264,6 +282,12 @@ export async function POST(request: Request) {
           console.log("[generate] progress:", message);
           const evt = mapProgress(message);
           if (evt.percent > 0) await send("progress", evt);
+        },
+        eventId,
+        creditReservation: {
+          transactionId: reservation.transactionId,
+          source: reservation.source,
+          institutionId: membership.institutionId,
         },
       });
 

@@ -17,6 +17,7 @@ import {
   startGenerationEvent,
   updateGenerationEvent,
 } from "@/lib/tenant/events";
+import type { GenerationStatus } from "@/lib/tenant/types";
 import { DriveManager } from "@/lib/google/drive";
 import { convertDocxToPdf } from "@/lib/whatsapp/docx-generator";
 import { buildDocx } from "@/lib/document-generation/docx-builder";
@@ -35,6 +36,8 @@ export interface PipelineInput {
   channel: "whatsapp" | "web";
   supabase: SupabaseClient;
   onProgress?: (message: string) => Promise<void>;
+  /** Pre-created generation event ID — callers should create this before invoking the pipeline. */
+  eventId?: string;
   /** Credit reservation — pipeline confirms or releases after generation. */
   creditReservation?: {
     transactionId: string;
@@ -213,24 +216,38 @@ export async function runPipeline(
   await progress("Extracting course information from document...");
   const courseContext = await extractCourseContext(documentText, { llmCall });
 
-  // 4. Start generation event
-  if (!tenantConfig.institutionId) {
-    throw new Error(`Pipeline: tenantConfig.institutionId is falsy (${tenantConfig.institutionId}). Config keys: ${Object.keys(tenantConfig).join(",")}`);
-  }
-  log.info("pipeline: starting generation event", { institutionId: tenantConfig.institutionId, userId, channel });
-  const eventId = await startGenerationEvent(serviceClient, {
-    institutionId: tenantConfig.institutionId,
-    userId,
-    courseCode: courseContext.course.code,
-    courseName: courseContext.course.name,
-    channel,
-    model,
-  });
+  // 4. Use pre-created generation event, or create one (legacy callers)
+  let eventId: string;
+  if (input.eventId) {
+    eventId = input.eventId;
+    log.info("pipeline: using pre-created generation event", {
+      eventId,
+      courseCode: courseContext.course.code,
+    });
 
-  log.info("pipeline: generation event started", {
-    eventId,
-    courseCode: courseContext.course.code,
-  });
+    // Update event with real course info now that extraction is done
+    await updateGenerationEvent(serviceClient, eventId, {
+      status: "extracting" as GenerationStatus,
+    });
+  } else {
+    // Legacy path — caller did not pre-create the event
+    if (!tenantConfig.institutionId) {
+      throw new Error(`Pipeline: tenantConfig.institutionId is falsy (${tenantConfig.institutionId}). Config keys: ${Object.keys(tenantConfig).join(",")}`);
+    }
+    log.info("pipeline: starting generation event (legacy)", { institutionId: tenantConfig.institutionId, userId, channel });
+    eventId = await startGenerationEvent(serviceClient, {
+      institutionId: tenantConfig.institutionId,
+      userId,
+      courseCode: courseContext.course.code,
+      courseName: courseContext.course.name,
+      channel,
+      model,
+    });
+    log.info("pipeline: generation event started", {
+      eventId,
+      courseCode: courseContext.course.code,
+    });
+  }
 
   // Auto-create/update course record so JARVIS find_courses can discover it
   try {
