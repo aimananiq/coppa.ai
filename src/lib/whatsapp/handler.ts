@@ -387,7 +387,7 @@ export async function handleWhatsAppMessage(
             // Rate limit: at most one message per 3 seconds
             if (now - lastProgressSent > 3000) {
               lastProgressSent = now;
-              await sendText(config, replyTo, `✅ ${scoreMatch[2]} — ${scoreMatch[3]}/100`);
+              await sendText(config, replyTo, `✅ ${scoreMatch[2]} — ${scoreMatch[3]}%`);
             }
           }
         },
