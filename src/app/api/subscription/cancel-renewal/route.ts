@@ -13,9 +13,8 @@ export async function POST() {
   // Auth
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
-  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
-
-  const membership = await getActiveMembership();
+  const [isMfaPending, membership] = await Promise.all([mfaPending(), getActiveMembership()]);
+  if (isMfaPending) return jsonError(401, "mfa_required", "Two-factor verification required.");
   if (!membership) return jsonError(403, "no_institution", "No active institution.");
 
   const supabase = await createClient();

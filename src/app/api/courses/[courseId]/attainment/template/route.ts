@@ -12,8 +12,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/courses/[co
   if (!z.uuid().safeParse(courseId).success) return jsonError(404, "not_found", "Course not found.");
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
-  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
-  const membership = await getActiveMembership();
+  const [isMfaPending, membership] = await Promise.all([mfaPending(), getActiveMembership()]);
+  if (isMfaPending) return jsonError(401, "mfa_required", "Two-factor verification required.");
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
   const supabase = await createClient();
   const { data: course } = await supabase

@@ -57,8 +57,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/documents/[
 
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
-  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
-  const membership = await getActiveMembership();
+  const [isMfaPending, membership] = await Promise.all([mfaPending(), getActiveMembership()]);
+  if (isMfaPending) return jsonError(401, "mfa_required", "Two-factor verification required.");
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
   if (!can(membership.role, "agents.use")) return jsonError(403, "forbidden", "Your role cannot use AI agents.");
   const limited = await rateLimit("draft", user.id);

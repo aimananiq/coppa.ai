@@ -19,8 +19,8 @@ const titleSchema = z.string().trim().min(1).max(300);
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
-  if (await mfaPending()) return jsonError(401, "mfa_required", "Two-factor verification required.");
-  const membership = await getActiveMembership();
+  const [isMfaPending, membership] = await Promise.all([mfaPending(), getActiveMembership()]);
+  if (isMfaPending) return jsonError(401, "mfa_required", "Two-factor verification required.");
   if (!membership) return jsonError(403, "no_institution", "Join or create an institution first.");
   if (!can(membership.role, "knowledge.manage")) return jsonError(403, "forbidden", "Your role cannot manage the knowledge base.");
   const limited = await rateLimit("knowledgeUpload", user.id);
