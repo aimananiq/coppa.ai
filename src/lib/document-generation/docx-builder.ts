@@ -772,17 +772,31 @@ async function buildTable4Content(data: Record<string, unknown>): Promise<Array<
   }
   if (sltRows.length > 0) {
     content.push(sectionHeading("Student Learning Time (SLT) Distribution"));
-    const sltData = sltRows.map((r) => [
-      cell(r, "mode", "Mode"),
-      cell(r, "hours", "Hours per Session × Sessions = Subtotal", "Hours"),
-      cell(r, "f2f_physical", "A (F2F Physical)"),
-      cell(r, "f2f_online", "B (F2F Online + Independent)"),
-      cell(r, "practical", "C (Practical)"),
-    ]);
-    content.push(dataTable(
-      ["Mode", "Hours", "F2F Physical", "F2F Online + Indep.", "Practical"],
-      sltData,
-    ));
+    // Detect format: new schema uses "week"/"topic"/"lecture", old uses "mode"/"hours"
+    const isNewSchema = sltRows[0] && ("week" in sltRows[0] || "lecture" in sltRows[0] || "topic" in sltRows[0]);
+    const sltData = isNewSchema
+      ? sltRows.map((r) => [
+          cell(r, "week"),
+          cell(r, "topic"),
+          cell(r, "lecture", "L"),
+          cell(r, "tutorial", "T"),
+          cell(r, "practical", "P"),
+          cell(r, "other", "O"),
+          cell(r, "online", "Online"),
+          cell(r, "independent", "Independent"),
+          cell(r, "total", "Total"),
+        ])
+      : sltRows.map((r) => [
+          cell(r, "mode", "Mode"),
+          cell(r, "hours", "Hours"),
+          cell(r, "f2f_physical", "A (F2F Physical)"),
+          cell(r, "f2f_online", "B (F2F Online + Independent)"),
+          cell(r, "practical", "C (Practical)"),
+        ]);
+    const sltHeaders = isNewSchema
+      ? ["Week", "Topic", "L", "T", "P", "O", "Online", "Independent", "Total"]
+      : ["Mode", "Hours", "F2F Physical", "F2F Online + Indep.", "Practical"];
+    content.push(dataTable(sltHeaders, sltData));
 
     // SLT analysis — structured or flat
     const expected = getProse(data, "slt_distribution_expected_total");
@@ -802,10 +816,11 @@ async function buildTable4Content(data: Record<string, unknown>): Promise<Array<
 
     // SLT pie chart — labels from rows, sum column values
     try {
-      const sltLabels = sltRows.map((r) => cell(r, "mode", "Mode")).filter(Boolean);
+      const sltLabels = isNewSchema
+        ? sltRows.map((r) => cell(r, "topic", "week")).filter(Boolean)
+        : sltRows.map((r) => cell(r, "mode", "Mode")).filter(Boolean);
       const sltHours = sltRows.map((r) => {
-        const cellVal = cell(r, "hours", "Hours per Session × Sessions = Subtotal", "Hours");
-        // Extract the final number from "2 × 14 = 28" style strings
+        const cellVal = isNewSchema ? cell(r, "total", "Total") : cell(r, "hours", "Hours");
         const match = cellVal.match(/=\s*(\d+)/);
         return match ? Number(match[1]) : Number(cellVal) || 0;
       });
