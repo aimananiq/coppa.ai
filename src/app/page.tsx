@@ -214,12 +214,14 @@ export default async function Home() {
           >
             Pricing
           </Link>
+          {/* Demo link hidden for now
           <Link
             href="/demo"
             className="hidden sm:inline-flex h-10 items-center px-3 text-sm font-medium text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:text-[var(--md-sys-color-on-surface)]"
           >
             Demo
           </Link>
+          */}
           <LocaleSwitch locale={locale} />
           <ThemeToggle labels={themeLabels(t)} />
           <Link
@@ -376,9 +378,11 @@ export default async function Home() {
               <Link href="/pricing" className="underline underline-offset-4">
                 Pricing
               </Link>
+              {/* Demo link hidden for now
               <Link href="/demo" className="underline underline-offset-4">
                 Demo
               </Link>
+              */}
               <Link href="/privacy" className="underline underline-offset-4">
                 Privacy
               </Link>
