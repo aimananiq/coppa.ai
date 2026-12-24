@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 
 const RespondBody = z.object({
   slug: z.string().min(1).max(100),
-  data: z.record(z.unknown()),
-  respondentMeta: z.record(z.unknown()).optional(),
+  data: z.record(z.string(), z.unknown()),
+  respondentMeta: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function POST(request: Request) {

@@ -300,6 +300,12 @@ importers:
       shadcn:
         specifier: ^4.23.1
         version: 4.23.1(supports-color@7.2.0)
+      survey-core:
+        specifier: ^3.4.0
+        version: 3.4.0
+      survey-react-ui:
+        specifier: ^3.4.0
+        version: 3.4.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(survey-core@3.4.0)
       tailwind-merge:
         specifier: ^3.7.1
         version: 3.7.1
@@ -4739,6 +4745,16 @@ packages:
   supports-preserve-symlinks-flag@1.0.0:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
+
+  survey-core@3.4.0:
+    resolution: {integrity: sha512-qmANmK8hv4cNlg4qgRrvd7H/oPtGngy/IJvM0qpSUsJ2JqjcF8AURxIGrZ/7Of6ACASbLlNIR9MR7+vPKrVexQ==}
+
+  survey-react-ui@3.4.0:
+    resolution: {integrity: sha512-655lHX/WxZGLH23VExa8lMg9Rk91PpnTxtDNSk8emPBVALxg13PnZxHR7C/1KXYJOZkXMNwA7zZU9EAOca+QpA==}
+    peerDependencies:
+      react: ^16.5.0 || ^17.0.1 || ^18.1.0 || ^19.0.0
+      react-dom: ^16.5.0 || ^17.0.1 || ^18.1.0 || ^19.0.0
+      survey-core: 3.4.0
 
   systeminformation@5.33.30:
     resolution: {integrity: sha512-T3gfaqLhyQpPLvFlP1Kfrr68ur0f1K2WiQ80MCsSt7BQfBUiBHxA2ME6k/KcTdN6FDDGSiFT5DWKsKTE2LLR1w==}
@@ -9817,6 +9833,14 @@ snapshots:
       has-flag: 4.0.0
 
   supports-preserve-symlinks-flag@1.0.0: {}
+
+  survey-core@3.4.0: {}
+
+  survey-react-ui@3.4.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(survey-core@3.4.0):
+    dependencies:
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+      survey-core: 3.4.0
 
   systeminformation@5.33.30: {}
 
