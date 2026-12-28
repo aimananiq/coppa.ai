@@ -1,11 +1,26 @@
 /**
  * SurveyJS JSON schemas for Coursefile.AI research survey instruments.
  *
- * Three instruments aligned to a UTAUT-based study of AI-assisted coursefile
- * generation in Malaysian higher education:
- *   1. Academic Staff Survey  (academic-staff)
- *   2. Independent Reviewer Survey  (reviewer)
- *   3. Institutional Leadership Survey  (leadership)
+ * UTAUT-based study of AI-assisted coursefile generation in Malaysian
+ * higher education. Item sources (all adapted for Coursefile.AI context):
+ *
+ *   PE1–3, EE1–4, BI1–3: Weis, L., Lapuh Bele, J., & Erčulj, V. (2026).
+ *     Acceptance and use of generative artificial intelligence in higher
+ *     education: A UTAUT-based model integrating trust and privacy.
+ *     Education Sciences, 16, 173. https://doi.org/10.3390/educsci16020173
+ *
+ *   SI1–3: Cabero-Almenara, J., Palacios-Rodríguez, A., Loaiza-Aguirre,
+ *     M. I., & Andrade-Abarca, P. S. (2024). The impact of pedagogical
+ *     beliefs on the adoption of generative AI in higher education:
+ *     Predictive model from UTAUT2. Frontiers in Artificial Intelligence,
+ *     7, 1497705. https://doi.org/10.3389/frai.2024.1497705
+ *
+ *   IQ1–3: Cheng, Y., & Liu, H. (2026). When crisis awareness weakens
+ *     rational evaluation: The conditional role of information quality in
+ *     college English teachers' adoption of generative AI. Frontiers in
+ *     Psychology, 17, 1822948. https://doi.org/10.3389/fpsyg.2026.1822948
+ *
+ *   CA1–3: Self-drafted (exploratory items, reported separately).
  */
 
 // ---------------------------------------------------------------------------
@@ -39,22 +54,56 @@ const COMPLETED_HTML =
   '<h3>Thank you for completing this survey!</h3><p>Your responses have been recorded and will contribute to the Coursefile.AI research evaluation.</p>';
 
 // ---------------------------------------------------------------------------
-// Part A — Academic Staff Survey
+// Academic Staff Survey
 // ---------------------------------------------------------------------------
 
 const academicStaffSchema = {
   title: "Coursefile.AI Academic Staff Survey",
   description:
-    "This survey measures academic staff perceptions of AI-assisted coursefile preparation. Your responses are anonymous and will inform the Coursefile.AI research evaluation. Estimated time: 12–15 minutes.",
+    "This survey asks for your views on using AI to prepare coursefiles. It takes about 10 minutes. Participation is voluntary, your answers are anonymous, and you may stop at any time.",
   showProgressBar: "top",
   progressBarType: "pages",
   showQuestionNumbers: "off",
   completedHtml: COMPLETED_HTML,
+  firstPageIsStarted: true,
   pages: [
-    // ── Page 1 ─────────────────────────────────────────────────────────
+    // ── Start page ──────────────────────────────────────────────────────
     {
-      name: "demographics",
-      title: "Demographics and Current Practice",
+      name: "intro",
+      elements: [
+        {
+          type: "html",
+          name: "intro_text",
+          html: `<div style="max-width:640px">
+            <p><strong>About Coursefile.AI:</strong> a system that helps academic staff prepare coursefile documents, such as Table 4, lesson plans, CLO–PLO analysis, assessment plans and CQI reports. Please view the demo and sample documents before answering.</p>
+          </div>`,
+        },
+        {
+          type: "checkbox",
+          name: "consent",
+          title: " ",
+          isRequired: true,
+          choices: [
+            {
+              value: "agreed",
+              text: "I have read the information above and agree to take part.",
+            },
+          ],
+          validators: [
+            {
+              type: "answercount",
+              minCount: 1,
+              text: "Please confirm your consent to continue.",
+            },
+          ],
+        },
+      ],
+    },
+
+    // ── Section A: Background ───────────────────────────────────────────
+    {
+      name: "background",
+      title: "Section A: Background",
       elements: [
         {
           type: "dropdown",
@@ -93,7 +142,7 @@ const academicStaffSchema = {
           type: "text",
           name: "A4",
           title:
-            "How many coursefiles have you prepared or contributed to in the past 12 months?",
+            "Coursefiles you prepared or contributed to in the past 12 months:",
           isRequired: true,
           inputType: "number",
           min: 0,
@@ -101,8 +150,7 @@ const academicStaffSchema = {
         {
           type: "dropdown",
           name: "A5",
-          title:
-            "On average, how many hours to prepare a complete coursefile package?",
+          title: "Average hours to prepare a complete coursefile:",
           isRequired: true,
           choices: [
             "Less than 5",
@@ -113,183 +161,179 @@ const academicStaffSchema = {
           ],
         },
         {
-          type: "checkbox",
+          type: "dropdown",
           name: "A6",
-          title: "Which documents do you typically prepare?",
+          title: "Have you used Coursefile.AI before?",
           isRequired: true,
           choices: [
-            "Programme Structure",
-            "Textbook/E-book",
-            "Course Outline & Lesson Plan",
-            "Teaching Notes",
-            "JSU/Test Specification",
-            "Course Assessment Plan",
-            "Teaching Activities",
-            "CQI Report",
+            "Yes",
+            "No, I have only seen the demo",
+            "No",
           ],
-        },
-        {
-          type: "rating",
-          name: "A7",
-          title: "How familiar are you with AI tools for academic work?",
-          isRequired: true,
-          rateCount: 5,
-          rateMin: 1,
-          rateMax: 5,
-          minRateDescription: "Not familiar at all",
-          maxRateDescription: "Very familiar",
         },
       ],
     },
 
-    // ── Page 2 ─────────────────────────────────────────────────────────
+    // ── Section B: Performance Expectancy (PE1–3) ───────────────────────
+    // Source: Weis et al. (2026), α = .91, CC BY
     {
       name: "performance_expectancy",
-      title: "Performance Expectancy",
+      title: "Section B: Performance Expectancy",
       elements: [
-        likertMatrix("performance_expectancy_matrix", "Please indicate your level of agreement with each statement:", [
-          {
-            value: "A8",
-            text: "An AI-assisted system using a shared academic context would reduce inconsistencies across my coursefile documents.",
-          },
-          {
-            value: "A9",
-            text: "AI-generated first drafts would save me significant preparation time.",
-          },
-          {
-            value: "A10",
-            text: "A coordinated AI workflow would improve constructive alignment (CLO-PLO-assessment) of my documents.",
-          },
-          {
-            value: "A11",
-            text: "AI-assisted preparation would allow me to spend more time on substantive academic tasks (mentoring, research, curriculum renewal).",
-          },
-          {
-            value: "A12",
-            text: "Integrating CQI records with versioned coursefiles would make improvement decisions more traceable.",
-          },
-        ]),
+        likertMatrix(
+          "pe_matrix",
+          "Please indicate your level of agreement with each statement:",
+          [
+            {
+              value: "PE1",
+              text: "I would find Coursefile.AI useful in my job.",
+            },
+            {
+              value: "PE2",
+              text: "Using Coursefile.AI would help me finish tasks faster.",
+            },
+            {
+              value: "PE3",
+              text: "Using Coursefile.AI would increase my productivity.",
+            },
+          ],
+        ),
       ],
     },
 
-    // ── Page 3 ─────────────────────────────────────────────────────────
+    // ── Section C: Effort Expectancy (EE1–4) ────────────────────────────
+    // Source: Weis et al. (2026), α = .83, CC BY
     {
       name: "effort_expectancy",
-      title: "Effort Expectancy",
-      elements: [
-        likertMatrix("effort_expectancy_matrix", "Please indicate your level of agreement with each statement:", [
-          {
-            value: "A13",
-            text: "I would find an AI-assisted coursefile system easy to learn and use.",
-          },
-          {
-            value: "A14",
-            text: "Reviewing and correcting AI-generated academic drafts would not require excessive additional effort.",
-          },
-          {
-            value: "A15",
-            text: "Verifying AI-generated references and evidence would be manageable within my workload.",
-          },
-          {
-            value: "A16",
-            text: "The governed workflow (intake → draft → review → approve) would be clear enough without extensive training.",
-          },
-        ]),
-      ],
-    },
-
-    // ── Page 4 ─────────────────────────────────────────────────────────
-    {
-      name: "perceived_academic_quality",
-      title: "Perceived Academic Quality",
+      title: "Section C: Effort Expectancy",
       elements: [
         likertMatrix(
-          "perceived_academic_quality_matrix",
+          "ee_matrix",
           "Please indicate your level of agreement with each statement:",
           [
             {
-              value: "A17",
-              text: "AI-generated drafts could meet MQA/COPPA quality standards after appropriate human review.",
+              value: "EE1",
+              text: "My interaction with Coursefile.AI would be understandable.",
             },
             {
-              value: "A18",
-              text: "A shared input context (approved CLOs, PLOs, assessment weightings) is essential for consistent academic documents.",
+              value: "EE2",
+              text: "It would be easy for me to become skilful at using Coursefile.AI.",
             },
             {
-              value: "A19",
-              text: "The eight interdependent Coursefile.AI outputs form a coherent unit of academic quality assurance.",
+              value: "EE3",
+              text: "I would find Coursefile.AI easy to use.",
             },
             {
-              value: "A20",
-              text: "AI can identify constructive alignment gaps that I might miss when preparing documents manually.",
-            },
-            {
-              value: "A21",
-              text: "I am concerned that AI-generated content may contain fabricated references or culturally inappropriate examples.",
+              value: "EE4",
+              text: "Learning to operate Coursefile.AI would be easy for me.",
             },
           ],
         ),
       ],
     },
 
-    // ── Page 5 ─────────────────────────────────────────────────────────
+    // ── Section D: Social Influence (SI1–3) ─────────────────────────────
+    // Source: Cabero-Almenara et al. (2024), α = .835 (for 4 items), CC BY
     {
-      name: "trust_in_ai_governance",
-      title: "Trust in AI Governance",
+      name: "social_influence",
+      title: "Section D: Social Influence",
       elements: [
         likertMatrix(
-          "trust_in_ai_governance_matrix",
+          "si_matrix",
           "Please indicate your level of agreement with each statement:",
           [
             {
-              value: "A22",
-              text: "The five-gate approval process (input readiness → accuracy → consistency → review → approval) provides adequate safeguards.",
+              value: "SI1",
+              text: "People who influence my behaviour think I should use Coursefile.AI.",
             },
             {
-              value: "A23",
-              text: "Separating roles (subject expert, editor, independent reviewer, technical) strengthens output quality.",
+              value: "SI2",
+              text: "People who are important to me think I should use Coursefile.AI.",
             },
             {
-              value: "A24",
-              text: "Version control and decision records make the production process auditable and accountable.",
-            },
-            {
-              value: "A25",
-              text: "The institution should retain the right to halt or override AI-generated outputs at any stage.",
-            },
-            {
-              value: "A26",
-              text: "My academic judgment and expertise remain central in a governed AI workflow.",
+              value: "SI3",
+              text: "My university's management supports the use of Coursefile.AI.",
             },
           ],
         ),
       ],
     },
 
-    // ── Page 6 ─────────────────────────────────────────────────────────
+    // ── Section E: Information Quality (IQ1–3) ──────────────────────────
+    // Source: Cheng & Liu (2026), α = .867, CC BY 4.0
     {
-      name: "professional_autonomy",
-      title: "Professional Autonomy and Behavioural Intention",
+      name: "information_quality",
+      title: "Section E: Information Quality",
       elements: [
         likertMatrix(
-          "professional_autonomy_matrix",
+          "iq_matrix",
           "Please indicate your level of agreement with each statement:",
           [
             {
-              value: "A27",
-              text: "I am concerned that AI-assisted workflows may reduce the value of my disciplinary expertise.",
+              value: "IQ1",
+              text: "Documents generated by Coursefile.AI would be complete enough for my needs.",
             },
             {
-              value: "A28",
-              text: "My colleagues' positive experience with AI tools would influence my willingness to adopt them.",
+              value: "IQ2",
+              text: "Documents generated by Coursefile.AI would be accurate enough for my needs.",
             },
             {
-              value: "A29",
-              text: "Institutional leadership support encourages me to try AI-assisted coursefile production.",
+              value: "IQ3",
+              text: "Information in documents generated by Coursefile.AI would be up to date.",
+            },
+          ],
+        ),
+      ],
+    },
+
+    // ── Section F: CLO–PLO Alignment (CA1–3) ────────────────────────────
+    // Self-drafted exploratory items, reported separately
+    {
+      name: "clo_plo_alignment",
+      title: "Section F: CLO–PLO Alignment",
+      elements: [
+        likertMatrix(
+          "ca_matrix",
+          "Please indicate your level of agreement with each statement:",
+          [
+            {
+              value: "CA1",
+              text: "The CLO–PLO mapping suggested by Coursefile.AI would be appropriate.",
             },
             {
-              value: "A30",
-              text: "I would adopt the Coursefile.AI workflow if adequate training and technical support were provided.",
+              value: "CA2",
+              text: "The assessments suggested by Coursefile.AI would match the CLOs.",
+            },
+            {
+              value: "CA3",
+              text: "Coursefile.AI would keep CLOs and PLOs consistent across coursefile documents.",
+            },
+          ],
+        ),
+      ],
+    },
+
+    // ── Section G: Behavioural Intention (BI1–3) ────────────────────────
+    // Source: Weis et al. (2026), α = .86, CC BY; BI3 rewritten
+    {
+      name: "behavioural_intention",
+      title: "Section G: Behavioural Intention",
+      elements: [
+        likertMatrix(
+          "bi_matrix",
+          "Please indicate your level of agreement with each statement:",
+          [
+            {
+              value: "BI1",
+              text: "I intend to use Coursefile.AI in the future.",
+            },
+            {
+              value: "BI2",
+              text: "I will try to use Coursefile.AI whenever I prepare coursefiles.",
+            },
+            {
+              value: "BI3",
+              text: "I expect to use Coursefile.AI for my next coursefile.",
             },
           ],
         ),
@@ -299,261 +343,223 @@ const academicStaffSchema = {
 };
 
 // ---------------------------------------------------------------------------
-// Part B — Reviewer Survey
+// Expert Review Form (I-CVI)
 // ---------------------------------------------------------------------------
 
-const reviewerSchema = {
-  title: "Coursefile.AI Independent Reviewer Survey",
+/** All 19 survey items for expert relevance rating */
+const EXPERT_ITEMS: { value: string; construct: string; text: string }[] = [
+  { value: "PE1", construct: "Performance expectancy", text: "I would find Coursefile.AI useful in my job." },
+  { value: "PE2", construct: "Performance expectancy", text: "Using Coursefile.AI would help me finish tasks faster." },
+  { value: "PE3", construct: "Performance expectancy", text: "Using Coursefile.AI would increase my productivity." },
+  { value: "EE1", construct: "Effort expectancy", text: "My interaction with Coursefile.AI would be understandable." },
+  { value: "EE2", construct: "Effort expectancy", text: "It would be easy for me to become skilful at using Coursefile.AI." },
+  { value: "EE3", construct: "Effort expectancy", text: "I would find Coursefile.AI easy to use." },
+  { value: "EE4", construct: "Effort expectancy", text: "Learning to operate Coursefile.AI would be easy for me." },
+  { value: "SI1", construct: "Social influence", text: "People who influence my behaviour think I should use Coursefile.AI." },
+  { value: "SI2", construct: "Social influence", text: "People who are important to me think I should use Coursefile.AI." },
+  { value: "SI3", construct: "Social influence", text: "My university's management supports the use of Coursefile.AI." },
+  { value: "IQ1", construct: "Information quality", text: "Documents generated by Coursefile.AI would be complete enough for my needs." },
+  { value: "IQ2", construct: "Information quality", text: "Documents generated by Coursefile.AI would be accurate enough for my needs." },
+  { value: "IQ3", construct: "Information quality", text: "Information in documents generated by Coursefile.AI would be up to date." },
+  { value: "CA1", construct: "CLO–PLO alignment", text: "The CLO–PLO mapping suggested by Coursefile.AI would be appropriate." },
+  { value: "CA2", construct: "CLO–PLO alignment", text: "The assessments suggested by Coursefile.AI would match the CLOs." },
+  { value: "CA3", construct: "CLO–PLO alignment", text: "Coursefile.AI would keep CLOs and PLOs consistent across coursefile documents." },
+  { value: "BI1", construct: "Behavioural intention", text: "I intend to use Coursefile.AI in the future." },
+  { value: "BI2", construct: "Behavioural intention", text: "I will try to use Coursefile.AI whenever I prepare coursefiles." },
+  { value: "BI3", construct: "Behavioural intention", text: "I expect to use Coursefile.AI for my next coursefile." },
+];
+
+const RELEVANCE_COLUMNS = [
+  { value: 1, text: "1 — Not relevant" },
+  { value: 2, text: "2 — Somewhat relevant" },
+  { value: 3, text: "3 — Quite relevant" },
+  { value: 4, text: "4 — Highly relevant" },
+] as const;
+
+const expertReviewSchema = {
+  title: "Coursefile.AI Expert Review Form",
   description:
-    "For independent reviewers and QA officers who have reviewed AI-assisted coursefile packages. Estimated time: 8–10 minutes.",
+    "Content validity review (I-CVI). Please rate how relevant each item is to its construct. With 3–5 experts, aim for I-CVI = 1.00.",
   showProgressBar: "top",
   progressBarType: "pages",
   showQuestionNumbers: "off",
-  completedHtml: COMPLETED_HTML,
+  completedHtml:
+    '<h3>Thank you for your expert review!</h3><p>Your ratings have been recorded and will be used for content validity analysis (I-CVI).</p>',
   pages: [
-    // ── Page 1 ─────────────────────────────────────────────────────────
+    // ── Expert profile ──────────────────────────────────────────────────
     {
-      name: "reviewer_profile",
-      title: "Reviewer Profile",
+      name: "expert_profile",
+      title: "Expert Profile",
       elements: [
         {
-          type: "dropdown",
-          name: "B1",
-          title: "Your review role:",
+          type: "text",
+          name: "expert_name",
+          title: "Your name:",
           isRequired: true,
-          choices: [
-            "Independent Reviewer",
-            "QA Officer",
-            "Programme Coordinator",
-          ],
         },
         {
           type: "text",
-          name: "B2",
-          title:
-            "How many AI-assisted coursefile packages have you reviewed?",
+          name: "expert_qualification",
+          title: "Qualification and position:",
+          isRequired: true,
+        },
+        {
+          type: "text",
+          name: "expert_obe_years",
+          title: "Years of OBE (Outcome-Based Education) experience:",
           isRequired: true,
           inputType: "number",
           min: 0,
         },
+      ],
+    },
+
+    // ── Performance Expectancy items ────────────────────────────────────
+    {
+      name: "review_pe",
+      title: "Performance Expectancy Items",
+      elements: [
         {
-          type: "dropdown",
-          name: "B3",
-          title: "Years of review/QA experience:",
+          type: "matrix",
+          name: "relevance_pe",
+          title: "Rate the relevance of each item to Performance Expectancy:",
           isRequired: true,
-          choices: [
-            "Less than 2 years",
-            "2–5",
-            "6–10",
-            "More than 10",
-          ],
+          columns: [...RELEVANCE_COLUMNS],
+          rows: EXPERT_ITEMS.filter((i) => i.value.startsWith("PE")).map((i) => ({
+            value: i.value,
+            text: `${i.value}: ${i.text}`,
+          })),
         },
-      ],
-    },
-
-    // ── Page 2 ─────────────────────────────────────────────────────────
-    {
-      name: "review_burden",
-      title: "Review Burden and Error Detection",
-      elements: [
-        likertMatrix(
-          "review_burden_matrix",
-          "Please indicate your level of agreement with each statement:",
-          [
-            {
-              value: "B4",
-              text: "AI-assisted packages required more review effort than conventionally prepared packages.",
-            },
-            {
-              value: "B5",
-              text: "The types of errors in AI-assisted packages were different from conventional packages.",
-            },
-            {
-              value: "B6",
-              text: "AI-assisted packages contained more fabricated or unverifiable references.",
-            },
-            {
-              value: "B7",
-              text: "AI-assisted packages showed better internal consistency across the eight documents.",
-            },
-            {
-              value: "B8",
-              text: "I was able to identify the boundary between AI-generated and human-authored content.",
-            },
-            {
-              value: "B9",
-              text: "Critical defects (invented outcomes, fabricated data, assessment-CLO mismatch) were present.",
-            },
-            {
-              value: "B10",
-              text: "The five-gate approval process gave me adequate authority to halt or return documents.",
-            },
-          ],
-        ),
-      ],
-    },
-
-    // ── Page 3 ─────────────────────────────────────────────────────────
-    {
-      name: "confidence_in_outputs",
-      title: "Confidence in Outputs",
-      elements: [
-        likertMatrix(
-          "confidence_in_outputs_matrix",
-          "Please indicate your level of agreement with each statement:",
-          [
-            {
-              value: "B11",
-              text: "After review, I was confident the AI-assisted package met the academic standard for release.",
-            },
-            {
-              value: "B12",
-              text: "Version control and audit trail made it easier to verify what changes were made and by whom.",
-            },
-            {
-              value: "B13",
-              text: "The governed workflow produced a more reliable final package than unsupervised AI generation.",
-            },
-            {
-              value: "B14",
-              text: "I would be comfortable recommending AI-assisted packages for formal institutional approval.",
-            },
-          ],
-        ),
         {
           type: "comment",
-          name: "B15",
-          title:
-            "What was the single most concerning type of error you encountered?",
+          name: "comment_pe",
+          title: "Comments on PE items (unclear or overlapping wording):",
           isRequired: false,
         },
       ],
     },
-  ],
-};
 
-// ---------------------------------------------------------------------------
-// Part C — Leadership Survey
-// ---------------------------------------------------------------------------
-
-const leadershipSchema = {
-  title: "Coursefile.AI Institutional Leadership Survey",
-  description:
-    "For deans, programme coordinators, and senior management. Estimated time: 5–7 minutes.",
-  showProgressBar: "top",
-  progressBarType: "pages",
-  showQuestionNumbers: "off",
-  completedHtml: COMPLETED_HTML,
-  pages: [
-    // ── Page 1 ─────────────────────────────────────────────────────────
+    // ── Effort Expectancy items ─────────────────────────────────────────
     {
-      name: "strategic_context",
-      title: "Strategic Context",
+      name: "review_ee",
+      title: "Effort Expectancy Items",
       elements: [
         {
-          type: "dropdown",
-          name: "C1",
-          title: "Your institutional role:",
+          type: "matrix",
+          name: "relevance_ee",
+          title: "Rate the relevance of each item to Effort Expectancy:",
           isRequired: true,
-          choices: [
-            "Dean",
-            "Programme Coordinator",
-            "VP Academic",
-            "QA Director",
-            "President",
-            "Other",
-          ],
+          columns: [...RELEVANCE_COLUMNS],
+          rows: EXPERT_ITEMS.filter((i) => i.value.startsWith("EE")).map((i) => ({
+            value: i.value,
+            text: `${i.value}: ${i.text}`,
+          })),
         },
         {
-          type: "dropdown",
-          name: "C2",
-          title:
-            "Number of programmes offered by your faculty/institution:",
-          isRequired: true,
-          choices: ["1–5", "6–15", "16–30", "More than 30"],
-        },
-        {
-          type: "radiogroup",
-          name: "C3",
-          title:
-            "Has your institution established a formal policy on AI use in academic document preparation?",
-          isRequired: true,
-          choices: ["Yes", "In development", "No"],
+          type: "comment",
+          name: "comment_ee",
+          title: "Comments on EE items:",
+          isRequired: false,
         },
       ],
     },
 
-    // ── Page 2 ─────────────────────────────────────────────────────────
+    // ── Social Influence items ──────────────────────────────────────────
     {
-      name: "institutional_readiness",
-      title: "Institutional Readiness",
+      name: "review_si",
+      title: "Social Influence Items",
       elements: [
-        likertMatrix(
-          "institutional_readiness_matrix",
-          "Please indicate your level of agreement with each statement:",
-          [
-            {
-              value: "C4",
-              text: "Our institution has sufficient infrastructure to support AI-assisted coursefile production.",
-            },
-            {
-              value: "C5",
-              text: "Our academic staff have adequate training to verify and approve AI-assisted outputs.",
-            },
-            {
-              value: "C6",
-              text: "Our institution can assign independent reviewers genuinely separate from content creators.",
-            },
-            {
-              value: "C7",
-              text: "We have clear accountability structures for when AI-assisted documents contain errors.",
-            },
-            {
-              value: "C8",
-              text: "We are prepared to invest in review and correction effort even if drafting becomes faster.",
-            },
-          ],
-        ),
+        {
+          type: "matrix",
+          name: "relevance_si",
+          title: "Rate the relevance of each item to Social Influence:",
+          isRequired: true,
+          columns: [...RELEVANCE_COLUMNS],
+          rows: EXPERT_ITEMS.filter((i) => i.value.startsWith("SI")).map((i) => ({
+            value: i.value,
+            text: `${i.value}: ${i.text}`,
+          })),
+        },
+        {
+          type: "comment",
+          name: "comment_si",
+          title: "Comments on SI items:",
+          isRequired: false,
+        },
       ],
     },
 
-    // ── Page 3 ─────────────────────────────────────────────────────────
+    // ── Information Quality items ───────────────────────────────────────
     {
-      name: "strategic_intention",
-      title: "Strategic Intention",
+      name: "review_iq",
+      title: "Information Quality Items",
       elements: [
-        likertMatrix(
-          "strategic_intention_matrix",
-          "Please indicate your level of agreement with each statement:",
-          [
-            {
-              value: "C9",
-              text: "AI-assisted coursefile production aligns with our strategic direction for the next 3–5 years.",
-            },
-            {
-              value: "C10",
-              text: "We would pilot Coursefile.AI across a limited set of programmes before full rollout.",
-            },
-            {
-              value: "C11",
-              text: "We would share pilot findings (including negative results) with the broader HE community.",
-            },
-          ],
-        ),
         {
-          type: "dropdown",
-          name: "C12",
-          title:
-            "The greatest barrier to adopting AI-assisted academic workflows at our institution is:",
+          type: "matrix",
+          name: "relevance_iq",
+          title: "Rate the relevance of each item to Information Quality:",
           isRequired: true,
-          choices: [
-            "Staff capability",
-            "Cost",
-            "Governance complexity",
-            "Quality concerns",
-            "Regulatory uncertainty",
-            "Other",
-          ],
+          columns: [...RELEVANCE_COLUMNS],
+          rows: EXPERT_ITEMS.filter((i) => i.value.startsWith("IQ")).map((i) => ({
+            value: i.value,
+            text: `${i.value}: ${i.text}`,
+          })),
+        },
+        {
+          type: "comment",
+          name: "comment_iq",
+          title: "Comments on IQ items:",
+          isRequired: false,
+        },
+      ],
+    },
+
+    // ── CLO–PLO Alignment items ─────────────────────────────────────────
+    {
+      name: "review_ca",
+      title: "CLO–PLO Alignment Items",
+      elements: [
+        {
+          type: "matrix",
+          name: "relevance_ca",
+          title: "Rate the relevance of each item to CLO–PLO Alignment:",
+          isRequired: true,
+          columns: [...RELEVANCE_COLUMNS],
+          rows: EXPERT_ITEMS.filter((i) => i.value.startsWith("CA")).map((i) => ({
+            value: i.value,
+            text: `${i.value}: ${i.text}`,
+          })),
+        },
+        {
+          type: "comment",
+          name: "comment_ca",
+          title: "Comments on CA items:",
+          isRequired: false,
+        },
+      ],
+    },
+
+    // ── Behavioural Intention items ─────────────────────────────────────
+    {
+      name: "review_bi",
+      title: "Behavioural Intention Items",
+      elements: [
+        {
+          type: "matrix",
+          name: "relevance_bi",
+          title: "Rate the relevance of each item to Behavioural Intention:",
+          isRequired: true,
+          columns: [...RELEVANCE_COLUMNS],
+          rows: EXPERT_ITEMS.filter((i) => i.value.startsWith("BI")).map((i) => ({
+            value: i.value,
+            text: `${i.value}: ${i.text}`,
+          })),
+        },
+        {
+          type: "comment",
+          name: "comment_bi",
+          title: "Comments on BI items:",
+          isRequired: false,
         },
       ],
     },
@@ -573,15 +579,9 @@ export const SURVEY_SCHEMAS: Record<
     description: academicStaffSchema.description,
     schema: academicStaffSchema as unknown as Record<string, unknown>,
   },
-  reviewer: {
-    title: reviewerSchema.title,
-    description: reviewerSchema.description,
-    schema: reviewerSchema as unknown as Record<string, unknown>,
-  },
-  leadership: {
-    title: leadershipSchema.title,
-    description: leadershipSchema.description,
-    schema: leadershipSchema as unknown as Record<string, unknown>,
+  "expert-review": {
+    title: expertReviewSchema.title,
+    description: expertReviewSchema.description,
+    schema: expertReviewSchema as unknown as Record<string, unknown>,
   },
 };
-// deploy trigger 1798093451

@@ -3,14 +3,13 @@ import Link from "next/link";
 import { SURVEY_SCHEMAS } from "@/lib/survey/schemas";
 
 export const metadata: Metadata = {
-  title: "Research Surveys — Coursefile.AI",
+  title: "Research Survey — Coursefile.AI",
   description: "Participate in the Coursefile.AI research evaluation. Your anonymous responses help improve AI-assisted academic quality assurance in Malaysian higher education.",
 };
 
 const SURVEY_META: Record<string, { icon: string; audience: string; time: string; items: number }> = {
-  "academic-staff": { icon: "school", audience: "Course owners, subject experts, editors, lecturers", time: "12–15 min", items: 30 },
-  reviewer: { icon: "rate_review", audience: "Independent reviewers, QA officers", time: "8–10 min", items: 15 },
-  leadership: { icon: "leaderboard", audience: "Deans, programme coordinators, senior management", time: "5–7 min", items: 12 },
+  "academic-staff": { icon: "school", audience: "Course owners, subject experts, editors, lecturers, programme coordinators", time: "~10 min", items: 19 },
+  "expert-review": { icon: "rate_review", audience: "Subject-matter experts (content validity review)", time: "~10 min", items: 19 },
 };
 
 export default function SurveyIndexPage() {
@@ -35,9 +34,6 @@ export default function SurveyIndexPage() {
 
       {/* Survey cards */}
       <div className="mx-auto max-w-3xl px-4 py-10">
-        <p className="mb-6 text-sm font-medium uppercase tracking-wider text-gray-500">
-          Select your survey
-        </p>
         <div className="grid gap-4">
           {Object.entries(SURVEY_SCHEMAS).map(([slug, schema]) => {
             const meta = SURVEY_META[slug];
@@ -86,8 +82,30 @@ export default function SurveyIndexPage() {
           })}
         </div>
 
+        {/* Citations */}
+        <div className="mt-10 rounded-xl bg-white border border-gray-200 p-5">
+          <p className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-3">Item sources</p>
+          <ul className="space-y-2 text-xs text-gray-600 leading-relaxed">
+            <li>
+              <strong>PE1–3, EE1–4, BI1–3:</strong> Weis, L., Lapuh Bele, J., &amp; Erčulj, V. (2026). Acceptance and use of generative artificial intelligence in higher education: A UTAUT-based model integrating trust and privacy. <em>Education Sciences, 16</em>, 173.{" "}
+              <a href="https://doi.org/10.3390/educsci16020173" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">doi:10.3390/educsci16020173</a>
+            </li>
+            <li>
+              <strong>SI1–3:</strong> Cabero-Almenara, J., Palacios-Rodríguez, A., Loaiza-Aguirre, M. I., &amp; Andrade-Abarca, P. S. (2024). The impact of pedagogical beliefs on the adoption of generative AI in higher education: Predictive model from UTAUT2. <em>Frontiers in Artificial Intelligence, 7</em>, 1497705.{" "}
+              <a href="https://doi.org/10.3389/frai.2024.1497705" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">doi:10.3389/frai.2024.1497705</a>
+            </li>
+            <li>
+              <strong>IQ1–3:</strong> Cheng, Y., &amp; Liu, H. (2026). When crisis awareness weakens rational evaluation: The conditional role of information quality in college English teachers&apos; adoption of generative AI. <em>Frontiers in Psychology, 17</em>, 1822948.{" "}
+              <a href="https://doi.org/10.3389/fpsyg.2026.1822948" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">doi:10.3389/fpsyg.2026.1822948</a>
+            </li>
+            <li>
+              <strong>CA1–3:</strong> Self-drafted exploratory items (reported separately).
+            </li>
+          </ul>
+        </div>
+
         {/* Footer note */}
-        <div className="mt-10 rounded-xl bg-white border border-gray-200 p-5 text-center">
+        <div className="mt-4 rounded-xl bg-white border border-gray-200 p-5 text-center">
           <p className="text-sm text-gray-600">
             This research is conducted by Innovative University College (IUC), Malaysia.
             All responses are anonymous and stored securely. No personally identifiable information is collected.
