@@ -37,7 +37,7 @@ function AccessCodeGate({ onCheck }: { onCheck: (code: string) => boolean }) {
           value={code}
           onChange={(e) => { setCode(e.target.value); setWrong(false); }}
           placeholder="Enter access code"
-          className={`w-full rounded-lg border px-4 py-2.5 text-center text-sm tracking-widest uppercase ${wrong ? "border-red-400 bg-red-50" : "border-gray-300"} focus:border-[#1a1a2e] focus:outline-none focus:ring-1 focus:ring-[#1a1a2e]`}
+          className={`w-full rounded-lg border px-4 py-2.5 text-center text-sm tracking-widest uppercase text-gray-900 placeholder:text-gray-400 ${wrong ? "border-red-400 bg-red-50" : "border-gray-300"} focus:border-[#1a1a2e] focus:outline-none focus:ring-1 focus:ring-[#1a1a2e]`}
           autoFocus
         />
         {wrong && (
